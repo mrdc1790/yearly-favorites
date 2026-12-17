@@ -1,0 +1,598 @@
+'use strict';
+
+const mediaImport = typeof module === 'object' ? require('./media-import.js') : MediaImport;
+
+const BoardModel = (() => {
+  const archiveVersion = 6;
+  const templateKind = 'yearly-favorites-template';
+  const tvCriteria = [
+    ['story', 'Writing and storytelling', 30],
+    ['characters', 'Characters and performances', 25],
+    ['payoff', 'Consistency and payoff', 20],
+    ['originality', 'Originality and ambition', 15],
+    ['craft', 'Direction and craft', 10],
+  ];
+  const tiers = ['S', 'A', 'B', 'C', 'D'];
+  const colors = {
+    plum: 'Plum', rose: 'Rose', mint: 'Mint', gold: 'Gold', blue: 'Blue', orange: 'Orange', slate: 'Slate',
+  };
+  const layouts = [
+    ['Movies', 'release', 'plum'],
+    ['TV shows', 'release', 'blue'],
+    ['Books', 'release', 'gold'],
+    ['Albums', 'release', 'rose'],
+    ['Artists', 'experience', 'orange'],
+    ['Live sets', 'event', 'mint'],
+    ['Festivals', 'event', 'gold'],
+    ['Vacations and trips', 'experience', 'blue'],
+    ['Video games', 'release', 'slate'],
+  ].map(([name, kind, color]) => ({ name, kind, color, format: 'ranked' }));
+
+  const emptyArchive = () => ({ schemaVersion: archiveVersion, years: [], templates: [], allTime: null });
+  const defaultTemplate = () => ({ name: 'Year in favorites', boards: layouts.map(board => ({ ...board })) });
+  const validYear = year => Number.isInteger(year) && year >= 1900 && year <= 9999;
+  const key = text => text.trim().toLowerCase();
+
+  function requireValue(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+
+  function distinct(items, getKey, message) {
+    requireValue(new Set(items.map(getKey)).size === items.length, message);
+  }
+
+  function parseLayout(board) {
+    requireValue(typeof board?.name === 'string' && board.name.trim(), 'A board needs a name.');
+    requireValue(['experience', 'release', 'event'].includes(board.kind), 'Unknown board list type.');
+    requireValue(typeof board.color === 'string' && Object.hasOwn(colors, board.color), 'Unknown board color.');
+    requireValue(['ranked', 'tiers'].includes(board.format), 'Unknown board format.');
+    const { name, kind, color, format } = board;
+    return { name: name.trim(), kind, color, format };
+  }
+
+  function templateFromYear(year, name) {
+    return parseTemplate({ name, boards: year.boards });
+  }
+
+  function parseTemplate(data) {
+    requireValue(typeof data?.name === 'string' && data.name.trim(), 'A template needs a name.');
+    requireValue(Array.isArray(data.boards) && data.boards.length, 'A template needs at least one board.');
+    const boards = data.boards.map(parseLayout);
+    distinct(boards, board => key(board.name), 'A template has duplicate board names.');
+    return { name: data.name.trim(), boards };
+  }
+
+  function readTemplate(text) {
+    const data = JSON.parse(text);
+    requireValue(data?.kind === templateKind && data.schemaVersion === 1, 'Choose a Yearly Favorites template file.');
+    return parseTemplate(data);
+  }
+
+  function writeTemplate(template) {
+    return JSON.stringify({ kind: templateKind, schemaVersion: 1, ...parseTemplate(template) }, null, 2) + '\n';
+  }
+
+  function makeYear(year, template = defaultTemplate()) {
+    requireValue(validYear(year), 'Enter a year from 1900 to 9999.');
+    return { year, title: '', intro: '', boards: parseTemplate(template).boards.map(makeBoard) };
+  }
+
+  function makeBoard(config) {
+    return { ...parseLayout(config), picks: [], lists: { experienced: [], origin: [] } };
+  }
+
+  function lensLabel(board, lens) {
+    if (lens === 'experienced') return ({
+      movies: 'Watched', 'tv shows': 'Watched', books: 'Read', albums: 'Listened to',
+      'video games': 'Played', 'vacations and trips': 'Trips taken',
+    })[key(board.name)] ?? 'Experienced';
+    return board.kind === 'event' ? 'Happened' : 'Released';
+  }
+
+  function lenses(board, year) {
+    return year === null || board.kind === 'experience' ? ['experienced'] : ['experienced', 'origin'];
+  }
+
+  function listHeading(board, lens, year) {
+    return year === null ? 'All-time ranking' : `${lensLabel(board, lens)} in ${year}`;
+  }
+
+  function makeAllTime(template = defaultTemplate()) {
+    return { year: null, title: '', intro: '', boards: parseTemplate(template).boards.map(makeBoard) };
+  }
+
+  function genresFrom(text) {
+    const genres = text.split(/[;,]/).map(genre => genre.trim()).filter(Boolean);
+    return [...new Map(genres.map(genre => [key(genre), genre])).values()];
+  }
+
+  const albumSections = [
+    ['Hip-Hop', /\b(?:hip[ -]?hop|rap|trap|drill|boom bap|grime)\b/i],
+    ['Electronic', /\b(?:electronic|edm|house|techno|trance|dubstep|dnb|drum (?:and|&) bass|garage|breakbeat|ambient|bass music|idm)\b/i],
+    ['Rock', /\b(?:rock|metal|punk|grunge)\b/i],
+    ['Pop', /\bpop\b/i],
+    ['R&B / Soul', /\b(?:r\s*&\s*b|rnb|soul|funk)\b/i],
+    ['Jazz', /\bjazz\b/i],
+  ];
+
+  function albumMatches(pick, section) {
+    if (!section) return true;
+    if (section === 'Untagged') return !pick.genres?.length;
+    return pick.genres?.some(genre => albumSections.find(([label]) => label === section)?.[1].test(genre) ||
+      key(genre) === key(section)) ?? false;
+  }
+
+  function isTripBoard(board) {
+    return ['vacations and trips', 'vacations', 'trips', 'travel'].includes(key(board.name)) ||
+      Boolean(board.picks?.some(pick => pick.trip));
+  }
+
+  function tripDetails(value) {
+    if (value == null) return null;
+    const { start = '', end = '', companions = [] } = value;
+    const validDate = date => date === '' || (typeof date === 'string' && mediaImport.sourceDate(date) === date &&
+      validYear(Number(date.slice(0, 4))));
+    requireValue(validDate(start) && validDate(end), 'Enter valid trip dates.');
+    requireValue(!end || (start && end >= start), 'The return date needs to be on or after departure.');
+    requireValue(Array.isArray(companions) && companions.every(name => typeof name === 'string'), 'Enter valid companion names.');
+    const names = [...new Map(companions.map(name => name.trim()).filter(Boolean).map(name => [key(name), name])).values()];
+    return start || names.length ? { start, end, companions: names } : null;
+  }
+
+  function tripsOn(picks, first, last = first) {
+    return picks.filter(pick => pick.trip?.start && pick.trip.start <= last &&
+      (pick.trip.end || pick.trip.start) >= first).sort((a, b) => a.trip.start.localeCompare(b.trip.start));
+  }
+
+  function parsePickRanking(ranking) {
+    if (ranking == null) return null;
+    const { name, entries } = ranking;
+    const singleLine = value => typeof value === 'string' && value.trim() && !/[\r\n]/.test(value);
+    requireValue(singleLine(name), 'Name the ranking inside this card.');
+    requireValue(Array.isArray(entries) && entries.length && entries.every(singleLine),
+      'Add at least one entry, with one title per line.');
+    distinct(entries, key, 'Use distinct titles in a ranking. Add a season or album name to tell matching titles apart.');
+    return { name: name.trim(), entries: entries.map(entry => entry.trim()) };
+  }
+
+  function pickMetadata(pick) {
+    const { credit = '', genres = [], context = '', rating = null } = pick;
+    const trip = tripDetails(pick.trip);
+    const ranking = parsePickRanking(pick.ranking);
+    requireValue(!trip?.start || Number(trip.start.slice(0, 4)) === pick.experiencedYear,
+      'The departure year must match the trip year.');
+    requireValue(typeof credit === 'string' && typeof context === 'string' &&
+      Array.isArray(genres) && genres.every(genre => typeof genre === 'string') &&
+      (rating === null || (Number.isFinite(rating) && rating >= 0 && rating <= 10)), 'Invalid pick details.');
+    const tags = genresFrom(genres.join(';'));
+    const spotify = pick.spotify;
+    if (spotify != null) {
+      requireValue(typeof spotify === 'object' && !Array.isArray(spotify), 'Invalid Spotify links.');
+      requireValue(!spotify.album || /^[A-Za-z0-9]{22}$/.test(spotify.album), 'Invalid Spotify album ID.');
+      requireValue(Array.isArray(spotify.playlists) && spotify.playlists.every(list =>
+        typeof list?.id === 'string' && /^[A-Za-z0-9]{22}$/.test(list.id) &&
+        typeof list.name === 'string' && list.name.trim()), 'Invalid Spotify playlist links.');
+    }
+    return {
+      ...(credit.trim() ? { credit: credit.trim() } : {}),
+      ...(context.trim() ? { context: context.trim() } : {}),
+      ...(tags.length ? { genres: tags } : {}),
+      ...(rating !== null ? { rating } : {}),
+      ...(trip ? { trip } : {}),
+      ...(ranking ? { ranking } : {}),
+      ...(spotify && (spotify.album || spotify.playlists.length) ? {
+        spotify: { album: spotify.album || '', playlists: [...new Map(spotify.playlists.map(list =>
+          [list.id, { id: list.id, name: list.name.trim() }])).values()] },
+      } : {}),
+    };
+  }
+
+  function pickKey(pick) {
+    return JSON.stringify([pick.title, pick.credit ?? '', pick.context ?? '', pick.trip?.start ?? ''].map(key));
+  }
+
+  function mergeArchive(current, incoming) {
+    const archive = readArchive(JSON.stringify(current));
+    const counts = { added: 0, linked: 0, existing: 0, skipped: 0 };
+    for (const sourcePage of [...incoming.years, incoming.allTime].filter(Boolean)) {
+      let targetPage = sourcePage.year === null ? archive.allTime : archive.years.find(page => page.year === sourcePage.year);
+      if (!targetPage) {
+        if (!sourcePage.boards.some(board => board.picks.length)) continue;
+        targetPage = { ...sourcePage, boards: [] };
+        if (sourcePage.year === null) archive.allTime = targetPage;
+        else archive.years.push(targetPage);
+      }
+      for (const source of sourcePage.boards) {
+        if (!source.picks.length) continue;
+        let target = targetPage.boards.find(board => key(board.name) === key(source.name));
+        if (!target) {
+          target = makeBoard(source);
+          targetPage.boards.push(target);
+        }
+        if (source.kind !== target.kind) {
+          counts.skipped += source.picks.length;
+          continue;
+        }
+        const ids = new Map();
+        const incomingTitles = new Map();
+        for (const pick of source.picks) incomingTitles.set(key(pick.title), (incomingTitles.get(key(pick.title)) ?? 0) + 1);
+        const existing = [...target.picks];
+        let id = existing.reduce((max, pick) => Math.max(max, pick.id), 0);
+        for (const pick of source.picks) {
+          const sourceId = pick.mediaOrigin;
+          const matches = existing.filter(other => pickKey(pick) === pickKey(other) ||
+            (pick.spotify?.album && pick.spotify.album === other.spotify?.album) ||
+            (sourceId && sourceId.provider === other.mediaOrigin?.provider && sourceId.id === other.mediaOrigin.id) ||
+            (source.kind === 'release' && incomingTitles.get(key(pick.title)) === 1 && key(pick.title) === key(other.title) &&
+              (!pick.credit || !other.credit) && !pick.context && !other.context &&
+              (!pick.originYear || !other.originYear || pick.originYear === other.originYear)));
+          const duplicate = matches.find(other => !pick.originYear || !other.originYear || pick.originYear === other.originYear);
+          if (duplicate) {
+            if (pick.spotify && matches.length === 1) {
+              const merged = pickMetadata({ ...duplicate, spotify: {
+                album: duplicate.spotify?.album || pick.spotify.album,
+                playlists: [...pick.spotify.playlists, ...(duplicate.spotify?.playlists ?? [])],
+              } }).spotify;
+              if (JSON.stringify(merged) !== JSON.stringify(duplicate.spotify)) {
+                duplicate.spotify = merged;
+                counts.linked++;
+                continue;
+              }
+            }
+            counts.existing++;
+            continue;
+          }
+          if (id === Number.MAX_SAFE_INTEGER) throw new Error('This board cannot allocate another card ID.');
+          id++;
+          ids.set(pick.id, id);
+          target.picks.push({ ...pick, id });
+          counts.added++;
+        }
+        for (const lens of lenses(source, sourcePage.year)) {
+          for (const placement of orderedList(source, lens)) {
+            if (ids.has(placement.id)) target.lists[lens].push({ ...placement, id: ids.get(placement.id) });
+          }
+        }
+      }
+    }
+    return { archive: readArchive(JSON.stringify(archive)), ...counts };
+  }
+
+  function parseYearPage(year) {
+    requireValue(validYear(year?.year) && typeof year.title === 'string' && typeof year.intro === 'string', 'Invalid year or year details.');
+    return { year: year.year, title: year.title, intro: year.intro };
+  }
+
+  function parseTvScores(scores) {
+    if (scores == null) return null;
+    requireValue(typeof scores === 'object' && !Array.isArray(scores) &&
+      typeof scores.provisional === 'boolean', 'TV scores need valid criteria and a provisional status.');
+    const inputs = {};
+    for (const [id] of tvCriteria) {
+      const value = scores[id] ?? null;
+      requireValue(value === null || (Number.isInteger(value) && value >= 1 && value <= 5),
+        'TV ratings need whole numbers from 1 to 5.');
+      inputs[id] = value;
+    }
+    return Object.values(inputs).some(value => value !== null) || scores.provisional
+      ? { ...inputs, provisional: scores.provisional } : null;
+  }
+
+  function tvScore(scores) {
+    if (!scores || tvCriteria.some(([id]) => scores[id] == null)) return null;
+    return tvCriteria.reduce((total, [id, , weight]) => total + scores[id] * weight, 0) / 50;
+  }
+
+  function tvScoreLabel(scores) {
+    const total = tvScore(scores);
+    return total === null ? '' : total.toFixed(2) + '/10' + (scores.provisional ? ' · Provisional' : '');
+  }
+
+  function parseMediaOrigin(source) {
+    if (source == null) return null;
+    const { provider, id, date, rating } = source;
+    requireValue(mediaImport.validOrigin(provider, id, rating)
+      && typeof date === 'string' && mediaImport.sourceDate(date) === date,
+    'Invalid imported media source.');
+    return { provider, id, date, rating };
+  }
+
+  function parsePick(pick) {
+    requireValue(Number.isSafeInteger(pick?.id) && pick.id > 0 && typeof pick.title === 'string' &&
+      typeof pick.note === 'string', 'A pick has an invalid ID, title, or note.');
+    requireValue(pick.originYear === null || validYear(pick.originYear), 'A pick has an invalid release or event year.');
+    requireValue(pick.experiencedYear === null || validYear(pick.experiencedYear), 'A pick has an invalid experience year.');
+    const { id, title, note, originYear, experiencedYear } = pick;
+    const tvScores = parseTvScores(pick.tvScores);
+    const mediaOrigin = parseMediaOrigin(pick.mediaOrigin);
+    return { id, title, note, originYear, experiencedYear, ...(tvScores ? { tvScores } : {}),
+      ...(mediaOrigin ? { mediaOrigin } : {}), ...pickMetadata(pick) };
+  }
+
+  function parseBoard(data, year) {
+    const board = makeBoard(data);
+    requireValue(Array.isArray(data.picks), 'A board needs a pick list.');
+    board.picks = data.picks.map(parsePick);
+    distinct(board.picks, pick => pick.id, 'A board has duplicate pick IDs.');
+    requireValue(board.kind !== 'experience' || board.picks.every(pick => pick.originYear === null),
+      'An experience-only board contains a release or event year.');
+    const picks = new Map(board.picks.map(pick => [pick.id, pick]));
+    const placed = new Set();
+
+    for (const [lens, dateField] of [['experienced', 'experiencedYear'], ['origin', 'originYear']]) {
+      const list = data.lists?.[lens];
+      requireValue(Array.isArray(list), 'A board is missing a ranking.');
+      requireValue(lenses(board, year).includes(lens) || list.length === 0, 'A single-list board has a second ranking.');
+      board.lists[lens] = list.map(placement => {
+        const pick = picks.get(placement?.id);
+        requireValue(pick && tiers.includes(placement.tier) && (year === null || pick[dateField] === year),
+          'A ranking has an unknown pick, tier, or mismatched year.');
+        placed.add(placement.id);
+        return { id: placement.id, tier: placement.tier };
+      });
+      distinct(board.lists[lens], placement => placement.id, 'A ranking contains the same pick twice.');
+    }
+    requireValue(placed.size === picks.size, 'A pick is missing from both rankings.');
+    return board;
+  }
+
+  function migrateYear(oldYear) {
+    const year = parseYearPage(oldYear);
+    requireValue(Array.isArray(oldYear.categories), 'A year is missing its categories.');
+    const boards = oldYear.categories.map(category => {
+      requireValue(typeof category?.name === 'string' && Array.isArray(category.entries), 'Invalid legacy category.');
+      const layout = layouts.find(board => key(board.name) === key(category.name)) ??
+        { kind: 'experience', color: 'slate', format: 'ranked' };
+      const board = makeBoard({ ...layout, name: category.name });
+      for (const [index, entry] of category.entries.entries()) {
+        requireValue(typeof entry?.title === 'string' && typeof entry.note === 'string', 'A pick is missing its title or note.');
+        const id = index + 1;
+        board.picks.push({ id, title: entry.title, note: entry.note, originYear: null, experiencedYear: year.year });
+        board.lists.experienced.push({ id, tier: 'A' });
+      }
+      return board;
+    });
+    return { ...year, boards };
+  }
+
+  function readArchive(text) {
+    const data = JSON.parse(text);
+    requireValue(data?.kind !== templateKind, 'This is a template. Import it from Templates.');
+    requireValue(Array.isArray(data?.years) && [1, 2, 3, 4, 5, archiveVersion].includes(data.schemaVersion), 'Unsupported archive format.');
+    const archive = emptyArchive();
+    archive.years = data.years.map(input => {
+      const year = data.schemaVersion === 1 ? migrateYear(input) : parseYearPage(input);
+      if (data.schemaVersion !== 1) {
+        requireValue(Array.isArray(input.boards), 'A year is missing its boards.');
+        year.boards = input.boards.map(board => parseBoard(board, year.year));
+      }
+      distinct(year.boards, board => key(board.name), 'A year has duplicate board names.');
+      return year;
+    });
+    distinct(archive.years, year => year.year, 'An archive has duplicate years.');
+
+    if (data.schemaVersion !== 1) {
+      requireValue(Array.isArray(data.templates), 'An archive is missing its template library.');
+      archive.templates = data.templates.map(parseTemplate);
+      distinct(archive.templates, template => key(template.name), 'An archive has duplicate template names.');
+    }
+    if (data.schemaVersion >= 3 && data.allTime != null) {
+      const page = data.allTime;
+      requireValue(page.year === null && typeof page.title === 'string' &&
+        typeof page.intro === 'string' && Array.isArray(page.boards), 'Invalid all-time page.');
+      const boards = page.boards.map(board => parseBoard(board, null));
+      distinct(boards, board => key(board.name), 'All-time has duplicate board names.');
+      archive.allTime = { year: null, title: page.title, intro: page.intro, boards };
+    }
+    return archive;
+  }
+
+  function savePick(board, year, id, fields, placements) {
+    const current = board.picks.find(pick => pick.id === id);
+    requireValue(id == null || Boolean(current), 'This pick is no longer on the board.');
+    const active = lenses(board, year).filter(lens => placements[lens]);
+    requireValue(active.length, 'Choose at least one list for this pick.');
+    requireValue(Boolean(fields.title.trim()), 'Enter a title for this pick.');
+    requireValue(active.every(lens => tiers.includes(placements[lens])), 'Choose a valid tier.');
+
+    const trip = tripDetails(Object.hasOwn(fields, 'trip') ? fields.trip : current?.trip);
+    const pick = {
+      ...fields,
+      title: fields.title.trim(),
+      note: fields.note.trim(),
+      experiencedYear: trip?.start ? Number(trip.start.slice(0, 4)) :
+        fields.experiencedYear ?? (active.includes('experienced') ? year : null),
+      originYear: board.kind === 'experience' ? null : fields.originYear ?? (active.includes('origin') ? year : null),
+    };
+    requireValue(pick.experiencedYear === null || validYear(pick.experiencedYear), 'Enter a valid experience year.');
+    requireValue(pick.originYear === null || validYear(pick.originYear), 'Enter a valid release or event year.');
+    requireValue(year === null || !active.includes('experienced') || pick.experiencedYear === year,
+      `To rank this under ${listHeading(board, 'experienced', year)}, its experience year needs to be ${year}.`);
+    requireValue(!active.includes('origin') || pick.originYear === year,
+      `To rank this under ${lensLabel(board, 'origin')} in ${year}, its year needs to be ${year}.`);
+
+    const tvScores = parseTvScores(Object.hasOwn(fields, 'tvScores') ? fields.tvScores : current?.tvScores);
+    if (tvScores) pick.tvScores = tvScores;
+    else delete pick.tvScores;
+
+    const mediaOrigin = parseMediaOrigin(fields.mediaOrigin ?? current?.mediaOrigin);
+    if (mediaOrigin) pick.mediaOrigin = mediaOrigin;
+    else delete pick.mediaOrigin;
+    const metadata = pickMetadata({ ...current, ...pick, trip });
+    for (const field of ['credit', 'genres', 'context', 'rating', 'trip', 'spotify', 'ranking']) delete pick[field];
+    Object.assign(pick, metadata);
+    const used = new Set(board.picks.map(item => item.id));
+    pick.id = id ?? 1;
+    if (!current) {
+      while (used.has(pick.id)) pick.id += 1;
+    }
+    if (current) {
+      board.picks[board.picks.indexOf(current)] = pick;
+    } else board.picks.push(pick);
+
+    for (const lens of lenses(board, year)) {
+      const list = board.lists[lens];
+      const index = list.findIndex(placement => placement.id === pick.id);
+      const tier = placements[lens];
+      if (list[index]?.tier === tier) continue;
+      if (index !== -1) list.splice(index, 1);
+      if (tier) list.push({ id: pick.id, tier });
+    }
+    return pick.id;
+  }
+
+  function addImportedMedia(board, year, rows, lens = 'experienced') {
+    const sourceKey = source => source.provider + ':' + source.id;
+    const existing = new Set(board.picks.filter(pick => pick.mediaOrigin).map(pick => sourceKey(pick.mediaOrigin)));
+    const added = [];
+    for (const row of rows) {
+      const key = sourceKey(row.mediaOrigin);
+      if (existing.has(key)) continue;
+      const id = savePick(board, year, null, { ...row, note: '' }, { [lens]: 'A' });
+      added.push(id);
+      existing.add(key);
+    }
+    return added;
+  }
+
+  function mediaOriginLabel(source) {
+    if (!source) return '';
+    const [provider, dateLabel] = {
+      imdb: ['IMDb', 'rated'], goodreads: ['Goodreads', 'read'], letterboxd: ['Letterboxd', 'watched'],
+    }[source.provider];
+    const score = source.rating === null ? '' : ' ' + source.rating + '/' + (source.provider === 'imdb' ? '10' : '5') + ' ·';
+    return provider + score + ' ' + dateLabel + ' ' + source.date;
+  }
+
+  function removePick(board, id) {
+    board.picks = board.picks.filter(pick => pick.id !== id);
+    for (const lens of lenses(board)) board.lists[lens] = board.lists[lens].filter(placement => placement.id !== id);
+  }
+
+  function orderedList(board, lens) {
+    const list = board.lists[lens];
+    return board.format === 'tiers' ? tiers.flatMap(tier => list.filter(placement => placement.tier === tier)) : list;
+  }
+
+  function filteredList(board, lens, { genre = '', albumSection = '', companion = '', newOnly = false, year } = {}) {
+    const picks = new Map(board.picks.map(pick => [pick.id, pick]));
+    return orderedList(board, lens).filter(({ id }) => {
+      const pick = picks.get(id);
+      return (!genre || pick.genres?.some(tag => key(tag) === genre)) &&
+        albumMatches(pick, albumSection) &&
+        (!companion || pick.trip?.companions.some(name => key(name) === companion)) &&
+        (!newOnly || (pick.experiencedYear === year && pick.originYear === year));
+    });
+  }
+
+  function reorder(board, lens, ids) {
+    const placements = new Map(board.lists[lens].map(item => [item.id, item]));
+    requireValue(board.format === 'ranked' && ids.length === placements.size &&
+      new Set(ids).size === placements.size && ids.every(id => placements.has(id)), 'The ranking changed. Start again.');
+    board.lists[lens] = ids.map(id => placements.get(id));
+  }
+
+  function reorderSubset(board, lens, ids, order) {
+    const selected = new Set(ids);
+    requireValue(order.length === selected.size && new Set(order).size === selected.size &&
+      order.every(id => selected.has(id)), 'The visible picks changed. Start again.');
+    let index = 0;
+    const combined = board.lists[lens].map(({ id }) => selected.has(id) ? order[index++] : id);
+    requireValue(index === order.length, 'The visible picks changed. Start again.');
+    reorder(board, lens, combined);
+  }
+
+  function changeFormat(board, format) {
+    if (board.format === 'tiers' && format === 'ranked') {
+      for (const lens of lenses(board)) board.lists[lens] = orderedList(board, lens);
+    }
+    board.format = format;
+  }
+
+  function movePick(board, lens, id, beforeId, tier) {
+    if (!lenses(board).includes(lens) || id === beforeId) return false;
+    const list = board.lists[lens];
+    const index = list.findIndex(placement => placement.id === id);
+    if (index < 0) return false;
+    const current = list[index];
+    const nextTier = board.format === 'tiers' ? tier : current.tier;
+    if (!tiers.includes(nextTier)) return false;
+    const target = list.find(placement => placement.id === beforeId);
+    if (beforeId !== null && (!target || (board.format === 'tiers' && target.tier !== nextTier))) return false;
+    const visible = board.format === 'tiers' ? list.filter(placement => placement.tier === current.tier) : list;
+    if (current.tier === nextTier && (visible[visible.indexOf(current) + 1]?.id ?? null) === beforeId) return false;
+    list.splice(index, 1);
+    current.tier = nextTier;
+    list.splice(target ? list.indexOf(target) : list.length, 0, current);
+    return true;
+  }
+
+  function escapeMarkdown(text) {
+    return text.replace(/[\\`*_{}\[\]<>&()#+.!|~-]/g, '\\$&');
+  }
+
+  function singleLine(text) {
+    return escapeMarkdown(text.replace(/\s+/g, ' ').trim());
+  }
+
+  function yearMarkdown(year) {
+    const lines = [`# ${year.year ?? 'All-time favorites'}${year.title.trim() ? ` · ${singleLine(year.title)}` : ''}`, ''];
+    if (year.intro.trim()) lines.push(escapeMarkdown(year.intro.trim()), '');
+    for (const board of year.boards) {
+      if (!board.picks.length) continue;
+      lines.push(`## ${singleLine(board.name)}`, '');
+      const picks = new Map(board.picks.map(pick => [pick.id, pick]));
+      for (const lens of lenses(board, year.year)) {
+        const list = orderedList(board, lens);
+        if (!list.length) continue;
+        lines.push(`### ${listHeading(board, lens, year.year)}`, '');
+        let tier;
+        for (const [index, placement] of list.entries()) {
+          if (board.format === 'tiers' && tier !== placement.tier) {
+            tier = placement.tier;
+            lines.push(`#### ${tier} tier`, '');
+          }
+          const pick = picks.get(placement.id);
+          const dates = [];
+          if (pick.credit) dates.push(singleLine(pick.credit));
+          if (pick.context) dates.push(singleLine(pick.context));
+          if (pick.genres) dates.push(pick.genres.map(singleLine).join(', '));
+          if (pick.rating != null) dates.push(`Personal score ${pick.rating}/10`);
+          if (pick.trip?.start) dates.push([pick.trip.start, pick.trip.end].filter(Boolean).join(' to '));
+          if (pick.trip?.companions.length) dates.push('With ' + pick.trip.companions.map(singleLine).join(', '));
+          const rating = tvScoreLabel(pick.tvScores);
+          if (rating) dates.push('TV score ' + rating);
+          if (pick.mediaOrigin) dates.push(mediaOriginLabel(pick.mediaOrigin));
+          if (pick.originYear !== null) dates.push(`${lensLabel(board, 'origin')} ${pick.originYear}`);
+          if (pick.experiencedYear !== null) dates.push(`Experienced ${pick.experiencedYear}`);
+          const prefix = board.format === 'tiers' ? '-' : `${index + 1}.`;
+          lines.push(`${prefix} **${singleLine(pick.title) || 'Untitled pick'}**${dates.length ? ` (${dates.join(' · ')})` : ''}`);
+          const indent = ' '.repeat(prefix.length + 1);
+          if (pick.note.trim()) {
+            const note = escapeMarkdown(pick.note.trim()).replace(/\r?\n/g, `\n${indent}`);
+            lines.push(indent + note);
+          }
+          if (pick.ranking) {
+            lines.push('', `${indent}**${singleLine(pick.ranking.name)}**`, '');
+            for (const [rank, entry] of pick.ranking.entries.entries()) {
+              lines.push(`${indent}${rank + 1}. ${singleLine(entry)}`);
+            }
+          }
+          if (board.format === 'tiers' && list[index + 1]?.tier !== tier) lines.push('');
+        }
+        lines.push('');
+      }
+    }
+    return lines.join('\n');
+  }
+
+  return {
+    colors, tiers, emptyArchive, defaultTemplate, validYear, key, parseLayout, makeBoard, makeYear, lenses, lensLabel,
+    readArchive, readTemplate, writeTemplate, templateFromYear, savePick, removePick, orderedList, changeFormat,
+    movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, addImportedMedia, mediaOriginLabel,
+    listHeading, makeAllTime, genresFrom, pickKey, filteredList, reorderSubset,
+    isTripBoard, albumSections, albumMatches, tripDetails, tripsOn, mergeArchive,
+  };
+})();
+
+if (typeof module === 'object') module.exports = BoardModel;

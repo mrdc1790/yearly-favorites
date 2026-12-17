@@ -1,0 +1,8 @@
+{
+  "name": "yearly-favorites",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test && node scripts/build.mjs --check"
+  }
+}

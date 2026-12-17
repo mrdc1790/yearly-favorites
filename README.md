@@ -1,0 +1,51 @@
+# Yearly Favorites
+
+Yearly Favorites is an offline-first media curation tool for keeping track of the films, shows, records, books, games, live events, and trips you want to remember. Build annual or all-time collections, make your own rankings, and compare picks with friends.
+
+A single film card can rank differently in **Watched in 2026** and **Released in 2026**. An older discovery can top your watched list while new releases keep their own ranking.
+
+[Download the standalone HTML](https://github.com/mrdc1790/yearly-favorites/releases/latest/download/yearly-favorites.html) · [User guide](docs/TUTORIAL.md)
+
+![Fictional Movies board with separate Watched in 2026 and Released in 2026 rankings](docs/screenshots/fictional-movies.png)
+
+## Open your first collection
+
+1. Download `yearly-favorites.html` and open it in a recent browser. From a source checkout, open `index.html`.
+2. Choose **Explore a sample**. Compare the Movies lists or open **TV shows → Second Ferry → Seasons**.
+3. Choose **Back to my archive → Start a year**. Add a few picks and use **Download backup** to keep a separate copy. Start on desktop if your phone previews downloaded HTML without running it.
+
+## Curate and compare
+
+- **Create annual and all-time boards.** Use ordered lists, S–D tiers, or a Face-off to review a proposed order from pairwise choices.
+- **Capture the context.** Keep notes, tags, optional scores, and trip dates. Add an ordered list to a card for a show’s seasons or an album’s tracks.
+- **Review imports.** Paste spreadsheet cells or open a CSV or TSV. Dedicated importers support IMDb ratings, Letterboxd diaries, and Goodreads library exports. Album imports can group Spotify track rows by album.
+- **Reuse and share deliberately.** Save a board layout as a template. Compare ballots with friends, or merge new cards from another archive while preserving existing ranks.
+
+### Rank items inside a card
+
+Edit a pick, expand **Ranking inside this card**, and give the list a name. Enter one title per line in rank order and open the named list from the saved card.
+
+## Privacy and portability
+
+The offline app processes files on your device and runs without accounts, telemetry, or automatic sync. Its recovery draft is unencrypted browser storage. Storage availability varies by browser and file location, so keep dated backups. Selecting a Spotify link opens Spotify.
+
+| Export | What it carries |
+| --- | --- |
+| Backup JSON | The full archive, including notes, source metadata, and templates. Keep it private. |
+| Ballot JSON | One page’s rankings, board names, titles, credits, context, and an optional display name. Preview the shared fields first. |
+| Markdown | A readable page that can include notes, scores, and trip details. Review it before sharing. |
+| Template JSON | The layout, including names, colors, and settings. |
+
+## Browse the sample archive
+
+[Fictional 2026](examples/2026.md) · [Fictional 2025](examples/2025.md) · [Sample import CSV](examples/movies-2026.csv) · [Blank Markdown template](templates/year.md)
+
+## Build and test
+
+The runtime is plain HTML, CSS, and JavaScript. A Node script bundles the app into the tracked `index.html`. The versioned archive model validates imports and migrates older backups. [Architecture and archive format](docs/PLAN.md)
+
+Use Node.js 18 or newer. Run `npm run build` and `npm test` from the source directory. The build and tests require no package installation.
+
+## License
+
+[MIT](LICENSE) covers the project files and the bundled app. You own your archive and choose what to share from it.

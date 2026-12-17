@@ -1,0 +1,61 @@
+# Import, back up, and share your yearbook
+
+## Open your own year
+
+1. Download `index.html` and open it in a desktop browser. Try **Explore a sample** if you want to see a finished year. **Back to my archive** returns to your own workspace.
+2. Use the same file and browser profile to try to recover your local draft. Download regular backups before moving the file, switching devices, or clearing browser data. **Open backup** can replace the open archive and its draft after confirmation. To try someone else's archive alongside your own, use a separate browser profile.
+3. Choose **Start a year**, then open Movies, TV shows, Books, Video games, Albums, or another board. Use **All-time favorites** for rankings that span years.
+
+## Add cards from a trial or another backup
+
+1. Open your regular yearbook and choose **Merge cards**.
+2. Select the trial or backup JSON and review the counts. Matching cards keep the details already in your archive. New cards go after existing cards in the same list or tier. Boards with a conflicting list type are skipped.
+3. Choose **Merge cards** in the preview, then **Download backup** to keep the combined archive. Use **Open backup** when you want to restore or replace the entire archive instead. A merge can fill in Spotify links on a matching card while keeping the card's ranking and edits.
+
+## Move between devices with Google Drive
+
+1. Make a private Google Drive folder for the yearbook. Keep a copy of `index.html` there and designate one JSON file as your current backup. Keep older dated snapshots for recovery.
+2. On a new device, download the HTML and the current JSON from Drive. Open the HTML locally and choose **Open backup** with the current JSON. Save any unsaved work on that device before opening it.
+3. Edit your ranks, then choose **Download backup**. Upload that new JSON to Drive as the current copy before switching devices. If you use Drive's desktop sync, wait until it finishes. Use one device at a time for edits to the current copy.
+4. If you edited two copies, keep both. Open the copy whose existing ranks you want to keep and use **Merge cards** to bring in new picks from the other. Reconcile edits to cards already present by hand. Use **Share ballot** for friends.
+
+Drive stores the files. The app loads the downloaded HTML and JSON locally and uses a browser draft between exports. The Drive preview does not run the app or synchronize its storage. Phone browsers vary in whether they can run a downloaded HTML file.
+
+## Turn source rows into cards
+
+| Source | What to import | How to assign the year |
+| --- | --- | --- |
+| Letterboxd | Extract the export ZIP and select `diary.csv` under **Import → IMDb, Letterboxd, or Goodreads** on Movies | The diary's **Watched Date** |
+| IMDb | Select the ratings CSV in the same importer on Movies or TV shows | For **Watched**, review the candidates suggested by **Date Rated**. On Movies, choose **Released** to use IMDb's **Release Date** without assigning a watch year. |
+| Goodreads | Select the library CSV in the same importer on Books | **Date Read**. Undated books can be added by hand if you remember when you read them. |
+| Ranking sheet | On the corresponding board, choose **Import**, then paste a header and selected rows or upload that tab as CSV | Use watch, finish, play, or listening evidence where recorded. Select the checkbox for undated rows only after confirming that you experienced them that year. |
+
+On any board, choose **Preview rows** when importing a sheet and check the cards you want. To practice, create a blank 2026 year and choose **Movies → Import**. Paste or select the [fictional movie CSV](../examples/movies-2026.csv), then preview the rows. One movie belongs in Watched, one in Released, and one in both.
+
+A rating date, a backlog entry, and a playlist addition each describe different events. Leave missing dates and scores blank until you can confirm them. Match rows using the title, release year, creator, and source ID when available.
+
+The spreadsheet preview labels new cards, cards that gain a placement, already ranked cards and conflicts. Include **Release year** for works with the same title and creator, and **Album URI** or **Album URL** when a Spotify album ID is available. A matching card keeps its title, notes, score, order and tiers. If more than one card matches or the proposed placement conflicts with an existing year, resolve it in the app before retrying. The result message counts skipped conflicts.
+
+The spreadsheet importer accepts the `Hip-Hop rubric total` and `EDM rubric total` columns as personal scores out of 10. Use an all-time board when those scores have no associated experience year.
+
+## Rank and reuse a board
+
+- Use the arrow buttons or drag the rank tiles to reorder a list. **Face-off** asks you to choose between pairs and lets you review the new order before applying it. Use **Board settings** to switch to S–D tiers.
+- On a pick, expand **Ranking inside this card** to add a named list such as Seasons or Tracks. The card’s main rank stays independent of the list inside it.
+- Use **All-time favorites → From my years** on a matching board to copy selected picks. Their all-time order is independent of their yearly placements.
+- Use **Save as template** to keep a year’s layout. From **Templates**, download or import an app template, or start a year using a saved layout. The [blank Markdown template](../templates/year.md) can be edited in any text editor.
+
+## Keep a copy and share the right file
+
+Use Letterboxd's diary date first for movie watch years. The watched and ratings exports identify titles and ratings, and their dates can reflect when you added the title to Letterboxd. Use Trakt watch history as supplemental evidence if you want it. For **Released**, decide whether to group films by festival premiere or wide release. For albums, an **Album URI** or **Album URL** column adds a clickable Spotify link.
+
+| Button | Use it for |
+| --- | --- |
+| **Download backup** | A complete, restorable copy of your years, all-time rankings, notes, and templates. Keep a dated copy somewhere private. |
+| **Open backup** | Restore the JSON archive on a new device or browser. Check that the year and a few cards appear after opening it. |
+| **Share ballot** | Send friends the current page's display name (optional), year or all-time scope, board names, titles, ranks or tiers, credits, and context. The preview shows the lists that will be included. Notes, scores, source IDs and links, and structured trip dates and companions are omitted. Text typed into a shared field can still identify a person, venue, or destination. |
+| **Compare ballots** | Open a friend's ballot alongside your selected page. It leaves your archive intact. |
+| **Export Markdown** | A readable copy of the current page, including notes and trip details. Review it before sharing. |
+| **Save as template** | Reuse board names and settings for next year. A template download includes the template name and board names. Review both for personal details. |
+
+Backups and other downloads are ordinary files. The browser draft is also unencrypted, so use a private browser profile on a shared device. To remove a draft, first keep a backup, then clear the relevant browser storage and close other open copies of the app. Copies of exported files stay wherever you downloaded, synced, or shared them. When you choose a Spotify link, it opens Spotify in a new tab.

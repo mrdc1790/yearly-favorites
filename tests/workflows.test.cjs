@@ -1,0 +1,240 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const model = require('../src/model.js');
+const ranking = require('../src/ranking.js');
+const sheets = require('../src/sheet-import.js');
+
+test('version 2 backups open alongside dated all-time rankings in version 3', () => {
+  const archive = model.readArchive(JSON.stringify({ schemaVersion: 2, years: [model.makeYear(2026)], templates: [] }));
+  archive.allTime = model.makeAllTime();
+  const sets = archive.allTime.boards.find(board => board.kind === 'event');
+  model.savePick(sets, null, null, {
+    title: 'Night Signal', note: '', context: 'Lantern Field', originYear: 2021, experiencedYear: 2023,
+    genres: ['House', 'house', 'Disco'],
+  }, { experienced: 'S' });
+  assert.deepEqual(model.readArchive(JSON.stringify(archive)), archive);
+  assert.deepEqual(sets.lists, { experienced: [{ id: 1, tier: 'S' }], origin: [] });
+  assert.equal(sets.picks[0].originYear, 2021);
+  assert.equal(sets.picks[0].experiencedYear, 2023);
+  assert.deepEqual(sets.picks[0].genres, ['house', 'Disco']);
+  assert.match(model.yearMarkdown(archive.allTime), /All-time ranking/);
+});
+
+test('reordering a filtered genre swaps only its ranking slots and keeps each annual list independent', () => {
+  const board = model.makeYear(2026).boards[0];
+  for (const [title, genre, originYear] of [
+    ['New house', 'House', 2026], ['New folk', 'Folk', 2026], ['Old house', 'house', 2024], ['Other folk', 'Folk', 2022],
+  ]) {
+    model.savePick(board, 2026, null, { title, genres: [genre], originYear, note: '' },
+      { experienced: 'A', ...(originYear === 2026 ? { origin: 'A' } : {}) });
+  }
+  const visible = model.filteredList(board, 'experienced', { genre: 'house', year: 2026 }).map(item => item.id);
+  assert.deepEqual(visible, [1, 3]);
+  model.reorderSubset(board, 'experienced', visible, [3, 1]);
+  assert.deepEqual(board.lists.experienced.map(item => item.id), [3, 2, 1, 4]);
+  assert.deepEqual(board.lists.origin.map(item => item.id), [1, 2]);
+  assert.deepEqual(model.filteredList(board, 'experienced', { year: 2026, newOnly: true }).map(item => item.id), [2, 1]);
+  assert.throws(() => model.reorderSubset(board, 'experienced', visible, [3, 3]), /visible picks changed/);
+});
+
+test('spreadsheet picks keep the experience and release years separate and identify consecutive events', () => {
+  const films = sheets.candidates('Films\nTitle\tRelease year\tDirector\tGenres\tLast watched (Trakt)\tScore / 10\n'
+    + 'Old Film\t1997\tA Director\tAction, Drama\t6/5/2026\t8.5\nNew Film\t2026\t\t\t\t\n', 2026, 'release', false);
+  assert.deepEqual(films.rows.map(row => row.placements), [{ experienced: 'A' }, { origin: 'A' }]);
+  assert.equal(films.rows[0].pick.rating, 8.5);
+  assert.deepEqual(films.rows[0].pick.genres, ['Action', 'Drama']);
+  const sets = sheets.candidates('Date,Event,Artist(s),Rating,Notes,Attendees\n'
+    + '1/31/2026,Same Venue,Same Artist,9,Good,Friend\n2/1/2026,Same Venue,Same Artist,8,Also good,Friend\n'
+    + '1/31/2026,Same Venue,Same Artist,9,Duplicate,Friend\n', 2026, 'event', false);
+  assert.equal(sets.rows.length, 2);
+  assert.equal(sets.repeated, 1);
+  assert.deepEqual(sets.rows[0].placements, { experienced: 'A', origin: 'A' });
+  assert.doesNotMatch(JSON.stringify(sets), /Friend/);
+});
+
+test('playlist track rows become distinct album candidates and track dates do not imply listening', () => {
+  const data = '\uFEFFTrack Name,Album Name,Album URI,Artist Name(s),Release Date\r\n'
+    + 'Track A,"Album, One",spotify:album:aaa,Artist,2026-01-01\r\n'
+    + 'Track B,"Album, One",spotify:album:aaa,Artist Featuring Other,2026-01-01\r\n'
+    + 'Track C,Album Two,spotify:album:bbb,Other,2025-05-01';
+  assert.equal(sheets.candidates(data, 2026, 'release', false).rows.length, 0);
+  const preview = sheets.candidates(data, 2026, 'release', true);
+  assert.deepEqual(preview.rows.map(row => row.pick.title), ['Album, One', 'Album Two']);
+  assert.equal(preview.repeated, 1);
+  assert.equal(preview.rows[0].pick.originYear, null);
+  assert.deepEqual(preview.rows[0].placements, { experienced: 'A' });
+});
+
+test('spreadsheet replay keeps same-title releases separate and leaves ambiguous rows for review', () => {
+  const board = model.makeYear(2026).boards[0];
+  const data = 'Title,Director,Release year,Watched date,Score / 10\n'
+    + 'The Signal,A Director,1999,2026-01-02,8\nThe Signal,A Director,2026,2026-01-02,7';
+  const preview = sheets.candidates(data, 2026, 'release', false);
+  assert.equal(preview.rows.length, 2);
+  assert.equal(sheets.apply(board, 2026, preview.rows).added, 2);
+  board.picks[0].note = 'Manual note';
+  model.movePick(board, 'experienced', 1, null, 'S');
+  const beforeReplay = structuredClone(board);
+  assert.deepEqual(sheets.apply(board, 2026, preview.rows), { added: 0, linked: 0, existing: 2, conflict: 0 });
+  assert.deepEqual(board, beforeReplay);
+  const undated = sheets.candidates('Title,Director,Watched date\nThe Signal,A Director,2026-01-02', 2026, 'release', false);
+  assert.equal(sheets.planPick(board, 2026, undated.rows[0]).status, 'conflict');
+  assert.equal(sheets.apply(board, 2026, undated.rows).conflict, 1);
+  assert.deepEqual(board, beforeReplay);
+});
+
+test('sheet import matches an album by Spotify ID and preserves the existing card', () => {
+  const board = model.makeYear(2026).boards.find(board => board.name === 'Albums');
+  const id = '0123456789012345678901';
+  const data = 'Album,Artist,Release year,Listened date,Album URI\n'
+    + `Source title,Artist,2026,2026-01-02,spotify:album:${id}`;
+  const released = sheets.candidates(data.replace('2026-01-02', ''), 2026, 'release', false);
+  sheets.apply(board, 2026, released.rows);
+  const [pick] = board.picks;
+  pick.title = 'My preferred title';
+  pick.note = 'Keep this';
+  const both = sheets.candidates(data, 2026, 'release', false);
+  assert.equal(sheets.planPick(board, 2026, both.rows[0]).status, 'linked');
+  assert.equal(sheets.apply(board, 2026, both.rows).linked, 1);
+  assert.equal(board.picks.length, 1);
+  assert.equal(board.picks[0].title, 'My preferred title');
+  assert.equal(board.picks[0].note, 'Keep this');
+  assert.equal(board.picks[0].experiencedYear, 2026);
+  assert.equal(sheets.apply(board, 2026, both.rows).existing, 1);
+});
+
+test('artist handoffs import hip-hop and EDM rubric totals on their original scale', () => {
+  const hipHop = sheets.candidates('Artist,Hip-Hop rubric total\nNorth Signal,8.25', null, 'experience', false);
+  const edm = sheets.candidates('Artist Name,Genre,EDM rubric total\nSouth Signal,House,9.3', null, 'experience', false);
+  assert.equal(hipHop.rows[0].pick.rating, 8.25);
+  assert.equal(edm.rows[0].pick.rating, 9.3);
+  assert.equal(edm.rows[0].pick.experiencedYear, null);
+});
+
+test('adding an import placement does not replace a different year recorded on a card', () => {
+  const board = model.makeYear(2026).boards[0];
+  const data = 'Title,Release year,Watched date\nThe Signal,2026,2025-03-10';
+  sheets.apply(board, 2026, sheets.candidates(data, 2026, 'release', false).rows);
+  const before = structuredClone(board);
+  const newDate = sheets.candidates(data.replace('2025-03-10', '2026-01-05'), 2026, 'release', false);
+  assert.equal(sheets.apply(board, 2026, newDate.rows).conflict, 1);
+  assert.deepEqual(board, before);
+});
+
+test('face-off builds a fresh order, including undo after the final decision', () => {
+  const start = [3, 1, 4, 2, 5];
+  const game = ranking.faceOff(start);
+  while (!game.complete) game.choose(game.pair[0] < game.pair[1]);
+  const sorted = game.result();
+  assert.deepEqual(sorted, [1, 2, 3, 4, 5]);
+  game.undo();
+  assert.equal(game.complete, false);
+  game.choose(game.pair[0] < game.pair[1]);
+  assert.deepEqual(game.result(), sorted);
+  assert.deepEqual(start, [3, 1, 4, 2, 5]);
+});
+
+test('ballots share only selected page rankings and compare credits and event context as well as titles', () => {
+  const page = model.makeYear(2026);
+  const movies = page.boards[0];
+  for (const credit of ['Director A', 'Director B']) {
+    model.savePick(movies, 2026, null, { title: 'Same Title', credit, note: 'Private note', rating: 9 }, { experienced: 'A' });
+  }
+  const yourBallot = ranking.ballot(page, 'You');
+  const text = JSON.stringify(yourBallot);
+  assert.doesNotMatch(text, /Private note|rating|templates/);
+  const friend = ranking.readBallot(text);
+  friend.lists[0].entries.reverse();
+  friend.lists[0].entries[0].credit = 'Different Director';
+  const result = ranking.compare(yourBallot, friend);
+  assert.deepEqual(result[0].overlap.map(entry => [entry.pick.credit, entry.yours, entry.theirs]), [['Director A', 1, 2]]);
+});
+
+test('trip dates use the departure year, span months, and keep companions in backups', () => {
+  const archive = model.readArchive(JSON.stringify({
+    schemaVersion: 3, years: [model.makeYear(2026)], allTime: model.makeAllTime(), templates: [],
+  }));
+  const page = archive.years[0];
+  const board = page.boards.find(model.isTripBoard);
+  const fields = { title: 'A winter trip', context: 'The mountains', note: '', trip: {
+    start: '2026-12-30', end: '2027-01-02', companions: ['Riley', 'riley', '  Sam '],
+  } };
+  const id = model.savePick(board, 2026, null, fields, { experienced: 'A' });
+  assert.deepEqual(model.readArchive(JSON.stringify(archive)), archive);
+  assert.equal(board.picks[0].experiencedYear, 2026);
+  assert.equal(model.tripsOn(board.picks, '2027-01-01').length, 1);
+  assert.equal(model.tripsOn(board.picks, '2027-01-03').length, 0);
+  assert.equal(model.filteredList(board, 'experienced', { companion: 'sam' }).length, 1);
+  assert.throws(() => model.savePick(board, 2026, id, {
+    ...fields, trip: { ...fields.trip, end: '2026-12-01' },
+  }, { experienced: 'A' }), /return date/);
+  assert.throws(() => model.savePick(board, 2025, id, fields, { experienced: 'A' }), /experience year/);
+  const ballot = JSON.stringify(ranking.ballot(page, 'Me'));
+  assert.match(ballot, /mountains/);
+  assert.doesNotMatch(ballot, /riley|Sam|2026-12-30/i);
+  model.savePick(board, 2026, id, { ...fields, trip: null }, { experienced: 'A' });
+  assert.equal(board.picks[0].trip, undefined);
+});
+
+test('album sections accept genre aliases and retain the current order across overlapping sections', () => {
+  const board = model.makeYear(2026).boards.find(board => board.name === 'Albums');
+  for (const [title, genres] of [['First', ['house', 'trap']], ['Second', ['Rap']], ['Third', []]]) {
+    model.savePick(board, 2026, null, { title, note: '', genres }, { experienced: 'A' });
+  }
+  const ids = albumSection => model.filteredList(board, 'experienced', { albumSection }).map(item => item.id);
+  assert.deepEqual(ids('Hip-Hop'), [1, 2]);
+  assert.deepEqual(ids('Electronic'), [1]);
+  assert.deepEqual(ids('Untagged'), [3]);
+  assert.deepEqual(ids(''), [1, 2, 3]);
+});
+
+test('archive merge keeps existing cards, appends in each source order, and is repeatable', () => {
+  const current = model.emptyArchive();
+  const incoming = model.emptyArchive();
+  for (const archive of [current, incoming]) archive.years.push(model.makeYear(2026));
+  const a = current.years[0].boards[0];
+  const b = incoming.years[0].boards[0];
+  model.savePick(a, 2026, null, { title: 'Shared', note: 'Keep mine' }, { experienced: 'A' });
+  model.savePick(b, 2026, null, { title: 'Shared', credit: 'Director', note: 'Other notes' }, { experienced: 'A' });
+  model.savePick(b, 2026, null, { title: 'Another', note: '' }, { origin: 'B', experienced: 'A' });
+  model.savePick(b, 2026, null, { title: 'New', note: '' }, { origin: 'A', experienced: 'A' });
+  model.movePick(b, 'origin', 3, 2, null);
+  const merged = model.mergeArchive(current, incoming);
+  const board = merged.archive.years[0].boards[0];
+  assert.deepEqual([merged.added, merged.existing, a.picks.length], [2, 1, 1]);
+  assert.deepEqual(board.picks.map(pick => [pick.title, pick.note]), [['Shared', 'Keep mine'], ['Another', ''], ['New', '']]);
+  assert.deepEqual(board.lists.origin.map(row => row.id), [3, 2]);
+  assert.equal(model.mergeArchive(merged.archive, incoming).added, 0);
+});
+
+test('Spotify links from a matching card enrich the archive without moving or retagging picks', () => {
+  const current = model.emptyArchive();
+  const incoming = model.emptyArchive();
+  const id = '0123456789ABCDEFGHIJKL';
+  for (const [archive, fields] of [[current, { note: 'Mine', genres: ['House'] }],
+    [incoming, { note: 'Other', spotify: { album: id, playlists: [{ id, name: 'Favorites' }] } }]]) {
+    const page = model.makeYear(2026);
+    archive.years.push(page);
+    const board = page.boards.find(b => b.name === 'Albums');
+    model.savePick(board, 2026, null, { title: 'Shared Album', credit: 'Artist', ...fields }, { experienced: 'A' });
+  }
+  const result = model.mergeArchive(current, incoming);
+  const [pick] = result.archive.years[0].boards.find(b => b.name === 'Albums').picks;
+  assert.deepEqual([result.added, result.linked, pick.note, pick.genres, pick.spotify.album], [0, 1, 'Mine', ['House'], id]);
+  assert.equal(model.mergeArchive(result.archive, incoming).linked, 0);
+  const csv = 'Album,Artist,Album URI\nShared Album,Artist,spotify:album:' + id;
+  assert.equal(sheets.candidates(csv, 2026, 'release', true).rows[0].pick.spotify.album, id);
+});
+
+test('IMDb release imports use Release Date and leave the watch year blank', () => {
+  const media = require('../src/media-import.js');
+  const csv = 'Const,Title,Title Type,Date Rated,Your Rating,Year,Release Date\n' +
+    'tt1234567,Sample,Movie,2027-01-02,9,2025,2026-05-15\n';
+  const data = media.candidates(csv, 'Movies', 2026, 'origin');
+  const movies = model.makeYear(2026).boards[0];
+  model.addImportedMedia(movies, 2026, data.rows, 'origin');
+  assert.equal(movies.picks[0].originYear, 2026);
+  assert.equal(movies.picks[0].experiencedYear, null);
+  assert.equal(movies.lists.experienced.length, 0);
+  assert.equal(movies.lists.origin.length, 1);
+});

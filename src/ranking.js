@@ -1,0 +1,107 @@
+'use strict';
+
+const rankingModel = typeof module === 'object' ? require('./model.js') : BoardModel;
+
+const Ranking = (() => {
+  const ballotKind = 'yearly-favorites-ballot';
+
+  function faceOff(ids) {
+    const ordered = ids.slice(0, 1);
+    const history = [];
+    let low = 0;
+    let high = ordered.length;
+    const middle = () => Math.floor((low + high) / 2);
+    return {
+      get pair() {
+        return ordered.length < ids.length ? [ids[ordered.length], ordered[middle()]] : null;
+      },
+      get complete() { return ordered.length === ids.length; },
+      get progress() { return ordered.length; },
+      get canUndo() { return history.length > 0; },
+      choose(challengerWins) {
+        if (this.complete) return;
+        history.push({ low, high, size: ordered.length });
+        if (challengerWins) high = middle();
+        else low = middle() + 1;
+        if (low === high) {
+          ordered.splice(low, 0, ids[ordered.length]);
+          low = 0;
+          high = ordered.length;
+        }
+      },
+      undo() {
+        const previous = history.pop();
+        if (!previous) return;
+        if (previous.size < ordered.length) ordered.splice(ordered.indexOf(ids[previous.size]), 1);
+        ({ low, high } = previous);
+      },
+      result() { return [...ordered]; },
+    };
+  }
+
+  function ballot(page, name) {
+    const lists = [];
+    for (const board of page?.boards ?? []) {
+      const picks = new Map(board.picks.map(pick => [pick.id, pick]));
+      for (const lens of rankingModel.lenses(board, page.year)) {
+        const entries = rankingModel.orderedList(board, lens).map(({ id, tier }) => {
+          const pick = picks.get(id);
+          return { title: pick.title, credit: pick.credit ?? '', context: pick.context ?? '', tier: board.format === 'tiers' ? tier : null };
+        }).filter(pick => pick.title.trim());
+        if (entries.length) lists.push({ board: board.name, lens, entries });
+      }
+    }
+    return { kind: ballotKind, schemaVersion: 1, year: page?.year ?? null, name, lists };
+  }
+
+  function readBallot(text) {
+    const data = JSON.parse(text);
+    const validText = (value, limit) => typeof value === 'string' && value.length <= limit;
+    const validEntry = item => validText(item?.title, 2000) && item.title.trim() &&
+      validText(item.credit, 2000) && validText(item.context, 2000) &&
+      (item.tier === null || rankingModel.tiers.includes(item.tier));
+    const validList = list => validText(list?.board, 500) && list.board.trim() &&
+      ['experienced', 'origin'].includes(list.lens) && Array.isArray(list.entries) && list.entries.length &&
+      list.entries.length <= 5000 && list.entries.every(validEntry);
+    if (data?.kind !== ballotKind || data.schemaVersion !== 1 ||
+      !(data.year === null || rankingModel.validYear(data.year)) || !validText(data.name, 80) ||
+      !Array.isArray(data.lists) || !data.lists.length || data.lists.length > 300 || !data.lists.every(validList) ||
+      new Set(data.lists.map(listKey)).size !== data.lists.length) {
+      throw new Error('Choose a valid Yearly Favorites ballot exported from Share ballot.');
+    }
+    return data;
+  }
+
+  function listKey(list) {
+    return JSON.stringify([rankingModel.key(list.board), list.lens]);
+  }
+
+  function compare(own, friend) {
+    const other = new Map(friend.lists.map(list => [listKey(list), list]));
+    const yours = new Map(own.lists.map(list => [listKey(list), list]));
+    return [...new Set([...yours.keys(), ...other.keys()])].map(key => {
+      const left = yours.get(key);
+      const right = other.get(key);
+      const rightRanks = new Map();
+      for (const [index, pick] of (right?.entries ?? []).entries()) {
+        const key = rankingModel.pickKey(pick);
+        if (!rightRanks.has(key)) rightRanks.set(key, { index, pick });
+      }
+      const overlap = [];
+      for (const [index, pick] of (left?.entries ?? []).entries()) {
+        const key = rankingModel.pickKey(pick);
+        const match = rightRanks.get(key);
+        if (!match) continue;
+        overlap.push({ pick, yours: pick.tier ?? index + 1, theirs: match.pick.tier ?? match.index + 1,
+          total: index + match.index });
+        rightRanks.delete(key);
+      }
+      overlap.sort((first, second) => first.total - second.total);
+      return { left, right, overlap };
+    });
+  }
+
+  return { faceOff, ballot, readBallot, compare };
+})();
+
+if (typeof module === 'object') module.exports = Ranking;

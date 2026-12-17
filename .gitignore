@@ -1,0 +1,21 @@
+# Local development files
+/.codex/
+/.dekko/
+.env
+.env.*
+Thumbs.db
+.DS_Store
+node_modules/
+*.log
+!.env.example
+
+# Local archive and source exports
+/local-data/
+/yearly-favorites*.json
+/favorites-*.ballot.json
+/favorites-*.md
+/*.template.json
+/*.csv
+/*.tsv
+/*.xlsx
+/*.zip

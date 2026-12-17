@@ -1,0 +1,1126 @@
+'use strict';
+
+const model = BoardModel;
+const $ = selector => document.querySelector(selector);
+const workspace = $('#workspace');
+const dialog = $('#dialog');
+const notice = $('#notice');
+const archiveInput = $('#archive-file');
+const templateInput = $('#template-file');
+const draftKey = 'yearly-favorites:archive-draft';
+
+let archive = model.emptyArchive();
+let sample = null;
+let selection = { year: null, board: null, view: 'both' };
+let beforeSample;
+let lastDraft = null;
+let needsBackup = false;
+let unprotectedChanges = false;
+let drag = null;
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function button(text, action, className, label) {
+  const node = element('button', text, className);
+  node.type = 'button';
+  if (label) node.setAttribute('aria-label', label);
+  node.addEventListener('click', action);
+  return node;
+}
+
+function status(text, kind) {
+  notice.textContent = text;
+  notice.toggleAttribute('data-error', kind === 'error');
+  notice.toggleAttribute('data-saved', kind === 'saved');
+}
+
+function draftArchive(message) {
+  try {
+    if (localStorage.getItem(draftKey) !== lastDraft) {
+      throw new Error('Another tab has a different draft. Download a backup of this tab before closing.');
+    }
+    const text = JSON.stringify(archive);
+    localStorage.setItem(draftKey, text);
+    lastDraft = text;
+    unprotectedChanges = false;
+    status(`${message} Draft saved in this browser.`, 'saved');
+  } catch (error) {
+    unprotectedChanges = needsBackup;
+    const reason = error instanceof DOMException ? 'Browser storage is unavailable. Download a backup to save this archive.' : error.message;
+    status(`${message} ${reason}`, 'error');
+  }
+}
+
+function changed(message, focus) {
+  needsBackup = true;
+  draftArchive(message);
+  render(focus);
+}
+
+function restoreDraft() {
+  try {
+    lastDraft = localStorage.getItem(draftKey);
+    if (!lastDraft) return;
+    archive = model.readArchive(lastDraft);
+    selectNewestYear();
+    needsBackup = true;
+    status('Local draft restored. Download a backup to keep a separate copy.', 'saved');
+  } catch {
+    status('No local draft could be loaded. You can still start a year or open a backup.');
+  }
+}
+
+function selectNewestYear() {
+  const year = [...archive.years].sort((a, b) => b.year - a.year)[0] ?? archive.allTime;
+  selection = { year, board: null, view: 'both' };
+}
+
+function showSample() {
+  beforeSample = selection;
+  sample = exampleArchive();
+  const year = sample.years[0];
+  selection = { year, board: year.boards[0], view: 'both' };
+  status('You’re viewing fictional rankings. Back to my archive returns to your own years.');
+  render('.board-title', true);
+}
+
+function leaveSample() {
+  if (!sample) return;
+  sample = null;
+  selection = beforeSample;
+  beforeSample = null;
+  status('Back in your personal archive.');
+  render('h1', true);
+}
+
+function download(filename, content, type) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = element('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function saveBackup() {
+  download('yearly-favorites.json', JSON.stringify(archive, null, 2) + '\n', 'application/json');
+  needsBackup = false;
+  unprotectedChanges = false;
+  status('Backup download started. Keep the newest JSON file to reopen later.');
+}
+
+function hasArchiveContent() {
+  return Boolean(archive.years.length || archive.allTime || archive.templates.length);
+}
+
+function openBackup(file, text) {
+  const incoming = model.readArchive(text);
+  if ((hasArchiveContent() || needsBackup || dialog.open) &&
+    !confirm('Replace the open archive and its browser draft? Download a backup first to keep a separate copy.')) return;
+  if (dialog.open) dialog.close();
+  leaveSample();
+  archive = incoming;
+  selectNewestYear();
+  needsBackup = false;
+  draftArchive(`Opened ${file.name}.`);
+  render('h1', true);
+}
+
+function attachFileInput(input, readFile) {
+  let latest = 0;
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    const request = ++latest;
+    try {
+      const text = await file.text();
+      if (request === latest) readFile(file, text);
+    } catch (error) {
+      if (request !== latest) return;
+      status(`Could not open the file. ${error.message}`, 'error');
+      if (dialog.open) {
+        const errorNotice = dialog.querySelector('.form-error');
+        if (errorNotice) errorNotice.textContent = error.message;
+      }
+    }
+  });
+}
+
+function mergeBackup(file, text) {
+  const incoming = model.readArchive(text);
+  const result = model.mergeArchive(archive, incoming);
+  const summary = `${result.added} new cards · ${result.existing} already present · ${result.skipped} on incompatible boards.`;
+  const canMerge = result.added || result.linked;
+  const panel = makeDialog('Merge cards', file.name, canMerge ? 'Merge cards' : null, () => {
+    dialog.close();
+    leaveSample();
+    archive = result.archive;
+    selectNewestYear();
+    changed(`Merged ${result.added} new cards and updated links on ${result.linked} existing cards.`, 'h1');
+  });
+  panel.body.append(element('strong', summary), element('p', 'New cards go after existing cards in each ranking or tier.'));
+  if (result.linked) panel.body.append(element('p', `${result.linked} existing cards will receive Spotify links. Their notes, genres, and rankings stay as they are.`));
+  if (!canMerge) panel.footer.append(button('Done', () => dialog.close()));
+  panel.open();
+}
+
+function chooseBoard(board, scroll = false) {
+  selection = { ...selection, board, view: 'both' };
+  render(board ? '.board-title' : '.overview-heading', scroll);
+}
+
+function navItem(text, action, current, className) {
+  const node = button(text, action, `nav-item${className ? ` ${className}` : ''}`);
+  if (current) node.setAttribute('aria-current', 'true');
+  return node;
+}
+
+function renderNavigation() {
+  const yearNav = $('#year-nav');
+  const boardNav = $('#board-nav');
+  const year = selection.year;
+  const yearScroll = yearNav.scrollLeft;
+  const boardScroll = boardNav.scrollLeft;
+  yearNav.replaceChildren();
+  boardNav.replaceChildren();
+  $('#board-menu').hidden = !year;
+  $('#new-board').hidden = Boolean(sample);
+  $('#leave-sample').hidden = !sample;
+  $('#sidebar-note').textContent = sample ? 'You’re browsing the sample.' : 'Your personal archive lives on this device.';
+
+  for (const item of [...(sample ?? archive).years].sort((a, b) => b.year - a.year)) {
+    const node = navItem(undefined, () => {
+      selection = { year: item, board: null, view: 'both' };
+      render('h1', true);
+    }, item === year, 'year-item');
+    node.setAttribute('aria-label', String(item.year));
+    node.append(element('strong', String(item.year)));
+    if (item.title.trim()) node.append(element('span', item.title, 'nav-detail'));
+    yearNav.append(node);
+  }
+  const activeArchive = sample ?? archive;
+  if (!sample || activeArchive.allTime) {
+    yearNav.append(navItem('All-time favorites', () => {
+      const existing = activeArchive.allTime;
+      activeArchive.allTime ??= model.makeAllTime();
+      selection = { year: activeArchive.allTime, board: null, view: 'both' };
+      if (existing) render('h1', true);
+      else changed('Created all-time boards.', 'h1');
+    }, year?.year === null, 'year-item'));
+  }
+  yearNav.scrollLeft = yearScroll;
+
+  if (!year) return;
+  const overview = navItem(year.year === null ? 'Overview' : 'Year overview', () => chooseBoard(null, true), !selection.board);
+  overview.prepend(element('span', undefined, 'side-icon'));
+  boardNav.append(overview);
+  for (const board of year.boards) {
+    const node = navItem(undefined, () => chooseBoard(board, true), board === selection.board);
+    node.dataset.color = board.color;
+    node.setAttribute('aria-label', board.name);
+    node.append(element('span', undefined, 'side-icon'), element('span', board.name, 'nav-name'),
+      element('span', String(board.picks.length), 'nav-count'));
+    boardNav.append(node);
+  }
+  boardNav.scrollLeft = boardScroll;
+}
+
+function welcome() {
+  const section = element('section', undefined, 'welcome');
+  const actions = element('div', undefined, 'actions');
+  actions.append(button('Start a year', () => newYearDialog(), 'primary'), button('Explore a sample', showSample));
+  section.append(element('h1', 'Make a year worth replaying.'),
+    element('p', 'Build a yearbook of the movies, music, books, games, and places you want to remember.'),
+    actions,
+    element('p', 'Your draft stays in this browser when storage is available. Download a backup to keep a separate copy.', 'welcome-note'));
+  return section;
+}
+
+function yearHeader(year) {
+  const header = element('section', undefined, 'year-header');
+  const copy = element('div');
+  const scope = year.year === null ? 'All-time' : String(year.year);
+  copy.append(element('h1', year.title.trim() || `${scope} Favorites`));
+  if (year.intro.trim()) copy.append(element('p', year.intro, 'year-intro'));
+  const actions = element('div', undefined, 'actions');
+  if (!sample && year.year !== null) {
+    const save = button('Save as template', () => saveTemplateDialog(year), 'small');
+    save.disabled = !year.boards.length;
+    actions.append(button('Year settings', () => yearSettingsDialog(year), 'small'), save);
+  }
+  actions.append(button('Share ballot', () => shareBallotDialog(year), 'small'), button('Export Markdown', () => {
+    const panel = makeDialog('Export Markdown',
+      'This file can include your notes, scores, trip dates, and companion names. Review the downloaded file before sharing it.',
+      'Download Markdown', () => {
+        download(`favorites-${year.year ?? 'all-time'}.md`, model.yearMarkdown(year), 'text/markdown;charset=utf-8');
+        dialog.close();
+        status('Markdown download started.');
+      });
+    panel.open();
+  }, 'small'));
+  copy.append(actions);
+  const totals = element('div', undefined, 'year-totals');
+  const pickCount = year.boards.reduce((count, board) => count + board.picks.length, 0);
+  for (const [value, label] of [[year.boards.length, 'Boards'], [pickCount, 'Picks']]) {
+    const metric = element('div', undefined, 'metric');
+    metric.append(element('strong', String(value)), element('span', label));
+    totals.append(metric);
+  }
+  header.append(copy, totals);
+  return header;
+}
+
+function yearOverview(year) {
+  const section = element('section');
+  const header = element('div', undefined, 'board-bar');
+  const text = element('div');
+  text.append(element('h2', year.year === null ? 'All-time overview' : 'Year overview', 'board-title overview-heading'),
+    element('p', 'The top pick from each list. Select a board to see the rest.', 'board-caption'));
+  header.append(text);
+  if (!sample) header.append(button('Add board', () => boardSettingsDialog(year)));
+  section.append(header);
+  if (!year.boards.length) {
+    section.append(element('p', 'Add a board for something you want to rank.', 'empty-overview'));
+    return section;
+  }
+
+  const grid = element('div', undefined, 'overview');
+  for (const board of year.boards) {
+    const card = button(undefined, () => chooseBoard(board, true), 'overview-card');
+    card.dataset.color = board.color;
+    card.append(element('span', board.name, 'overview-title'));
+    for (const lens of model.lenses(board, year.year)) {
+      const [top] = model.orderedList(board, lens);
+      const pick = top && board.picks.find(entry => entry.id === top.id);
+      const summary = element('span', undefined, 'overview-summary');
+      summary.append(element('span', year.year === null ? '#1' : model.lensLabel(board, lens), `overview-label ${lens}`),
+        pick ? ` · ${pick.title.trim() || 'Untitled pick'}` : ' · No picks yet');
+      card.append(summary);
+    }
+    grid.append(card);
+  }
+  section.append(grid);
+  return section;
+}
+
+function boardCanvas(year, board) {
+  const section = element('section');
+  section.dataset.color = board.color;
+  const bar = element('div', undefined, 'board-bar');
+  const text = element('div');
+  const title = element('h2', board.name, 'board-title');
+  title.prepend(element('span', undefined, 'board-marker'));
+  const activeLenses = model.lenses(board, year.year);
+  const format = board.format === 'tiers' ? 'Tier board' : 'Ranked board';
+  const caption = activeLenses.length > 1 ? `${format} · A pick can place differently in each list.` : format;
+  text.append(title, element('p', caption, 'board-caption'));
+  bar.append(text);
+  const tools = element('div', undefined, 'actions board-tools');
+  const trips = model.isTripBoard(board);
+  const albums = model.key(board.name) === 'albums';
+  if (trips) {
+    const switcher = element('div', undefined, 'switcher');
+    switcher.setAttribute('role', 'group');
+    switcher.setAttribute('aria-label', 'Trip views');
+    for (const [label, calendar] of [['Ranking', false], ['Calendar', true]]) {
+      const choice = button(label, () => {
+        selection.calendar = calendar;
+        render(calendar ? '#calendar-month' : '#trip-ranking');
+      }, 'small');
+      choice.id = calendar ? 'trip-calendar' : 'trip-ranking';
+      choice.setAttribute('aria-pressed', String(Boolean(selection.calendar) === calendar));
+      switcher.append(choice);
+    }
+    tools.append(switcher);
+  }
+  if (activeLenses.length > 1) {
+    const switcher = element('div', undefined, 'switcher');
+    switcher.setAttribute('role', 'group');
+    switcher.setAttribute('aria-label', 'Lists to show');
+    for (const [value, label] of [['both', 'Both'], ...activeLenses.map(lens => [lens, model.lensLabel(board, lens)])]) {
+      const choice = button(label, () => {
+        selection.view = value;
+        render(`.switcher [data-view="${value}"]`);
+      }, 'small');
+      choice.dataset.view = value;
+      choice.setAttribute('aria-pressed', String(selection.view === value));
+      switcher.append(choice);
+    }
+    tools.append(switcher);
+  }
+  if (!sample) tools.append(button('Board settings', () => boardSettingsDialog(year, board), 'small'));
+  if (!sample && albums && board.picks.length) tools.prepend(button('Tag albums', () => tagAlbumsDialog(board), 'small'));
+  bar.append(tools);
+  const filters = element('div', undefined, 'board-filters');
+  if (trips) {
+    const names = companionNames([{ boards: [board] }]);
+    if (names.length) {
+      const companions = select([['', 'Everyone'], ...names.map(name => [model.key(name), name])], selection.companion ?? '');
+      if (companions.selectedIndex < 0) companions.value = selection.companion = '';
+      companions.id = 'companion-filter';
+      companions.addEventListener('change', () => {
+        selection.companion = companions.value;
+        render('#companion-filter');
+      });
+      filters.append(field('Went with', companions));
+    } else selection.companion = '';
+  }
+  const genres = new Map();
+  for (const pick of board.picks) {
+    for (const genre of pick.genres ?? []) genres.set(model.key(genre), genre);
+  }
+  if (genres.size || selection.genre) {
+    const genre = select([['', 'All genres'], ...[...genres].sort((a, b) => a[1].localeCompare(b[1]))], selection.genre ?? '');
+    if (genre.selectedIndex < 0) {
+      genre.value = '';
+      selection.genre = '';
+    }
+    genre.id = 'genre-filter';
+    genre.addEventListener('change', () => {
+      selection.genre = genre.value;
+      selection.albumSection = '';
+      render('#genre-filter');
+    });
+    filters.append(field('Genre', genre));
+  }
+  if (board.kind === 'release' && year.year !== null) {
+    const newOnly = button(`${model.lensLabel(board, 'experienced')} and released this year`, () => {
+      selection.newOnly = !selection.newOnly;
+      render('#new-only');
+    }, 'small');
+    newOnly.id = 'new-only';
+    newOnly.setAttribute('aria-pressed', String(Boolean(selection.newOnly)));
+    filters.append(newOnly);
+  }
+  const shown = activeLenses.filter(lens => selection.view === 'both' || selection.view === lens);
+  const lanes = element('div', undefined, shown.length === 1 ? 'lanes single' : 'lanes');
+  const picks = new Map(board.picks.map(pick => [pick.id, pick]));
+  section.append(bar);
+  if (albums) section.append(albumShelf(board));
+  if (filters.childElementCount) section.append(filters);
+  if (trips && selection.calendar) section.append(tripCalendar(year, board));
+  else {
+    for (const lens of shown) lanes.append(laneCanvas(year, board, lens, picks));
+    section.append(lanes);
+  }
+  return section;
+}
+
+function laneCanvas(year, board, lens, picks) {
+  const lane = element('section', undefined, 'lane');
+  lane.dataset.lens = lens;
+  const heading = model.listHeading(board, lens, year.year);
+  lane.setAttribute('aria-label', heading);
+  const bar = element('div', undefined, 'lane-header');
+  const labels = element('div');
+  const filtered = Boolean(selection.genre || selection.newOnly || selection.albumSection || selection.companion);
+  const placements = filtered ? model.filteredList(board, lens, { ...selection, year: year.year }) : board.lists[lens];
+  const count = filtered ? `${placements.length} of ${board.lists[lens].length} picks` :
+    `${placements.length} ${placements.length === 1 ? 'pick' : 'picks'}`;
+  labels.append(element('h3', heading), element('p', count));
+  bar.append(labels);
+  if (!sample) {
+    const tools = element('div', undefined, 'actions');
+    tools.append(button('Import', () => sheetImportDialog(year, board), 'small', `Import to ${board.name}`));
+    if (year.year === null && archive.years.length) {
+      tools.append(button('From my years', () => allTimeCandidatesDialog(board), 'small'));
+    }
+    if (board.format === 'ranked' && placements.length > 1) {
+      tools.append(button('Face-off', () => faceOffDialog(board, lens, placements), 'small', `Face-off for ${heading}`));
+    }
+    const noun = model.isTripBoard(board) ? 'trip' : 'pick';
+    tools.append(button('＋ Add ' + noun, () => pickDialog(year, board, lens), 'small', `Add ${noun} to ${heading}`));
+    bar.append(tools);
+  }
+  if (filtered && !sample && board.format === 'ranked') {
+    labels.append(element('p', 'Reordering moves matching picks within their current slots.', 'form-help'));
+  }
+  lane.append(bar);
+
+  if (board.format === 'ranked') {
+    lane.append(rankingList(year, board, lens, placements, null, picks, filtered));
+  } else {
+    for (const tier of model.tiers) {
+      const row = element('div', undefined, 'tier-row');
+      row.dataset.tier = tier;
+      const tag = element('h4', tier, 'tier-label');
+      tag.setAttribute('aria-label', `${tier} tier`);
+      row.append(tag, rankingList(year, board, lens, placements.filter(item => item.tier === tier), tier, picks, filtered));
+      lane.append(row);
+    }
+  }
+  return lane;
+}
+
+function rankingList(year, board, lens, placements, tier, picks, filtered) {
+  const list = element(tier ? 'ul' : 'ol', undefined, tier ? 'tier-list' : 'rank-list');
+  list.setAttribute('role', 'list');
+  if (tier) list.setAttribute('aria-label', `${tier} tier picks`);
+  for (const [index, placement] of placements.entries()) {
+    list.append(pickCard(year, board, lens, placements, tier, picks.get(placement.id), index, filtered));
+  }
+  if (!tier && !placements.length) {
+    list.append(element('li', filtered ? 'No picks match these filters.' : 'No picks yet.', 'empty-lane'));
+  }
+  if (!sample && !filtered) {
+    list.dataset.editable = '';
+    enableDrop(list, board, lens, tier, placements);
+  }
+  return list;
+}
+
+function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
+  const title = pick.title.trim() || 'Untitled pick';
+  const card = element('li', undefined, 'pick-card');
+  card.dataset.pickId = String(pick.id);
+  const tile = element('span', tier ? '◆' : String(index + 1).padStart(2, '0'), 'rank-tile');
+  tile.setAttribute('aria-hidden', 'true');
+  if (!sample && !filtered) enableDrag(tile, card, board, lens, pick.id);
+  const content = sample ? element('div', undefined, 'pick-content') :
+    button(undefined, () => pickDialog(year, board, lens, pick), 'pick-content', `Edit ${title}`);
+  content.append(element('span', title, 'card-title'));
+  if (pick.credit || pick.context) content.append(element('span', [pick.credit, pick.context].filter(Boolean).join(' · '), 'card-credit'));
+  if (pick.trip) {
+    const detail = [tripDateLabel(pick.trip), pick.trip.companions.length ? 'With ' + pick.trip.companions.join(', ') : ''];
+    content.append(element('span', detail.filter(Boolean).join(' · '), 'card-credit'));
+  }
+  const details = [];
+  if (pick.note.trim()) {
+    const note = element('span', pick.note, 'card-note');
+    note.id = `${lens}-${pick.id}-note`;
+    details.push(note.id);
+    content.append(note);
+  }
+  const tags = element('span', undefined, 'card-meta');
+  const rating = model.tvScoreLabel(pick.tvScores);
+  if (rating) tags.append(element('span', rating, 'badge both'));
+  if (pick.rating != null) tags.append(element('span', `${pick.rating}/10`, 'badge both'));
+  for (const genre of pick.genres ?? []) tags.append(element('span', genre, 'badge'));
+  if (pick.mediaOrigin) tags.append(element('span', model.mediaOriginLabel(pick.mediaOrigin), 'badge'));
+  if (pick.originYear !== null) tags.append(element('span', `${model.lensLabel(board, 'origin')} ${pick.originYear}`, 'badge'));
+  if (lens === 'origin' && pick.experiencedYear !== null && pick.experiencedYear !== year.year) {
+    tags.append(element('span', `Experienced ${pick.experiencedYear}`, 'badge'));
+  }
+  if (year.year !== null && model.lenses(board).every(item => board.lists[item].some(row => row.id === pick.id)) && board.kind !== 'experience') {
+    tags.append(element('span', 'On both lists', 'badge both'));
+  }
+  if (tags.childElementCount) {
+    tags.id = `${lens}-${pick.id}-dates`;
+    details.push(tags.id);
+    content.append(tags);
+  }
+  if (!sample && details.length) content.setAttribute('aria-describedby', details.join(' '));
+  card.append(tile, content);
+  if (!sample && (!filtered || !tier)) {
+    const order = element('div', undefined, 'pick-order');
+    for (const [direction, icon, label] of [[-1, '↑', 'Move earlier'], [1, '↓', 'Move later']]) {
+      const move = button(icon, () => {
+        if (filtered) {
+          const ids = placements.map(item => item.id);
+          const next = [...ids];
+          [next[index], next[index + direction]] = [next[index + direction], next[index]];
+          model.reorderSubset(board, lens, ids, next);
+          finishMove(lens, pick.id, direction);
+          return;
+        }
+        const before = placements[direction < 0 ? index - 1 : index + 2]?.id ?? null;
+        moveCard(board, lens, pick.id, before, tier, direction);
+      }, 'small', `${label}: ${title}`);
+      move.dataset.direction = String(direction);
+      move.disabled = index + direction < 0 || index + direction >= placements.length;
+      order.append(move);
+    }
+    card.append(order);
+  }
+  if (pick.spotify || pick.ranking) {
+    const sources = element('div', undefined, 'actions pick-sources');
+    if (pick.ranking) {
+      const open = button(pick.ranking.name, () => pickRankingDialog(year, board, lens, pick),
+        'small card-ranking', `Open ${pick.ranking.name} for ${title}`);
+      open.setAttribute('aria-haspopup', 'dialog');
+      sources.append(open);
+    }
+    if (pick.spotify) {
+      const addLink = (label, kind, id) => {
+        const link = element('a', label, 'badge');
+        link.href = `https://open.spotify.com/${kind}/${id}`;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        sources.append(link);
+      };
+      if (pick.spotify.album) addLink('Listen on Spotify', 'album', pick.spotify.album);
+      for (const playlist of pick.spotify.playlists) addLink(playlist.name, 'playlist', playlist.id);
+    }
+    card.append(sources);
+  }
+  return card;
+}
+
+function moveCard(board, lens, id, before, tier, direction) {
+  if (!model.movePick(board, lens, id, before, tier)) return;
+  finishMove(lens, id, direction);
+}
+
+function finishMove(lens, id, direction) {
+  const card = `.lane[data-lens="${lens}"] [data-pick-id="${id}"]`;
+  changed('Ranking updated.');
+  const repeatedMove = direction && $(`${card} [data-direction="${direction}"]:not(:disabled)`);
+  (repeatedMove || $(`${card} .pick-content`))?.focus();
+}
+
+function clearDrop() {
+  workspace.querySelector('[data-drop]')?.removeAttribute('data-drop');
+}
+
+function enableDrag(handle, card, board, lens, id) {
+  handle.draggable = true;
+  handle.title = 'Drag to move this pick';
+  handle.addEventListener('dragstart', event => {
+    drag = { board, lens, id };
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', String(id));
+    card.setAttribute('data-dragging', '');
+  });
+  handle.addEventListener('dragend', () => {
+    card.removeAttribute('data-dragging');
+    clearDrop();
+    drag = null;
+  });
+}
+
+function enableDrop(list, board, lens, tier, placements) {
+  const sameList = () => drag?.board === board && drag.lens === lens;
+  const hit = event => {
+    const card = event.target.closest('.pick-card');
+    if (!card) return { node: list, marker: 'append', before: null };
+    const box = card.getBoundingClientRect();
+    const above = event.clientY < box.top + box.height / 2;
+    const id = Number(card.dataset.pickId);
+    const next = placements[placements.findIndex(item => item.id === id) + 1]?.id ?? null;
+    return { node: card, marker: above ? 'above' : 'below', before: above ? id : next };
+  };
+  list.addEventListener('dragover', event => {
+    if (!sameList()) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    const target = hit(event);
+    clearDrop();
+    target.node.dataset.drop = target.marker;
+  });
+  list.addEventListener('dragleave', event => {
+    if (!list.contains(event.relatedTarget)) clearDrop();
+  });
+  list.addEventListener('drop', event => {
+    if (!sameList()) return;
+    event.preventDefault();
+    const { id } = drag;
+    const { before } = hit(event);
+    clearDrop();
+    drag = null;
+    list.querySelector('[data-dragging]')?.removeAttribute('data-dragging');
+    moveCard(board, lens, id, before, tier);
+  });
+}
+
+function render(focus, scroll = false) {
+  renderNavigation();
+  const { year, board } = selection;
+  $('#save-archive').disabled = !hasArchiveContent() && !needsBackup;
+  if (!year) {
+    workspace.replaceChildren(welcome());
+  } else {
+    workspace.replaceChildren(yearHeader(year), board ? boardCanvas(year, board) : yearOverview(year));
+  }
+  const target = focus && workspace.querySelector(focus);
+  if (target) {
+    if (!target.matches('button, input, select, textarea, a[href]')) target.tabIndex = -1;
+    target.focus({ preventScroll: !scroll });
+  }
+}
+
+function input(type, value, options = {}) {
+  return Object.assign(element('input'), { type, value }, options);
+}
+
+function textArea(value, rows) {
+  return Object.assign(element('textarea'), { value, rows });
+}
+
+function select(options, value) {
+  const control = element('select');
+  for (const [key, label] of options) control.add(new Option(label, key));
+  control.value = value;
+  return control;
+}
+
+function field(label, control) {
+  const wrapper = element('label', label);
+  wrapper.append(control);
+  return wrapper;
+}
+
+function makeDialog(title, description, submitLabel, submit) {
+  const header = element('div', undefined, 'dialog-head');
+  const heading = element('h2', title);
+  heading.id = 'dialog-title';
+  const close = button('×', () => dialog.close(), 'quiet small', 'Close dialog');
+  header.append(heading, close);
+  const form = element('form');
+  const body = element('div', undefined, 'dialog-body');
+  const footer = element('div', undefined, 'actions dialog-actions');
+  const error = element('p', '', 'form-error');
+  error.setAttribute('role', 'alert');
+  if (submitLabel) {
+    const save = element('button', submitLabel, 'primary');
+    save.type = 'submit';
+    footer.append(save, button('Cancel', () => dialog.close(), 'quiet'));
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      error.textContent = '';
+      try {
+        submit();
+      } catch (failure) {
+        error.textContent = failure.message;
+      }
+    });
+  }
+  form.append(body, footer);
+  return {
+    body, footer, error,
+    open(focus) {
+      body.prepend(error);
+      const instructions = element('p', description, 'dialog-description');
+      instructions.id = 'dialog-instructions';
+      dialog.setAttribute('aria-describedby', instructions.id);
+      dialog.replaceChildren(header, instructions, form);
+      if (!dialog.open) dialog.showModal();
+      dialog.scrollTop = 0;
+      (focus ?? close).focus();
+    },
+  };
+}
+
+function pickRankingDialog(year, board, lens, pick) {
+  const panel = makeDialog(pick.title, pick.ranking.name);
+  const list = element('ol', undefined, 'card-ranking-list');
+  for (const entry of pick.ranking.entries) list.append(element('li', entry));
+  panel.body.append(list);
+  if (!sample) panel.footer.append(button('Edit ranking', () => pickDialog(year, board, lens, pick, '', true)));
+  panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
+  panel.open();
+}
+
+function newYearDialog(template) {
+  leaveSample();
+  const templates = [model.defaultTemplate(), ...archive.templates];
+  const layoutIndex = template ? Math.max(0, templates.indexOf(template)) : 0;
+  const year = input('number', new Date().getFullYear(), { min: 1900, max: 9999, required: true });
+  const layout = select(templates.map((item, index) => [String(index), item.name]), String(layoutIndex));
+  const panel = makeDialog('Start a year', 'Pick a layout to start with. All its boards begin empty.', 'Create year', () => {
+    const value = year.valueAsNumber;
+    if (archive.years.some(item => item.year === value)) throw new Error(`${value} already has a yearbook. Open it from Years.`);
+    const page = model.makeYear(value, templates[Number(layout.value)]);
+    archive.years.push(page);
+    selection = { year: page, board: page.boards[0] ?? null, view: 'both' };
+    dialog.close();
+    changed(`Created ${page.year}.`, '.board-title');
+  });
+  panel.body.append(field('Year', year), field('Starting layout', layout));
+  panel.open(year);
+}
+
+function yearSettingsDialog(year) {
+  const title = input('text', year.title, { placeholder: `${year.year} Favorites` });
+  const intro = textArea(year.intro, 4);
+  const panel = makeDialog('Year settings', 'Give this year a title and a few words about it.', 'Save year', () => {
+    year.title = title.value.trim();
+    year.intro = intro.value.trim();
+    dialog.close();
+    changed('Year updated.', 'h1');
+  });
+  panel.body.append(field('Year title', title), field('Introduction', intro));
+  panel.footer.append(button('Delete year', () => {
+    if (!confirm(`Delete ${year.year} and all of its boards from this archive?`)) return;
+    archive.years.splice(archive.years.indexOf(year), 1);
+    selectNewestYear();
+    dialog.close();
+    changed(`Deleted ${year.year}.`, 'h1');
+  }, 'danger quiet'));
+  panel.open(title);
+}
+
+function boardSettingsDialog(year, board) {
+  const name = input('text', board?.name ?? '', { required: true });
+  const allTime = year.year === null;
+  const kind = select(allTime ?
+    [['release', 'Release year'], ['event', 'Event year'], ['experience', 'Experience year only']] :
+    [['release', 'Experienced + released'], ['event', 'Experienced + happened'], ['experience', 'Experienced only']],
+  board?.kind ?? 'experience');
+  kind.disabled = Boolean(board?.picks.some(pick => pick.originYear !== null));
+  const format = select([['ranked', 'Ranked list'], ['tiers', 'S–D tiers']], board?.format ?? 'ranked');
+  const color = select(Object.entries(model.colors), board?.color ?? 'plum');
+  const position = board && select(year.boards.map((item, index) => [String(index), String(index + 1)]),
+    String(year.boards.indexOf(board)));
+  const panel = makeDialog(board ? 'Board settings' : 'Add a board',
+    'Choose the lists to keep and how you want to rank them.', board ? 'Save board' : 'Create board', () => {
+      const config = model.parseLayout({ name: name.value, kind: kind.value, format: format.value, color: color.value });
+      if (year.boards.some(item => item !== board && model.key(item.name) === model.key(config.name))) {
+        throw new Error('A board already has that name.');
+      }
+      if (board) {
+        model.changeFormat(board, config.format);
+        Object.assign(board, config);
+        year.boards.splice(year.boards.indexOf(board), 1);
+        year.boards.splice(Number(position.value), 0, board);
+      } else {
+        board = model.makeBoard(config);
+        year.boards.push(board);
+      }
+      selection = { year, board, view: 'both' };
+      dialog.close();
+      changed(`${config.name} board ready.`, '.board-title');
+    });
+  const first = element('div', undefined, 'form-grid');
+  first.append(field(allTime ? 'Date fields' : 'Lists', kind), field('Format', format));
+  const second = element('div', undefined, 'form-grid');
+  second.append(field('Board color', color));
+  if (position) second.append(field('Board position', position));
+  panel.body.append(field('Board name', name), first, second);
+  if (kind.disabled) panel.body.append(element('p', 'The list type is tied to the release or event dates already on this board.', 'form-help'));
+  if (board) panel.footer.append(button('Delete board', () => {
+    if (board.picks.length && !confirm(`Delete ${board.name} and all of its picks?`)) return;
+    year.boards.splice(year.boards.indexOf(board), 1);
+    selection = { year, board: null, view: 'both' };
+    dialog.close();
+    changed(`Deleted ${board.name}.`, '.overview-heading');
+  }, 'danger quiet'));
+  panel.open(name);
+}
+
+function dateInput(value, placeholder) {
+  return input('number', value ?? '', { min: 1900, max: 9999, placeholder: placeholder ?? 'Optional' });
+}
+
+function tvScoreEditor(pick) {
+  const details = element('details', undefined, 'tv-score-editor');
+  details.append(element('summary', 'TV score'));
+  details.open = Boolean(pick?.tvScores);
+  const fields = element('div', undefined, 'form-grid');
+  const scores = new Map();
+  for (const [id, label, weight] of model.tvCriteria) {
+    const control = input('number', pick?.tvScores?.[id] ?? '', { min: 1, max: 5, step: 1 });
+    scores.set(id, control);
+    fields.append(field(label + ' (' + weight + '%)', control));
+  }
+  const provisional = input('checkbox', '', { checked: pick?.tvScores?.provisional ?? false });
+  const label = element('label');
+  label.append(provisional, ' Provisional score');
+  const result = element('p', undefined, 'form-help');
+  result.setAttribute('aria-live', 'polite');
+  function values() {
+    const entries = [...scores].map(([id, control]) => [id, control.value === '' ? null : control.valueAsNumber]);
+    return { ...Object.fromEntries(entries), provisional: provisional.checked };
+  }
+  function update() {
+    const valid = [...scores.values()].every(control => control.validity.valid);
+    result.textContent = (valid && model.tvScoreLabel(values())) || 'Enter all five scores from 1 to 5 to calculate a total.';
+  }
+  details.addEventListener('input', update);
+  details.append(fields, label, result);
+  update();
+  return { details, values };
+}
+
+function pickDialog(year, board, fromLens, pick, startDate, showRanking = false) {
+  const trips = model.isTripBoard(board);
+  const albums = model.key(board.name) === 'albums';
+  const trip = trips ? tripEditor(pick, startDate) : null;
+  const title = input('text', pick?.title ?? '', { required: true, placeholder: 'Title or name' });
+  const credit = input('text', pick?.credit ?? '');
+  const context = input('text', pick?.context ?? '');
+  const sectionGenre = selection.albumSection === 'Untagged' ? '' : selection.albumSection;
+  const genres = input('text', pick?.genres?.join(', ') ?? (!pick ? selection.genre || sectionGenre || '' : ''),
+    { placeholder: trips ? 'Beach, road trip, wedding' : 'Separate genres with commas' });
+  const score = input('number', pick?.rating ?? '', { min: 0, max: 10, step: 'any' });
+  const note = textArea(pick?.note ?? '', 3);
+  const ranking = element('details', undefined, 'card-ranking-editor');
+  ranking.open = showRanking;
+  const rankingName = input('text', pick?.ranking?.name ?? '', { placeholder: 'Seasons, Tracks, or Films' });
+  const rankingEntries = textArea(pick?.ranking?.entries.join('\n') ?? '', 6);
+  ranking.append(element('summary', 'Ranking inside this card'), field('Ranking name', rankingName),
+    field('Entries, one per line from first to last', rankingEntries));
+  const allTime = year.year === null;
+  const hasTvScore = pick?.tvScores || ['tv', 'tv show', 'tv shows', 'television'].includes(model.key(board.name));
+  const rating = hasTvScore ? tvScoreEditor(pick) : null;
+  const experienced = dateInput(pick?.experiencedYear ?? (!pick && (fromLens === 'experienced' || selection.newOnly) ? year.year : null), year.year);
+  const origin = dateInput(pick?.originYear ?? (!pick && (fromLens === 'origin' || selection.newOnly) ? year.year : null), year.year);
+  const placementGroup = element('fieldset');
+  placementGroup.append(element('legend', 'Rank this pick in'));
+  const placementFields = new Map();
+  for (const lens of model.lenses(board, year.year)) {
+    const label = model.listHeading(board, lens, year.year);
+    const current = board.lists[lens].find(item => item.id === pick?.id);
+    const include = input('checkbox', '', { checked: pick ? Boolean(current) : lens === fromLens || Boolean(selection.newOnly) });
+    const tier = select(model.tiers.map(value => [value, `${value} tier`]), current?.tier ?? 'A');
+    tier.disabled = !include.checked;
+    tier.setAttribute('aria-label', `Tier for ${label}`);
+    const row = element('div', undefined, 'placement-option');
+    const checkboxLabel = element('label');
+    checkboxLabel.append(include, label);
+    row.append(checkboxLabel);
+    if (board.format === 'tiers') row.append(tier);
+    placementFields.set(lens, { include, tier });
+    placementGroup.append(row);
+    include.addEventListener('change', () => {
+      tier.disabled = !include.checked;
+      const date = lens === 'origin' ? origin : experienced;
+      if (include.checked && !date.value && !allTime) date.value = year.year;
+    });
+  }
+
+  const panel = makeDialog(pick ? (trips ? 'Edit trip' : 'Edit pick') : (trips ? 'Add a trip' : 'Add a pick'),
+    board.name, trips ? 'Save trip' : 'Save pick', () => {
+    const placements = {};
+    for (const [lens, { include, tier }] of placementFields) {
+      if (include.checked) placements[lens] = tier.value;
+    }
+    const tripInfo = trip?.value();
+    const entries = rankingEntries.value.split(/\r?\n/).map(entry => entry.trim()).filter(Boolean);
+    if (entries.length && !rankingName.value.trim()) {
+      ranking.open = true;
+      rankingName.focus();
+      throw new Error('Name the ranking inside this card.');
+    }
+    const id = model.savePick(board, year.year, pick?.id, {
+      title: title.value,
+      credit: credit.value,
+      context: context.value,
+      genres: model.genresFrom(genres.value),
+      rating: score.value === '' ? null : score.valueAsNumber,
+      note: note.value,
+      ranking: entries.length ? { name: rankingName.value, entries } : null,
+      originYear: origin.value === '' ? null : origin.valueAsNumber,
+      experiencedYear: experienced.value === '' ? null : experienced.valueAsNumber,
+      ...(trip ? { trip: tripInfo } : {}),
+      ...(rating ? { tvScores: rating.values() } : {}),
+    }, placements);
+    const rankedIn = placements[fromLens] ? fromLens : Object.keys(placements)[0];
+    if (selection.view !== 'both') selection.view = rankedIn;
+    dialog.close();
+    if (selection.calendar && tripInfo?.start) selection.tripMonth = tripInfo.start.slice(0, 7);
+    changed(trips ? (pick ? 'Trip updated.' : 'Trip added.') : (pick ? 'Pick updated.' : 'Pick added.'),
+      selection.calendar ? '#calendar-month' : `.lane[data-lens="${rankedIn}"] [data-pick-id="${id}"] .pick-content`);
+  });
+  const dates = element('div', undefined, 'form-grid');
+  if (board.kind !== 'experience') dates.append(field(board.kind === 'event' ? 'Event year' : 'Release year', origin));
+  if (!trips || allTime) dates.append(field(trips ? 'Trip year if dates are unknown' : 'Year you experienced it', experienced));
+  const metadata = element('div', undefined, 'form-grid');
+  const creditLabel = ({ albums: 'Artist', books: 'Author', movies: 'Director' })[model.key(board.name)] ?? 'Creator or artist';
+  if (!trips || pick?.credit) metadata.append(field(trips ? 'Credit' : creditLabel, credit));
+  metadata.append(field(trips ? 'Destination' : board.kind === 'event' ? 'Event, venue, or date' : 'Context', context),
+    field(trips ? 'Trip tags' : 'Genres or tags', genres), field('Personal score out of 10', score));
+  panel.body.append(field(trips ? 'Trip name' : 'Pick title', title));
+  if (trip) panel.body.append(trip.dates, trip.choices);
+  panel.body.append(metadata);
+  if (albums) {
+    const presets = element('div', undefined, 'actions album-presets');
+    for (const [genre] of model.albumSections) {
+      presets.append(button('+ ' + genre, () => {
+        genres.value = model.genresFrom([genres.value, genre].join(',')).join(', ');
+      }, 'small', 'Add genre ' + genre));
+    }
+    panel.body.append(presets);
+  }
+  if (dates.childElementCount) panel.body.append(dates);
+  if ((!trips && !allTime) || board.format === 'tiers') panel.body.append(placementGroup);
+  if (!allTime && board.kind !== 'experience') {
+    panel.body.append(element('p', 'Choose one or both lists. A pick can have a different rank in each.', 'form-help'));
+  }
+  panel.body.append(field(trips ? 'Trip highlights' : 'Why it stuck', note));
+  if (rating) panel.body.append(rating.details);
+  panel.body.append(ranking);
+  if (!pick) panel.footer.append(button('Paste a list', () => pasteListDialog(year, board, fromLens), 'quiet'));
+  if (!pick && !allTime && fromLens === 'experienced' && MediaImport.configuration(board.name)) {
+    panel.footer.append(button('Import CSV', () => mediaImportDialog(year, board), 'quiet'));
+  }
+  if (pick) panel.footer.append(button('Delete pick', () => {
+    if (!confirm('Delete this pick from the board and every list it appears in?')) return;
+    model.removePick(board, pick.id);
+    dialog.close();
+    changed('Deleted pick.', '.board-title');
+  }, 'danger quiet'));
+  panel.open(showRanking ? rankingEntries : title);
+}
+
+function mediaImportDialog(year, board) {
+  const [provider, name] = MediaImport.configuration(board.name);
+  const file = input('file', '', { accept: '.csv,text/csv' });
+  const results = element('div', undefined, 'media-review');
+  const movies = model.key(board.name) === 'movies';
+  const lens = select([['experienced', 'Watched — Letterboxd diary or IMDb review'],
+    ['origin', 'Released — IMDb listed release date']], 'experienced');
+  const status = element('p', undefined, 'form-help');
+  status.setAttribute('role', 'status');
+  let candidates = [];
+  const detail = board.name.trim().toLowerCase() === 'movies'
+    ? 'Choose IMDb ratings or Letterboxd diary.csv. Letterboxd uses Watched Date. For IMDb, select titles you actually watched in ' + year.year + '.'
+    : provider === 'imdb'
+      ? 'IMDb provides a rating date. Select only titles you watched in ' + year.year + '.'
+      : 'Review books whose Date Read falls in ' + year.year + '.';
+  const panel = makeDialog('Import ' + name, detail, 'Add selected', () => {
+    const chosen = candidates.filter(item => item.checkbox.checked).map(item => item.row);
+    if (!chosen.length) throw new Error('Select at least one title.');
+    const added = model.addImportedMedia(board, year.year, chosen, lens.value);
+    dialog.close();
+    changed(added.length + ' picks added. ' + (chosen.length - added.length) + ' already in this board.', '.board-title');
+  });
+  let request = 0;
+  async function previewFile() {
+    const version = ++request;
+    const selectedFile = file.files[0];
+    candidates = [];
+    results.replaceChildren();
+    status.textContent = selectedFile ? 'Reading CSV…' : 'Choose a CSV file.';
+    if (!selectedFile) return;
+    try {
+      const text = await selectedFile.text();
+      if (version !== request || !dialog.contains(results)) return;
+      const preview = MediaImport.candidates(text, board.name, year.year, lens.value);
+      const known = new Set(board.picks.map(pick => pick.mediaOrigin).filter(Boolean)
+        .map(source => source.provider + ':' + source.id));
+      const available = preview.rows.filter(row => !known.has(row.mediaOrigin.provider + ':' + row.mediaOrigin.id));
+      const skipped = preview.missingDate + preview.outsideYear + preview.wrongType + preview.invalid + preview.repeated;
+      status.textContent = available.length + ' candidates · ' + (preview.rows.length - available.length) +
+        ' in this board · ' + skipped + ' rows outside the selection (' + preview.missingDate + ' without a valid date)';
+      for (const row of available) {
+        const label = element('label');
+        const checkbox = input('checkbox', '');
+        label.append(checkbox, element('span', row.title + ' · ' + model.mediaOriginLabel(row.mediaOrigin)));
+        results.append(label);
+        candidates.push({ row, checkbox });
+      }
+    } catch (error) {
+      if (version === request) status.textContent = error.message;
+    }
+  }
+  file.addEventListener('change', previewFile);
+  lens.addEventListener('change', previewFile);
+  if (movies) panel.body.append(field('Import into', lens));
+  panel.body.append(field(name + ' CSV file', file), status, results);
+  panel.open(file);
+}
+
+function pasteListDialog(year, board, lens) {
+  const list = textArea('', 8);
+  list.required = true;
+  const label = model.listHeading(board, lens, year.year);
+  const placement = selection.newOnly ? { experienced: 'A', origin: 'A' } : { [lens]: 'A' };
+  const panel = makeDialog('Paste a list', `Add one title per line. Picks go into “${label}” in the order you paste them.`,
+    'Add picks', () => {
+      const titles = list.value.split(/\r?\n/).map(title => title.trim()).filter(Boolean);
+      if (!titles.length) throw new Error('Paste at least one title.');
+      if (titles.length > 100) throw new Error('Paste up to 100 titles at a time.');
+      let first;
+      for (const title of titles) {
+        const genres = model.genresFrom(selection.genre || (selection.albumSection === 'Untagged' ? '' : selection.albumSection) || '');
+        const id = model.savePick(board, year.year, null, { title, note: '', genres }, placement);
+        first ??= id;
+      }
+      dialog.close();
+      changed(`Added ${titles.length} ${titles.length === 1 ? 'pick' : 'picks'}.`,
+        `.lane[data-lens="${lens}"] [data-pick-id="${first}"] .pick-content`);
+    });
+  panel.body.append(field('Titles', list));
+  if (board.format === 'tiers') panel.body.append(element('p', 'Pasted picks start in A tier. Move them after adding.', 'form-help'));
+  panel.open(list);
+}
+
+function saveTemplateDialog(year) {
+  const name = input('text', '', { required: true, placeholder: 'My favorites layout' });
+  const panel = makeDialog('Save as a template', 'Keep the board names, order, colors, and formats for another year. Your picks and notes stay in your archive.',
+    'Save template', () => {
+      const template = model.templateFromYear(year, name.value);
+      const normalized = model.key(template.name);
+      if (normalized === model.key(model.defaultTemplate().name)) throw new Error('Choose a different name from the built-in template.');
+      const index = archive.templates.findIndex(item => model.key(item.name) === normalized);
+      if (index !== -1 && !confirm(`Replace the saved template “${archive.templates[index].name}”?`)) return;
+      if (index < 0) archive.templates.push(template);
+      else archive.templates[index] = template;
+      changed(`Saved “${template.name}” to Templates.`);
+      templateLibraryDialog();
+    });
+  panel.body.append(field('Template name', name));
+  panel.open(name);
+}
+
+function downloadTemplate(template) {
+  const filename = model.key(template.name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'favorites';
+  download(`${filename}.template.json`, model.writeTemplate(template), 'application/json');
+}
+
+function templateLibraryDialog() {
+  const panel = makeDialog('Templates', 'Start a year from a saved layout. A template download includes its name and board names, colors, and settings.');
+  const builtIn = model.defaultTemplate();
+  for (const template of [builtIn, ...archive.templates]) {
+    const card = element('section', undefined, 'template-card');
+    const actions = element('div', undefined, 'actions');
+    actions.append(button('Use layout', () => newYearDialog(template === builtIn ? undefined : template), 'small', `Use ${template.name}`),
+      button('Download template', () => downloadTemplate(template), 'small', `Download ${template.name}`));
+    if (template !== builtIn) actions.append(button('Remove', () => {
+      if (!confirm(`Remove the saved template “${template.name}”?`)) return;
+      archive.templates.splice(archive.templates.indexOf(template), 1);
+      changed('Template removed.');
+      templateLibraryDialog();
+    }, 'small quiet danger', `Remove ${template.name}`));
+    card.append(element('strong', template.name), element('p', template.boards.map(board => board.name).join(' · ')), actions);
+    panel.body.append(card);
+  }
+  const importButton = button('Import template', () => templateInput.click(), 'primary');
+  panel.footer.append(importButton, button('Done', () => dialog.close(), 'quiet'));
+  panel.open(importButton);
+}
+
+function importTemplate(_file, text) {
+  const template = model.readTemplate(text);
+  const taken = new Set([model.defaultTemplate(), ...archive.templates].map(item => model.key(item.name)));
+  const original = template.name;
+  for (let suffix = 2; taken.has(model.key(template.name)); suffix += 1) template.name = `${original} (${suffix})`;
+  archive.templates.push(template);
+  changed(`Imported “${template.name}”.`);
+  templateLibraryDialog();
+}
+
+$('#new-year').addEventListener('click', () => newYearDialog());
+$('#new-board').addEventListener('click', () => boardSettingsDialog(selection.year));
+$('#templates').addEventListener('click', templateLibraryDialog);
+$('#compare-ballot').addEventListener('click', () => compareBallotDialog(selection.year));
+$('#leave-sample').addEventListener('click', leaveSample);
+$('#open-archive').addEventListener('click', () => archiveInput.click());
+$('#merge-archive').addEventListener('click', () => $('#merge-file').click());
+$('#save-archive').addEventListener('click', saveBackup);
+attachFileInput(archiveInput, openBackup);
+attachFileInput($('#merge-file'), mergeBackup);
+attachFileInput(templateInput, importTemplate);
+
+window.addEventListener('storage', event => {
+  if ([draftKey, null].includes(event.key) && event.newValue !== lastDraft) {
+    status('The browser draft changed in another tab. Reload to see it or download this tab’s backup to keep working separately.', 'error');
+  }
+});
+
+window.addEventListener('beforeunload', event => {
+  if (!unprotectedChanges) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
+
+restoreDraft();
+render();
