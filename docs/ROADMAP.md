@@ -1,0 +1,34 @@
+# Yearly Favorites roadmap
+
+Updated 2026-12-18. Proposed priorities, not release commitments. See [PLAN.md](PLAN.md) for architecture and [TUTORIAL.md](TUTORIAL.md) for usage.
+
+## Now — validate v1.0
+- [ ] Complete a real-year tutorial pass: import, experienced/released lists, Face-off, nested rankings, backup/reopen, export and ballot comparison.
+- [ ] Record friction with reproduction steps and expected behavior; use fictional examples in public reports.
+- [ ] Test physical Android and iOS devices where available, downloaded HTML, touch reorder, narrow screens, backup import/export, and Safari; distinguish untested platforms.
+- [ ] Evaluate a hosted fictional demo on a separate origin. Verify storage isolation, no personal data, no background network requests, backup portability and mobile behavior before deployment approval.
+- [ ] Check keyboard navigation and manual screen-reader behavior.
+
+## Next — candidate improvements
+| Idea | Value / acceptance criterion |
+| --- | --- |
+| Quick capture and unranked inbox | Add candidates without deciding rank immediately; never silently rank imports. |
+| Ranking ergonomics | Evaluate search, filters, bulk selection, move-to-rank and undo; preserve deliberate order. |
+| Import review | Show additions, duplicates, ambiguous identities and skipped rows; replay preserves notes, scores and order. |
+| Year comparison | Compare rank changes, returning favorites and new entries with explicit year semantics. |
+| Historical snapshots | Import dated rankings with provenance and uncertainty without overwriting current boards. |
+| Backup UX | Clear last-backup status and safe restore/merge preview; no claim of automatic durable backup. |
+| Shareable yearbook | Evaluate polished printable or image exports with explicit field selection and privacy preview. |
+| Board templates | Improve reusable category layouts based on actual use; avoid mandatory uniform scoring. |
+| Ranking confidence | Explore pairwise review of uncertain neighbors rather than forcing full reranking. |
+
+## Later — exploratory
+- Reusable entity profiles across years, nested seasons/episodes/albums/tracks, stable source IDs and director filmographies (see PLAN.md).
+- Descriptive analytics: genre mix, repeat favorites, rank movement and score distributions; distinguish missing data and small samples.
+- Optional local metadata enrichment or import adapters; no mandatory service dependencies.
+- Portable multi-device workflow: evaluate explicit backup transfer before any optional synchronization.
+- Friend ballot comparison enhancements, including agreement measures and transparent aggregation.
+- Installable hosted experience only if real-device testing demonstrates value; keep standalone HTML supported.
+
+## Guardrails and prioritization
+Offline-first, no accounts or telemetry required, fictional public fixtures, backward-compatible archives, explicit sharing, no private source exports. Detailed external rankings remain separate from curated boards. Do not implement every idea by default. Promote ideas after repeated friction or a clear user outcome; record effort, evidence, acceptance criteria and status. Build and test each bounded change, verify offline behavior and archive replay, and checkpoint before expanding scope. No deployment or infrastructure expansion without approval.
