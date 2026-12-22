@@ -2,7 +2,7 @@
 
 ## Open your own year
 
-1. Download `index.html` and open it in a desktop browser. Try **Explore a sample** if you want to see a finished year. **Back to my archive** returns to your own workspace.
+1. Download [yearly-favorites.html from the official public release](https://github.com/mrdc1790/yearly-favorites/releases/latest/download/yearly-favorites.html) and open it in a desktop browser. Try **Explore a sample** if you want to see a finished year. **Back to my archive** returns to your own workspace.
 2. Use the same file and browser profile to try to recover your local draft. Download regular backups before moving the file, switching devices, or clearing browser data. **Open backup** can replace the open archive and its draft after confirmation. To try someone else's archive alongside your own, use a separate browser profile.
 3. Choose **Start a year**, then open Movies, TV shows, Books, Video games, Albums, or another board. Use **All-time favorites** for rankings that span years.
 
@@ -14,7 +14,7 @@
 
 ## Move between devices with Google Drive
 
-1. Make a private Google Drive folder for the yearbook. Keep a copy of `index.html` there and designate one JSON file as your current backup. Keep older dated snapshots for recovery.
+1. Make a private Google Drive folder for the yearbook. Keep a copy of `yearly-favorites.html` there and designate one JSON file as your current backup. Keep older dated snapshots for recovery.
 2. On a new device, download the HTML and the current JSON from Drive. Open the HTML locally and choose **Open backup** with the current JSON. Save any unsaved work on that device before opening it.
 3. Edit your ranks, then choose **Download backup**. Upload that new JSON to Drive as the current copy before switching devices. If you use Drive's desktop sync, wait until it finishes. Use one device at a time for edits to the current copy.
 4. If you edited two copies, keep both. Open the copy whose existing ranks you want to keep and use **Merge cards** to bring in new picks from the other. Reconcile edits to cards already present by hand. Use **Share ballot** for friends.

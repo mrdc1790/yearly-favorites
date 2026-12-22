@@ -2,17 +2,30 @@
 
 Updated 2026-12-18. Proposed priorities, not release commitments. See [PLAN.md](PLAN.md) for architecture and [TUTORIAL.md](TUTORIAL.md) for usage.
 
+## Product priorities
+
+These priorities describe desired outcomes, not release commitments. The Now / Next / Later sections track discovery and candidate work; their ordering may change with evidence.
+
+- **P0 — Foundational experience:** Make access and first-time onboarding frictionless, aiming for a first ranking within two minutes. Make saving and recovery safe and understandable, and make previous rankings easy to resume.
+- **P1 — Core product experience:** Make ranking intuitive and enjoyable on desktop and mobile. Explore attractive, privacy-conscious sharing, friend comparisons and social ranking activities, and deep nested rankings for creative catalogs and hierarchical collections.
+- **P2 — Workflow improvements:** Preserve history and compare years, capture candidates quickly, improve import review and reconciliation, and make board templates reusable.
+- **P3 — Optional enhancements:** Explore descriptive analytics and optional metadata enrichment without overwhelming casual users or requiring external services.
+
 ## Now — validate v1.0
 - [ ] Complete a real-year tutorial pass: import, experienced/released lists, Face-off, nested rankings, backup/reopen, export and ballot comparison.
 - [ ] Record friction with reproduction steps and expected behavior; use fictional examples in public reports.
 - [ ] Test physical Android and iOS devices where available, downloaded HTML, touch reorder, narrow screens, backup import/export, and Safari; distinguish untested platforms.
 - [ ] Evaluate a hosted fictional demo on a separate origin. Verify storage isolation, no personal data, no background network requests, backup portability and mobile behavior before deployment approval.
 - [ ] Check keyboard navigation and manual screen-reader behavior.
+- [ ] Observe nontechnical users independently open the app, create and rank several movie candidates, distinguish experienced from released rankings, save, close and resume, share and compare with another person, and complete comparable tasks on supported mobile devices. Record task completion, observed friction and assistance required. With follow-up, record whether participants voluntarily return; do not add telemetry. Treat independent completion and voluntary repeat usage as product success signals.
+- [ ] Investigate hosted access as a possible way to reduce onboarding friction, alongside the hosted fictional demo evaluation above. Do not assume hosting, accounts, a backend or deployment.
 
 ## Next — candidate improvements
 | Idea | Value / acceptance criterion |
 | --- | --- |
 | Quick capture and unranked inbox | Add candidates without deciding rank immediately; never silently rank imports. |
+| Deep nested rankings | Discover how people want to explore and rank creative catalogs and hierarchical collections beyond the current single list inside a card. Validate the experience before choosing recursive entities, stable identities, shared profiles, or archive migrations; see [PLAN.md](PLAN.md). |
+| Friend comparisons and social activities | Explore approachable ways to compare rankings and rank together, with explicit sharing and privacy controls. |
 | Ranking ergonomics | Evaluate search, filters, bulk selection, move-to-rank and undo; preserve deliberate order. |
 | Import review | Show additions, duplicates, ambiguous identities and skipped rows; replay preserves notes, scores and order. |
 | Year comparison | Compare rank changes, returning favorites and new entries with explicit year semantics. |
@@ -23,7 +36,7 @@ Updated 2026-12-18. Proposed priorities, not release commitments. See [PLAN.md](
 | Ranking confidence | Explore pairwise review of uncertain neighbors rather than forcing full reranking. |
 
 ## Later — exploratory
-- Reusable entity profiles across years, nested seasons/episodes/albums/tracks, stable source IDs and director filmographies (see PLAN.md).
+- Investigate reusable entity profiles across years, stable source IDs and director filmographies as possible architectural approaches to deeper catalog rankings (see [PLAN.md](PLAN.md)); no implementation is predetermined.
 - Descriptive analytics: genre mix, repeat favorites, rank movement and score distributions; distinguish missing data and small samples.
 - Optional local metadata enrichment or import adapters; no mandatory service dependencies.
 - Portable multi-device workflow: evaluate explicit backup transfer before any optional synchronization.

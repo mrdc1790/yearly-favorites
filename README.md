@@ -1,6 +1,8 @@
 # Yearly Favorites
 
-Yearly Favorites is an offline-first media curation tool for keeping track of the films, shows, records, books, games, live events, and trips you want to remember. Build annual or all-time collections, make your own rankings, and compare picks with friends.
+Yearly Favorites is an offline-first app for anyone who wants to create, enjoy, preserve, share, and compare annual and all-time rankings. Keep track of the films, shows, records, books, games, live events, and trips you want to remember, and compare picks with friends.
+
+The goal is an accessible, enjoyable experience that requires no technical knowledge: easy setup, intuitive ranking, understandable saving and recovery, comfortable mobile use, and thoughtful sharing. Advanced capabilities should be available without overwhelming casual users. Adam’s Rankings remains separate personal recordkeeping and data infrastructure.
 
 A single film card can rank differently in **Watched in 2026** and **Released in 2026**. An older discovery can top your watched list while new releases keep their own ranking.
 
