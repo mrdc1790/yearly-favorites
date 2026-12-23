@@ -39,9 +39,11 @@ These priorities describe desired outcomes, not release commitments. The Now / N
 - Explore deeper TV and music rankings, reusable media profiles across boards and years, and director filmography imports with a candidate review before selection or ranking. See [PLAN.md](PLAN.md).
 - Descriptive analytics: genre mix, repeat favorites, rank movement and score distributions; distinguish missing data and small samples.
 - Optional local metadata enrichment or import adapters; no mandatory service dependencies.
-- Portable multi-device workflow: evaluate explicit backup transfer before any optional synchronization.
+- Portable multi-device workflow: improve explicit backup export, transfer, and restore between devices; make the current copy and conflict risks clear.
 - Friend ballot comparison enhancements, including agreement measures and transparent aggregation.
 - Installable hosted experience only if real-device testing demonstrates value; keep standalone HTML supported.
 
 ## Guardrails and prioritization
-Offline-first, no accounts or telemetry required, fictional public fixtures, backward-compatible archives, explicit sharing, no private source exports. Detailed external rankings remain separate from curated boards. Do not implement every idea by default. Promote ideas after repeated friction or a clear user outcome; record effort, evidence, acceptance criteria and status. Build and test each bounded change, verify offline behavior and archive replay, and checkpoint before expanding scope. No deployment or infrastructure expansion without approval.
+The app is intentionally offline-first: its core workflows run locally without a database server, account system, automatic cross-device synchronization, or required external service. Browser drafts are local recovery aids, not durable backups; users explicitly export and transfer backup files between devices. Optional hosted access or integrations must not make those dependencies necessary. Verify core workflows with networking disabled and check backup export and restore across browser contexts when changing storage or portability.
+
+Use fictional public fixtures, preserve backward-compatible archives, require explicit sharing, and keep private source exports out of the repository. No telemetry is required. Detailed external rankings remain separate from curated boards. Do not implement every idea by default. Promote ideas after repeated friction or a clear user outcome; record effort, evidence, acceptance criteria and status. Build and test each bounded change, verify offline behavior and archive replay, and checkpoint before expanding scope. No deployment or infrastructure expansion without approval.
