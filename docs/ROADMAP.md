@@ -1,6 +1,6 @@
 # Yearly Favorites roadmap
 
-Updated 2026-12-18. Proposed priorities, not release commitments. See [PLAN.md](PLAN.md) for architecture and [TUTORIAL.md](TUTORIAL.md) for usage.
+See [PLAN.md](PLAN.md) for architecture and [TUTORIAL.md](TUTORIAL.md) for usage.
 
 ## Product priorities
 
@@ -24,7 +24,7 @@ These priorities describe desired outcomes, not release commitments. The Now / N
 | Idea | Value / acceptance criterion |
 | --- | --- |
 | Quick capture and unranked inbox | Add candidates without deciding rank immediately; never silently rank imports. |
-| Deep nested rankings | Discover how people want to explore and rank creative catalogs and hierarchical collections beyond the current single list inside a card. Validate the experience before choosing recursive entities, stable identities, shared profiles, or archive migrations; see [PLAN.md](PLAN.md). |
+| Card ranking improvements | Validate direct reordering of entries with drag, touch, and keyboard controls. Evaluate optional editable scores per entry. Preserve the parent card's placement and carry existing imported scores through backup, merge, and re-import. See [PLAN.md](PLAN.md). |
 | Friend comparisons and social activities | Explore approachable ways to compare rankings and rank together, with explicit sharing and privacy controls. |
 | Ranking ergonomics | Evaluate search, filters, bulk selection, move-to-rank and undo; preserve deliberate order. |
 | Import review | Show additions, duplicates, ambiguous identities and skipped rows; replay preserves notes, scores and order. |
@@ -36,7 +36,7 @@ These priorities describe desired outcomes, not release commitments. The Now / N
 | Ranking confidence | Explore pairwise review of uncertain neighbors rather than forcing full reranking. |
 
 ## Later — exploratory
-- Investigate reusable entity profiles across years, stable source IDs and director filmographies as possible architectural approaches to deeper catalog rankings (see [PLAN.md](PLAN.md)); no implementation is predetermined.
+- Explore deeper TV and music rankings, reusable media profiles across boards and years, and director filmography imports with a candidate review before selection or ranking. See [PLAN.md](PLAN.md).
 - Descriptive analytics: genre mix, repeat favorites, rank movement and score distributions; distinguish missing data and small samples.
 - Optional local metadata enrichment or import adapters; no mandatory service dependencies.
 - Portable multi-device workflow: evaluate explicit backup transfer before any optional synchronization.
