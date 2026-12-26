@@ -16,7 +16,7 @@ Archive schema version 6 contains `years`, `templates`, and an optional `allTime
 
 Version 1 uses ordered `{ title, note }` entries under `categories`. Loading it keeps the year, category order, notes, and ranks. Its entries become Experienced placements in the corresponding year. Release and event years remain unknown. A version 2 backup opens with its two annual lists and starts without an all-time page. Version 3 backups preserve all-time lists. Version 4 backups preserve trip details. Version 5 added Spotify album and playlist IDs. Version 6 adds an optional `ranking` with a name and ordered titles to each pick.
 
-Browser storage holds a recovery draft for the HTML file when the browser supports it. A stale tab avoids overwriting a changed draft and can still download a separate backup. A `.template.json` file contains a name and board settings for creating new years. A `.ballot.json` file contains a display name, scope, and ranked entries for comparison. Ballots are opened separately from backups and compare against the selected page.
+Browser storage holds a recovery draft for the HTML file when the browser supports it. A separate browser preference remembers the last year or all-time page, board, and selected list when reopening a draft. The preference stays in the browser. A stale tab avoids overwriting a changed draft and can still download a separate backup. A `.template.json` file contains a name and board settings for creating new years. A `.ballot.json` file contains a display name, scope, and ranked entries for comparison. Ballots are opened separately from backups and compare against the selected page.
 
 ## Where card rankings can go next
 

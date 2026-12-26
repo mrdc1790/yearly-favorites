@@ -8,12 +8,14 @@ const notice = $('#notice');
 const archiveInput = $('#archive-file');
 const templateInput = $('#template-file');
 const draftKey = 'yearly-favorites:archive-draft';
+const resumeKey = 'yearly-favorites:last-board';
 
 let archive = model.emptyArchive();
 let sample = null;
 let selection = { year: null, board: null, view: 'both' };
 let beforeSample;
 let lastDraft = null;
+let lastResume;
 let needsBackup = false;
 let unprotectedChanges = false;
 let drag = null;
@@ -69,6 +71,7 @@ function restoreDraft() {
     if (!lastDraft) return;
     archive = model.readArchive(lastDraft);
     selectNewestYear();
+    restoreLocation();
     needsBackup = true;
     setBackupStatus('This browser draft may contain changes since your last backup.');
     status('Local draft restored. Download a backup to keep a separate copy.', 'saved');
@@ -80,6 +83,36 @@ function restoreDraft() {
 function selectNewestYear() {
   const year = [...archive.years].sort((a, b) => b.year - a.year)[0] ?? archive.allTime;
   selection = { year, board: null, view: 'both' };
+}
+
+function restoreLocation() {
+  try {
+    lastResume = localStorage.getItem(resumeKey);
+    if (!lastResume) return;
+    const saved = JSON.parse(lastResume);
+    if (!saved) return;
+    const year = saved.year === null ? archive.allTime : archive.years.find(page => page.year === saved.year);
+    if (!year) return;
+    const board = year.boards.find(item => model.key(item.name) === saved.board) ?? null;
+    const view = board && model.lenses(board, year.year).includes(saved.view) ? saved.view : 'both';
+    selection = { year, board, view };
+  } catch {
+    // A misplaced or unavailable preference should never prevent draft recovery.
+  }
+}
+
+function rememberLocation() {
+  if (sample) return;
+  const { year, board, view } = selection;
+  const next = year ? JSON.stringify({ year: year.year, board: board ? model.key(board.name) : null, view }) : null;
+  if (next === lastResume) return;
+  lastResume = next;
+  try {
+    if (next === null) localStorage.removeItem(resumeKey);
+    else localStorage.setItem(resumeKey, next);
+  } catch {
+    // Navigation also works with storage disabled.
+  }
 }
 
 function showSample() {
@@ -670,6 +703,7 @@ function enableDrop(list, board, lens, tier, placements) {
 }
 
 function render(focus, scroll = false) {
+  rememberLocation();
   renderNavigation();
   const { year, board } = selection;
   $('#save-archive').disabled = !hasArchiveContent() && !needsBackup;

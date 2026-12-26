@@ -3,7 +3,7 @@
 ## Open your own year
 
 1. Download [yearly-favorites.html from the official public release](https://github.com/mrdc1790/yearly-favorites/releases/latest/download/yearly-favorites.html) and open it in a desktop browser. Try **Explore a sample** if you want to see a finished year. **Back to my archive** returns to your own workspace.
-2. Use the same file and browser profile to try to recover your local draft. Download regular backups before moving the file, switching devices, or clearing browser data. **Open backup** previews the years, pick counts, and saved templates in the selected file. If an archive is already open, you can download a copy of it from the preview before choosing **Replace archive**. To try someone else's archive alongside your own, use a separate browser profile.
+2. Use the same file and browser profile to try to recover your local draft. When storage is available, the app returns to your last year or all-time board and selected ranking list. Download regular backups before moving the file, switching devices, or clearing browser data. **Open backup** previews the years, pick counts, and saved templates in the selected file. If an archive is already open, you can download a copy of it from the preview before choosing **Replace archive**. To try someone else's archive alongside your own, use a separate browser profile.
 3. Choose **Start a year**, then open Movies, TV shows, Books, Video games, Albums, or another board. Use **All-time favorites** for rankings that span years.
 
 ## Add cards from a trial or another backup

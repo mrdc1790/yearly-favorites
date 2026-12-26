@@ -12,6 +12,9 @@ These priorities describe desired outcomes, not release commitments. The Now / N
 - **P3 — Optional enhancements:** Explore descriptive analytics and optional metadata enrichment without overwhelming casual users or requiring external services.
 
 ## Now — validate v1.0
+
+The app reopens the last year or all-time page, board, and selected list when restoring a browser draft. An offline Chromium pass at 1,280 and 360 CSS pixels covered the fictional Movies CSV, the Watched and Released lists, Face-off apply and undo, nested ordering by keyboard and emulated touch, backup preview and restore, draft resume, Markdown export, and ballot comparison. The harness loaded the standalone bundle through an intercepted local URL because the workspace browser blocks direct file URLs. The pass observed no HTTP requests beyond that local load.
+
 - [ ] Complete a real-year tutorial pass: import, experienced/released lists, Face-off, nested rankings, backup/reopen, export and ballot comparison.
 - [ ] Record friction with reproduction steps and expected behavior; use fictional examples in public reports.
 - [ ] Test physical Android and iOS devices where available, downloaded HTML, touch reorder, narrow screens, backup import/export, and Safari; distinguish untested platforms.
