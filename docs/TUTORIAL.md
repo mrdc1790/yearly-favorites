@@ -40,7 +40,7 @@ The spreadsheet importer accepts the `Hip-Hop rubric total` and `EDM rubric tota
 
 ## Rank and reuse a board
 
-- Use the arrow buttons or drag the rank tiles to reorder a list. **Face-off** asks you to choose between pairs and lets you review the new order before applying it. Use **Board settings** to switch to S–D tiers.
+- Use the arrow buttons or drag the rank tiles to reorder a list. On a ranked list, select a rank number to move the pick directly to a position. With filters on, the position is among matching picks and other picks keep their slots. **Face-off** asks you to choose between pairs and lets you review the new order before applying it. Use **Board settings** to switch to S–D tiers.
 - On a pick, expand **Ranking inside this card** to add a named list such as Seasons or Tracks. Open the saved list and choose **Reorder entries** to move titles with the arrow buttons. Choose **Save order** to apply the changes. The card keeps its place in the main ranking.
 - Use **All-time favorites → From my years** on a matching board to copy selected picks. Their all-time order is independent of their yearly placements.
 - Use **Save as template** to keep a year’s layout. From **Templates**, download or import an app template, or start a year using a saved layout. The [blank Markdown template](../templates/year.md) can be edited in any text editor.

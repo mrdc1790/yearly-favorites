@@ -13,7 +13,7 @@ These priorities describe desired outcomes, not release commitments. The Now / N
 
 ## Now — validate v1.0
 
-The app reopens the last year or all-time page, board, and selected list when restoring a browser draft. An offline Chromium pass at 1,280 and 360 CSS pixels covered the fictional Movies CSV, the Watched and Released lists, Face-off apply and undo, nested ordering by keyboard and emulated touch, backup preview and restore, draft resume, Markdown export, and ballot comparison. The harness loaded the standalone bundle through an intercepted local URL because the workspace browser blocks direct file URLs. The pass observed no HTTP requests beyond that local load.
+The app reopens the last year or all-time page, board, and selected list when restoring a browser draft. An offline Chromium pass at 1,280 and 360 CSS pixels covered the fictional Movies CSV, the Watched and Released lists, Face-off apply and undo, direct moves within filtered lists, nested ordering by keyboard and emulated touch, backup preview and restore, draft resume, Markdown export, and ballot comparison. Desktop dragging also passed. The harness loaded the standalone bundle through an intercepted local URL because the workspace browser blocks direct file URLs. The pass observed no HTTP requests beyond that local load.
 
 - [ ] Complete a real-year tutorial pass: import, experienced/released lists, Face-off, nested rankings, backup/reopen, export and ballot comparison.
 - [ ] Record friction with reproduction steps and expected behavior; use fictional examples in public reports.
@@ -29,7 +29,7 @@ The app reopens the last year or all-time page, board, and selected list when re
 | Quick capture and unranked inbox | Add candidates without deciding rank immediately; never silently rank imports. |
 | Card ranking improvements | Entry arrow buttons support pointer, touch, and keyboard input and preserve the parent card's placement. Evaluate drag reordering and optional scores per entry. See [PLAN.md](PLAN.md). |
 | Friend comparisons and social activities | Explore approachable ways to compare rankings and rank together, with explicit sharing and privacy controls. |
-| Ranking ergonomics | Evaluate search, filters, bulk selection, move-to-rank and undo; preserve deliberate order. |
+| Ranking ergonomics | Select a rank number to move a pick directly to a position. With filters on, the move stays within matching slots. Evaluate search, filter improvements, bulk selection and undo. |
 | Import review | Show additions, duplicates, ambiguous identities and skipped rows; replay preserves notes, scores and order. |
 | Year comparison | Compare rank changes, returning favorites and new entries with explicit year semantics. |
 | Historical snapshots | Import dated rankings with provenance and uncertainty without overwriting current boards. |

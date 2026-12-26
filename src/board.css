@@ -272,6 +272,8 @@ main { min-width: 0; padding: 0 clamp(.9rem, 3vw, 2rem) 3rem; }
   font-weight: 780;
 }
 .rank-tile[draggable="true"] { cursor: grab; user-select: none; }
+button.rank-tile { border: 1px solid transparent; }
+button.rank-tile:hover { border-color: var(--lane-color); }
 .rank-tile[draggable="true"]::after { content: '⠿'; font-size: .7rem; line-height: .75; color: var(--dim); }
 .pick-content { padding: .42rem .55rem; min-width: 0; display: block; text-align: left; }
 button.pick-content { width: 100%; border: 0; border-radius: 0; background: transparent; }

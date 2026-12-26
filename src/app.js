@@ -553,9 +553,16 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
   const title = pick.title.trim() || 'Untitled pick';
   const card = element('li', undefined, 'pick-card');
   card.dataset.pickId = String(pick.id);
-  const tile = element('span', tier ? '◆' : String(index + 1).padStart(2, '0'), 'rank-tile');
-  tile.setAttribute('aria-hidden', 'true');
+  const rank = String(index + 1).padStart(2, '0');
+  const positionControl = !sample && !tier && placements.length > 1;
+  const tile = positionControl ?
+    button(rank, () => moveToPositionDialog(board, lens, placements, pick, index, filtered),
+      'rank-tile', `Move ${title}, currently at position ${index + 1}`) :
+    element('span', tier ? '◆' : rank, 'rank-tile');
+  if (positionControl) tile.setAttribute('aria-haspopup', 'dialog');
+  else tile.setAttribute('aria-hidden', 'true');
   if (!sample && !filtered) enableDrag(tile, card, board, lens, pick.id);
+  if (positionControl) tile.title = tile.draggable ? 'Click to enter a position, or drag to move' : 'Click to enter a position';
   const content = sample ? element('div', undefined, 'pick-content') :
     button(undefined, () => pickDialog(year, board, lens, pick), 'pick-content', `Edit ${title}`);
   content.append(element('span', title, 'card-title'));
@@ -639,6 +646,29 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
 function moveCard(board, lens, id, before, tier, direction) {
   if (!model.movePick(board, lens, id, before, tier)) return;
   finishMove(lens, id, direction);
+}
+
+function moveToPositionDialog(board, lens, placements, pick, index, filtered) {
+  const position = input('number', index + 1, { min: 1, max: placements.length, required: true });
+  const panel = makeDialog('Move to position', pick.title, 'Move pick', () => {
+    const destination = position.valueAsNumber - 1;
+    if (destination === index) {
+      dialog.close();
+      return;
+    }
+    const ids = placements.map(item => item.id);
+    const next = [...ids];
+    next.splice(index, 1);
+    next.splice(destination, 0, pick.id);
+    model.reorderSubset(board, lens, ids, next);
+    dialog.close();
+    changed(`Moved to position ${destination + 1} of ${placements.length}${filtered ? ' matching picks' : ''}.`,
+      `.lane[data-lens="${lens}"] [data-pick-id="${pick.id}"] .rank-tile`);
+  });
+  panel.body.append(field(`Position (1 to ${placements.length})`, position));
+  if (filtered) panel.body.append(element('p', 'Choose a position among the matching picks. Other picks keep their slots.', 'form-help'));
+  panel.open(position);
+  position.select();
 }
 
 function finishMove(lens, id, direction) {
