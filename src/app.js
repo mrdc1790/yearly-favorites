@@ -753,9 +753,59 @@ function pickRankingDialog(year, board, lens, pick) {
   const list = element('ol', undefined, 'card-ranking-list');
   for (const entry of pick.ranking.entries) list.append(element('li', entry));
   panel.body.append(list);
-  if (!sample) panel.footer.append(button('Edit ranking', () => pickDialog(year, board, lens, pick, '', true)));
+  if (!sample) {
+    if (pick.ranking.entries.length > 1) {
+      panel.footer.append(button('Reorder entries', () => reorderPickRankingDialog(lens, pick)));
+    }
+    panel.footer.append(button('Edit ranking', () => pickDialog(year, board, lens, pick, '', true)));
+  }
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
   panel.open();
+}
+
+function reorderPickRankingDialog(lens, pick) {
+  const entries = [...pick.ranking.entries];
+  const panel = makeDialog('Reorder ' + pick.ranking.name, pick.title, 'Save order', () => {
+    pick.ranking.entries = entries;
+    dialog.close();
+    changed('Card ranking updated.', `.lane[data-lens="${lens}"] [data-pick-id="${pick.id}"] .card-ranking`);
+  });
+  const list = element('ol', undefined, 'card-ranking-list');
+  const announcement = element('p', '', 'form-help');
+  announcement.setAttribute('role', 'status');
+
+  function draw(focusIndex, direction) {
+    list.replaceChildren();
+    for (const [index, entry] of entries.entries()) {
+      const row = element('li');
+      const content = element('div', undefined, 'card-ranking-row');
+      const controls = element('div', undefined, 'actions');
+      content.append(element('span', entry), controls);
+      row.append(content);
+      const moves = [-1, 1].map(offset => {
+        const destination = index + offset;
+        const move = button(offset < 0 ? '↑' : '↓', () => {
+          [entries[index], entries[destination]] = [entries[destination], entries[index]];
+          draw(destination, offset);
+          announcement.textContent = `${entry} moved to position ${destination + 1} of ${entries.length}.`;
+        }, 'small', `${offset < 0 ? 'Move earlier' : 'Move later'}: ${entry}`);
+        move.disabled = destination < 0 || destination >= entries.length;
+        return move;
+      });
+      controls.append(...moves);
+      list.append(row);
+    }
+    const focusedRow = list.children[focusIndex];
+    if (focusedRow) {
+      const moves = focusedRow.querySelectorAll('button');
+      const preferred = moves[direction < 0 ? 0 : 1];
+      (preferred.disabled ? focusedRow.querySelector('button:enabled') : preferred).focus();
+    }
+  }
+
+  draw();
+  panel.body.append(list, announcement);
+  panel.open(list.querySelector('button:enabled'));
 }
 
 function newYearDialog(template) {

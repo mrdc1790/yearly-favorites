@@ -20,9 +20,9 @@ Browser storage holds a recovery draft for the HTML file when the browser suppor
 
 ## Where card rankings can go next
 
-Public v1.0.0 ships one named list of titles per card. Edit the order as text and open the saved ranking from either placement of the card. The backup and Markdown export include the list.
+Each card can contain one named list of titles. Edit titles as text, or open the saved ranking from either placement and choose **Reorder entries** to move them with the arrow buttons. The backup and Markdown export include the saved order.
 
-- **Entry editing.** Validate direct reordering with pointer, touch, and keyboard controls. Explore an optional personal score on each entry. The parent card already supports an editable score, and the media importers keep source ratings with their provenance. If nested entries gain import support, preserve both the original source value and any personal edit through re-import, merge, and backup.
+- **Entry editing.** Evaluate drag reordering and optional personal scores on individual entries. The parent card already supports an editable score, and the media importers keep source ratings with their provenance. If nested entries gain import support, preserve both the original source value and any personal edit through re-import, merge, and backup.
 - **Deeper lists and reusable profiles.** Test the show → season → episode and artist → album → track workflows. A shared profile could open from multiple years, and stable source IDs could let a track appear in both an album list and a cross-artist ranking. Validate those workflows before choosing an archive migration.
 - **Director filmography imports.** Start from a user-supplied film table. Preview matched credits and uncertain identities, then let the user select titles and choose their order. Use fictional data for public examples.
 

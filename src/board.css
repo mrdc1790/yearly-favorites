@@ -159,6 +159,9 @@ main { min-width: 0; padding: 0 clamp(.9rem, 3vw, 2rem) 3rem; }
 .card-ranking-list { margin: 0; padding-inline-start: 1.65rem; overflow-wrap: anywhere; }
 .card-ranking-list li { padding: .35rem .2rem; }
 .card-ranking-list li + li { border-top: 1px solid var(--border); }
+.card-ranking-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.card-ranking-row .actions { flex: none; flex-wrap: nowrap; }
+.card-ranking-row button { min-width: 2.5rem; min-height: 2.5rem; }
 .card-ranking-editor { padding: .65rem; border: 1px solid var(--border); border-radius: .5rem; }
 .card-ranking-editor summary { cursor: pointer; }
 .card-ranking-editor label { margin-block-start: .65rem; }

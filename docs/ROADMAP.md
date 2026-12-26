@@ -24,7 +24,7 @@ These priorities describe desired outcomes, not release commitments. The Now / N
 | Idea | Value / acceptance criterion |
 | --- | --- |
 | Quick capture and unranked inbox | Add candidates without deciding rank immediately; never silently rank imports. |
-| Card ranking improvements | Validate direct reordering of entries with drag, touch, and keyboard controls. Evaluate optional editable scores per entry. Preserve the parent card's placement and carry existing imported scores through backup, merge, and re-import. See [PLAN.md](PLAN.md). |
+| Card ranking improvements | Entry arrow buttons support pointer, touch, and keyboard input and preserve the parent card's placement. Evaluate drag reordering and optional scores per entry. See [PLAN.md](PLAN.md). |
 | Friend comparisons and social activities | Explore approachable ways to compare rankings and rank together, with explicit sharing and privacy controls. |
 | Ranking ergonomics | Evaluate search, filters, bulk selection, move-to-rank and undo; preserve deliberate order. |
 | Import review | Show additions, duplicates, ambiguous identities and skipped rows; replay preserves notes, scores and order. |

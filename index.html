@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-tc7vZ/5EJMWNw0dvRdr3evqlf5HBCJbYHgX9nHzpjYM=' 'sha256-Yuv30Xua9MJbh/+FsptJEVT4xiU0pPai7xB4JEZGacI=' 'sha256-0U/b/ZAKo/744FYWNDpImRUoTFgO4+9BG1cNIfFxNus=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-euVhuwYoGOKdsosZwIj6wJ2bbh7Ba3OGrLlWZYK0K+U=' 'sha256-57qNTKO8Q6pN+gl4g+KM5cQdKSC86KbQ+dJAUAIYVNg='; style-src 'sha256-eAtplczbPKEMjjcXY1xp62dFMOM0NBVcoRT0uhIeH0o='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-tc7vZ/5EJMWNw0dvRdr3evqlf5HBCJbYHgX9nHzpjYM=' 'sha256-Yuv30Xua9MJbh/+FsptJEVT4xiU0pPai7xB4JEZGacI=' 'sha256-0U/b/ZAKo/744FYWNDpImRUoTFgO4+9BG1cNIfFxNus=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-t9eyzbk1ir0uSOBux5DoTYDJDDhg8st9WqyaD5N7FfE=' 'sha256-57qNTKO8Q6pN+gl4g+KM5cQdKSC86KbQ+dJAUAIYVNg='; style-src 'sha256-xVwJ+S92qAVOKrTperGDrwazlX3Yj04xHGT+14jKOLY='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -193,6 +193,9 @@ main { min-width: 0; padding: 0 clamp(.9rem, 3vw, 2rem) 3rem; }
 .card-ranking-list { margin: 0; padding-inline-start: 1.65rem; overflow-wrap: anywhere; }
 .card-ranking-list li { padding: .35rem .2rem; }
 .card-ranking-list li + li { border-top: 1px solid var(--border); }
+.card-ranking-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.card-ranking-row .actions { flex: none; flex-wrap: nowrap; }
+.card-ranking-row button { min-width: 2.5rem; min-height: 2.5rem; }
 .card-ranking-editor { padding: .65rem; border: 1px solid var(--border); border-radius: .5rem; }
 .card-ranking-editor summary { cursor: pointer; }
 .card-ranking-editor label { margin-block-start: .65rem; }
@@ -2432,9 +2435,59 @@ function pickRankingDialog(year, board, lens, pick) {
   const list = element('ol', undefined, 'card-ranking-list');
   for (const entry of pick.ranking.entries) list.append(element('li', entry));
   panel.body.append(list);
-  if (!sample) panel.footer.append(button('Edit ranking', () => pickDialog(year, board, lens, pick, '', true)));
+  if (!sample) {
+    if (pick.ranking.entries.length > 1) {
+      panel.footer.append(button('Reorder entries', () => reorderPickRankingDialog(lens, pick)));
+    }
+    panel.footer.append(button('Edit ranking', () => pickDialog(year, board, lens, pick, '', true)));
+  }
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
   panel.open();
+}
+
+function reorderPickRankingDialog(lens, pick) {
+  const entries = [...pick.ranking.entries];
+  const panel = makeDialog('Reorder ' + pick.ranking.name, pick.title, 'Save order', () => {
+    pick.ranking.entries = entries;
+    dialog.close();
+    changed('Card ranking updated.', `.lane[data-lens="${lens}"] [data-pick-id="${pick.id}"] .card-ranking`);
+  });
+  const list = element('ol', undefined, 'card-ranking-list');
+  const announcement = element('p', '', 'form-help');
+  announcement.setAttribute('role', 'status');
+
+  function draw(focusIndex, direction) {
+    list.replaceChildren();
+    for (const [index, entry] of entries.entries()) {
+      const row = element('li');
+      const content = element('div', undefined, 'card-ranking-row');
+      const controls = element('div', undefined, 'actions');
+      content.append(element('span', entry), controls);
+      row.append(content);
+      const moves = [-1, 1].map(offset => {
+        const destination = index + offset;
+        const move = button(offset < 0 ? '↑' : '↓', () => {
+          [entries[index], entries[destination]] = [entries[destination], entries[index]];
+          draw(destination, offset);
+          announcement.textContent = `${entry} moved to position ${destination + 1} of ${entries.length}.`;
+        }, 'small', `${offset < 0 ? 'Move earlier' : 'Move later'}: ${entry}`);
+        move.disabled = destination < 0 || destination >= entries.length;
+        return move;
+      });
+      controls.append(...moves);
+      list.append(row);
+    }
+    const focusedRow = list.children[focusIndex];
+    if (focusedRow) {
+      const moves = focusedRow.querySelectorAll('button');
+      const preferred = moves[direction < 0 ? 0 : 1];
+      (preferred.disabled ? focusedRow.querySelector('button:enabled') : preferred).focus();
+    }
+  }
+
+  draw();
+  panel.body.append(list, announcement);
+  panel.open(list.querySelector('button:enabled'));
 }
 
 function newYearDialog(template) {
