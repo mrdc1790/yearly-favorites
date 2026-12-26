@@ -58,6 +58,7 @@ function draftArchive(message) {
 
 function changed(message, focus) {
   needsBackup = true;
+  setBackupStatus('Download a backup to keep these changes.');
   draftArchive(message);
   render(focus);
 }
@@ -69,6 +70,7 @@ function restoreDraft() {
     archive = model.readArchive(lastDraft);
     selectNewestYear();
     needsBackup = true;
+    setBackupStatus('This browser draft may contain changes since your last backup.');
     status('Local draft restored. Download a backup to keep a separate copy.', 'saved');
   } catch {
     status('No local draft could be loaded. You can still start a year or open a backup.');
@@ -113,7 +115,13 @@ function saveBackup() {
   download('yearly-favorites.json', JSON.stringify(archive, null, 2) + '\n', 'application/json');
   needsBackup = false;
   unprotectedChanges = false;
+  setBackupStatus('Backup download started. Check your downloads.');
   status('Backup download started. Keep the newest JSON file to reopen later.');
+}
+
+function setBackupStatus(message) {
+  $('#backup-status').textContent = message;
+  $('#backup-status').hidden = Boolean(sample) || !message;
 }
 
 function hasArchiveContent() {
@@ -122,15 +130,46 @@ function hasArchiveContent() {
 
 function openBackup(file, text) {
   const incoming = model.readArchive(text);
-  if ((hasArchiveContent() || needsBackup || dialog.open) &&
-    !confirm('Replace the open archive and its browser draft? Download a backup first to keep a separate copy.')) return;
-  if (dialog.open) dialog.close();
-  leaveSample();
-  archive = incoming;
-  selectNewestYear();
-  needsBackup = false;
-  draftArchive(`Opened ${file.name}.`);
-  render('h1', true);
+  const replaces = hasArchiveContent() || needsBackup || lastDraft !== null;
+  const panel = makeDialog('Open backup', file.name, replaces ? 'Replace archive' : 'Open archive', () => {
+    dialog.close();
+    leaveSample();
+    archive = incoming;
+    selectNewestYear();
+    needsBackup = false;
+    setBackupStatus('Opened from a backup file.');
+    draftArchive(`Opened ${file.name}.`);
+    render('h1', true);
+  });
+  const pages = [...incoming.years].sort((a, b) => b.year - a.year);
+  if (incoming.allTime) pages.push(incoming.allTime);
+  panel.body.append(element('p', 'This backup contains:'));
+  if (pages.length) {
+    const list = element('ul', undefined, 'backup-summary');
+    for (const page of pages) {
+      const picks = page.boards.reduce((total, board) => total + board.picks.length, 0);
+      const scope = page.year === null ? 'All-time favorites' : String(page.year);
+      list.append(element('li', `${scope} · ${picks} ${picks === 1 ? 'pick' : 'picks'}`));
+    }
+    panel.body.append(list);
+  } else {
+    panel.body.append(element('p', 'No yearly or all-time pages.'));
+  }
+  const templates = incoming.templates.length;
+  panel.body.append(element('p', `${templates} saved ${templates === 1 ? 'template' : 'templates'}`));
+  if (replaces) {
+    panel.body.append(element('p', 'Opening this file replaces your current archive and its browser draft. Cancel to keep working with your current archive.'));
+    if (hasArchiveContent() || needsBackup) {
+      const feedback = element('p', '', 'form-help');
+      feedback.setAttribute('role', 'status');
+      panel.body.append(feedback);
+      panel.footer.append(button('Download current backup', () => {
+        saveBackup();
+        feedback.textContent = 'Current backup download started. Check your downloads before replacing the archive.';
+      }, 'quiet'));
+    }
+  }
+  panel.open();
 }
 
 function attachFileInput(input, readFile) {
@@ -634,6 +673,7 @@ function render(focus, scroll = false) {
   renderNavigation();
   const { year, board } = selection;
   $('#save-archive').disabled = !hasArchiveContent() && !needsBackup;
+  $('#backup-status').hidden = Boolean(sample) || !$('#backup-status').textContent;
   if (!year) {
     workspace.replaceChildren(welcome());
   } else {

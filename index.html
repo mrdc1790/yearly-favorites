@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-tc7vZ/5EJMWNw0dvRdr3evqlf5HBCJbYHgX9nHzpjYM=' 'sha256-Yuv30Xua9MJbh/+FsptJEVT4xiU0pPai7xB4JEZGacI=' 'sha256-0U/b/ZAKo/744FYWNDpImRUoTFgO4+9BG1cNIfFxNus=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-RwGN3W4oJsuiIaMFIQcdF+VbzQ3n10MkT1+iHEM7CsQ=' 'sha256-57qNTKO8Q6pN+gl4g+KM5cQdKSC86KbQ+dJAUAIYVNg='; style-src 'sha256-cVJaySIi7sg7lviOVjLMg9pymIAu80JlT1Ye/CHaTBc='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-tc7vZ/5EJMWNw0dvRdr3evqlf5HBCJbYHgX9nHzpjYM=' 'sha256-Yuv30Xua9MJbh/+FsptJEVT4xiU0pPai7xB4JEZGacI=' 'sha256-0U/b/ZAKo/744FYWNDpImRUoTFgO4+9BG1cNIfFxNus=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-euVhuwYoGOKdsosZwIj6wJ2bbh7Ba3OGrLlWZYK0K+U=' 'sha256-57qNTKO8Q6pN+gl4g+KM5cQdKSC86KbQ+dJAUAIYVNg='; style-src 'sha256-eAtplczbPKEMjjcXY1xp62dFMOM0NBVcoRT0uhIeH0o='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -99,6 +99,8 @@ button.danger { color: #ffb6ba; }
 .wordmark strong { display: block; font-weight: 760; letter-spacing: -.02em; }
 .wordmark span { display: block; font-size: .63rem; font-weight: 700; letter-spacing: .16em; color: var(--dim); }
 .top-actions button { white-space: nowrap; }
+#backup-status { flex-basis: 100%; text-align: end; }
+.backup-summary { margin: 0; padding-inline-start: 1.4rem; }
 
 .app-shell { display: grid; grid-template-columns: minmax(12rem, 15.5rem) minmax(0, 1fr); min-height: calc(100dvh - 4.6rem); }
 .sidebar { padding: 1.2rem clamp(.75rem, 2.5vw, 1.5rem); border-right: 1px solid var(--border); background: #171620; }
@@ -435,8 +437,9 @@ legend { padding: 0 .2rem; color: var(--muted); font-size: .81rem; }
         <button type="button" id="templates">Templates</button>
         <button type="button" id="open-archive">Open backup</button>
         <button type="button" id="merge-archive">Merge cards</button>
-        <button type="button" id="save-archive" class="primary" disabled>Download backup</button>
+        <button type="button" id="save-archive" class="primary" aria-describedby="backup-status" disabled>Download backup</button>
       </div>
+      <p id="backup-status" class="form-help" hidden></p>
       <input type="file" id="archive-file" accept=".json,application/json" hidden>
       <input type="file" id="merge-file" accept=".json,application/json" hidden>
       <input type="file" id="template-file" accept=".json,application/json" hidden>
@@ -1734,6 +1737,7 @@ function draftArchive(message) {
 
 function changed(message, focus) {
   needsBackup = true;
+  setBackupStatus('Download a backup to keep these changes.');
   draftArchive(message);
   render(focus);
 }
@@ -1745,6 +1749,7 @@ function restoreDraft() {
     archive = model.readArchive(lastDraft);
     selectNewestYear();
     needsBackup = true;
+    setBackupStatus('This browser draft may contain changes since your last backup.');
     status('Local draft restored. Download a backup to keep a separate copy.', 'saved');
   } catch {
     status('No local draft could be loaded. You can still start a year or open a backup.');
@@ -1789,7 +1794,13 @@ function saveBackup() {
   download('yearly-favorites.json', JSON.stringify(archive, null, 2) + '\n', 'application/json');
   needsBackup = false;
   unprotectedChanges = false;
+  setBackupStatus('Backup download started. Check your downloads.');
   status('Backup download started. Keep the newest JSON file to reopen later.');
+}
+
+function setBackupStatus(message) {
+  $('#backup-status').textContent = message;
+  $('#backup-status').hidden = Boolean(sample) || !message;
 }
 
 function hasArchiveContent() {
@@ -1798,15 +1809,46 @@ function hasArchiveContent() {
 
 function openBackup(file, text) {
   const incoming = model.readArchive(text);
-  if ((hasArchiveContent() || needsBackup || dialog.open) &&
-    !confirm('Replace the open archive and its browser draft? Download a backup first to keep a separate copy.')) return;
-  if (dialog.open) dialog.close();
-  leaveSample();
-  archive = incoming;
-  selectNewestYear();
-  needsBackup = false;
-  draftArchive(`Opened ${file.name}.`);
-  render('h1', true);
+  const replaces = hasArchiveContent() || needsBackup || lastDraft !== null;
+  const panel = makeDialog('Open backup', file.name, replaces ? 'Replace archive' : 'Open archive', () => {
+    dialog.close();
+    leaveSample();
+    archive = incoming;
+    selectNewestYear();
+    needsBackup = false;
+    setBackupStatus('Opened from a backup file.');
+    draftArchive(`Opened ${file.name}.`);
+    render('h1', true);
+  });
+  const pages = [...incoming.years].sort((a, b) => b.year - a.year);
+  if (incoming.allTime) pages.push(incoming.allTime);
+  panel.body.append(element('p', 'This backup contains:'));
+  if (pages.length) {
+    const list = element('ul', undefined, 'backup-summary');
+    for (const page of pages) {
+      const picks = page.boards.reduce((total, board) => total + board.picks.length, 0);
+      const scope = page.year === null ? 'All-time favorites' : String(page.year);
+      list.append(element('li', `${scope} · ${picks} ${picks === 1 ? 'pick' : 'picks'}`));
+    }
+    panel.body.append(list);
+  } else {
+    panel.body.append(element('p', 'No yearly or all-time pages.'));
+  }
+  const templates = incoming.templates.length;
+  panel.body.append(element('p', `${templates} saved ${templates === 1 ? 'template' : 'templates'}`));
+  if (replaces) {
+    panel.body.append(element('p', 'Opening this file replaces your current archive and its browser draft. Cancel to keep working with your current archive.'));
+    if (hasArchiveContent() || needsBackup) {
+      const feedback = element('p', '', 'form-help');
+      feedback.setAttribute('role', 'status');
+      panel.body.append(feedback);
+      panel.footer.append(button('Download current backup', () => {
+        saveBackup();
+        feedback.textContent = 'Current backup download started. Check your downloads before replacing the archive.';
+      }, 'quiet'));
+    }
+  }
+  panel.open();
 }
 
 function attachFileInput(input, readFile) {
@@ -2310,6 +2352,7 @@ function render(focus, scroll = false) {
   renderNavigation();
   const { year, board } = selection;
   $('#save-archive').disabled = !hasArchiveContent() && !needsBackup;
+  $('#backup-status').hidden = Boolean(sample) || !$('#backup-status').textContent;
   if (!year) {
     workspace.replaceChildren(welcome());
   } else {

@@ -3,7 +3,7 @@
 ## Open your own year
 
 1. Download [yearly-favorites.html from the official public release](https://github.com/mrdc1790/yearly-favorites/releases/latest/download/yearly-favorites.html) and open it in a desktop browser. Try **Explore a sample** if you want to see a finished year. **Back to my archive** returns to your own workspace.
-2. Use the same file and browser profile to try to recover your local draft. Download regular backups before moving the file, switching devices, or clearing browser data. **Open backup** can replace the open archive and its draft after confirmation. To try someone else's archive alongside your own, use a separate browser profile.
+2. Use the same file and browser profile to try to recover your local draft. Download regular backups before moving the file, switching devices, or clearing browser data. **Open backup** previews the years, pick counts, and saved templates in the selected file. If an archive is already open, you can download a copy of it from the preview before choosing **Replace archive**. To try someone else's archive alongside your own, use a separate browser profile.
 3. Choose **Start a year**, then open Movies, TV shows, Books, Video games, Albums, or another board. Use **All-time favorites** for rankings that span years.
 
 ## Add cards from a trial or another backup
@@ -51,7 +51,7 @@ Use Letterboxd's diary date first for movie watch years. The watched and ratings
 
 | Button | Use it for |
 | --- | --- |
-| **Download backup** | A complete, restorable copy of your years, all-time rankings, notes, and templates. Keep a dated copy somewhere private. |
+| **Download backup** | A complete, restorable copy of your years, all-time rankings, notes, and templates. The app shows when you make changes or start a download. Check your downloads and keep a dated copy somewhere private. |
 | **Open backup** | Restore the JSON archive on a new device or browser. Check that the year and a few cards appear after opening it. |
 | **Share ballot** | Send friends the current page's display name (optional), year or all-time scope, board names, titles, ranks or tiers, credits, and context. The preview shows the lists that will be included. Notes, scores, source IDs and links, and structured trip dates and companions are omitted. Text typed into a shared field can still identify a person, venue, or destination. |
 | **Compare ballots** | Open a friend's ballot alongside your selected page. It leaves your archive intact. |
