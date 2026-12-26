@@ -3,7 +3,7 @@
 const mediaImport = typeof module === 'object' ? require('./media-import.js') : MediaImport;
 
 const BoardModel = (() => {
-  const archiveVersion = 6;
+  const archiveVersion = 7;
   const templateKind = 'yearly-favorites-template';
   const tvCriteria = [
     ['story', 'Writing and storytelling', 30],
@@ -13,6 +13,8 @@ const BoardModel = (() => {
     ['craft', 'Direction and craft', 10],
   ];
   const tiers = ['S', 'A', 'B', 'C', 'D'];
+  const unranked = 'unranked';
+  const placementValues = [...tiers, unranked];
   const colors = {
     plum: 'Plum', rose: 'Rose', mint: 'Mint', gold: 'Gold', blue: 'Blue', orange: 'Orange', slate: 'Slate',
   };
@@ -309,7 +311,7 @@ const BoardModel = (() => {
       ...(mediaOrigin ? { mediaOrigin } : {}), ...pickMetadata(pick) };
   }
 
-  function parseBoard(data, year) {
+  function parseBoard(data, year, version) {
     const board = makeBoard(data);
     requireValue(Array.isArray(data.picks), 'A board needs a pick list.');
     board.picks = data.picks.map(parsePick);
@@ -325,7 +327,7 @@ const BoardModel = (() => {
       requireValue(lenses(board, year).includes(lens) || list.length === 0, 'A single-list board has a second ranking.');
       board.lists[lens] = list.map(placement => {
         const pick = picks.get(placement?.id);
-        requireValue(pick && tiers.includes(placement.tier) && (year === null || pick[dateField] === year),
+        requireValue(pick && (version >= 7 ? placementValues : tiers).includes(placement.tier) && (year === null || pick[dateField] === year),
           'A ranking has an unknown pick, tier, or mismatched year.');
         placed.add(placement.id);
         return { id: placement.id, tier: placement.tier };
@@ -358,13 +360,13 @@ const BoardModel = (() => {
   function readArchive(text) {
     const data = JSON.parse(text);
     requireValue(data?.kind !== templateKind, 'This is a template. Import it from Templates.');
-    requireValue(Array.isArray(data?.years) && [1, 2, 3, 4, 5, archiveVersion].includes(data.schemaVersion), 'Unsupported archive format.');
+    requireValue(Array.isArray(data?.years) && [1, 2, 3, 4, 5, 6, archiveVersion].includes(data.schemaVersion), 'Unsupported archive format.');
     const archive = emptyArchive();
     archive.years = data.years.map(input => {
       const year = data.schemaVersion === 1 ? migrateYear(input) : parseYearPage(input);
       if (data.schemaVersion !== 1) {
         requireValue(Array.isArray(input.boards), 'A year is missing its boards.');
-        year.boards = input.boards.map(board => parseBoard(board, year.year));
+        year.boards = input.boards.map(board => parseBoard(board, year.year, data.schemaVersion));
       }
       distinct(year.boards, board => key(board.name), 'A year has duplicate board names.');
       return year;
@@ -380,7 +382,7 @@ const BoardModel = (() => {
       const page = data.allTime;
       requireValue(page.year === null && typeof page.title === 'string' &&
         typeof page.intro === 'string' && Array.isArray(page.boards), 'Invalid all-time page.');
-      const boards = page.boards.map(board => parseBoard(board, null));
+      const boards = page.boards.map(board => parseBoard(board, null, data.schemaVersion));
       distinct(boards, board => key(board.name), 'All-time has duplicate board names.');
       archive.allTime = { year: null, title: page.title, intro: page.intro, boards };
     }
@@ -393,7 +395,7 @@ const BoardModel = (() => {
     const active = lenses(board, year).filter(lens => placements[lens]);
     requireValue(active.length, 'Choose at least one list for this pick.');
     requireValue(Boolean(fields.title.trim()), 'Enter a title for this pick.');
-    requireValue(active.every(lens => tiers.includes(placements[lens])), 'Choose a valid tier.');
+    requireValue(active.every(lens => placementValues.includes(placements[lens])), 'Choose a valid tier.');
 
     const trip = tripDetails(Object.hasOwn(fields, 'trip') ? fields.trip : current?.trip);
     const pick = {
@@ -448,7 +450,7 @@ const BoardModel = (() => {
     for (const row of rows) {
       const key = sourceKey(row.mediaOrigin);
       if (existing.has(key)) continue;
-      const id = savePick(board, year, null, { ...row, note: '' }, { [lens]: 'A' });
+      const id = savePick(board, year, null, { ...row, note: '' }, { [lens]: unranked });
       added.push(id);
       existing.add(key);
     }
@@ -471,12 +473,14 @@ const BoardModel = (() => {
 
   function orderedList(board, lens) {
     const list = board.lists[lens];
-    return board.format === 'tiers' ? tiers.flatMap(tier => list.filter(placement => placement.tier === tier)) : list;
+    if (board.format === 'tiers') return placementValues.flatMap(tier => list.filter(item => item.tier === tier));
+    return [...list.filter(item => item.tier !== unranked), ...list.filter(item => item.tier === unranked)];
   }
 
-  function filteredList(board, lens, { genre = '', albumSection = '', companion = '', newOnly = false, year } = {}) {
+  function filteredList(board, lens, { genre = '', albumSection = '', companion = '', newOnly = false, unrankedOnly = false, year } = {}) {
     const picks = new Map(board.picks.map(pick => [pick.id, pick]));
-    return orderedList(board, lens).filter(({ id }) => {
+    return orderedList(board, lens).filter(({ id, tier }) => {
+      if (unrankedOnly && tier !== unranked) return false;
       const pick = picks.get(id);
       return (!genre || pick.genres?.some(tag => key(tag) === genre)) &&
         albumMatches(pick, albumSection) &&
@@ -494,6 +498,7 @@ const BoardModel = (() => {
 
   function reorderSubset(board, lens, ids, order) {
     const selected = new Set(ids);
+    requireValue(!board.lists[lens].some(item => selected.has(item.id) && item.tier === unranked), 'Rank these picks before reordering them.');
     requireValue(order.length === selected.size && new Set(order).size === selected.size &&
       order.every(id => selected.has(id)), 'The visible picks changed. Start again.');
     let index = 0;
@@ -515,11 +520,13 @@ const BoardModel = (() => {
     const index = list.findIndex(placement => placement.id === id);
     if (index < 0) return false;
     const current = list[index];
-    const nextTier = board.format === 'tiers' ? tier : current.tier;
-    if (!tiers.includes(nextTier)) return false;
+    const nextTier = board.format === 'tiers' ? tier :
+      tier === unranked ? unranked : current.tier === unranked ? 'A' : current.tier;
+    if (!placementValues.includes(nextTier)) return false;
     const target = list.find(placement => placement.id === beforeId);
-    if (beforeId !== null && (!target || (board.format === 'tiers' && target.tier !== nextTier))) return false;
-    const visible = board.format === 'tiers' ? list.filter(placement => placement.tier === current.tier) : list;
+    const sameGroup = (a, b) => board.format === 'tiers' ? a === b : (a === unranked) === (b === unranked);
+    if (beforeId !== null && (!target || !sameGroup(target.tier, nextTier))) return false;
+    const visible = list.filter(item => sameGroup(item.tier, current.tier));
     if (current.tier === nextTier && (visible[visible.indexOf(current) + 1]?.id ?? null) === beforeId) return false;
     list.splice(index, 1);
     current.tier = nextTier;
@@ -548,9 +555,9 @@ const BoardModel = (() => {
         lines.push(`### ${listHeading(board, lens, year.year)}`, '');
         let tier;
         for (const [index, placement] of list.entries()) {
-          if (board.format === 'tiers' && tier !== placement.tier) {
+          if ((board.format === 'tiers' || placement.tier === unranked) && tier !== placement.tier) {
             tier = placement.tier;
-            lines.push(`#### ${tier} tier`, '');
+            lines.push(tier === unranked ? '#### Unranked' : `#### ${tier} tier`, '');
           }
           const pick = picks.get(placement.id);
           const dates = [];
@@ -565,7 +572,7 @@ const BoardModel = (() => {
           if (pick.mediaOrigin) dates.push(mediaOriginLabel(pick.mediaOrigin));
           if (pick.originYear !== null) dates.push(`${lensLabel(board, 'origin')} ${pick.originYear}`);
           if (pick.experiencedYear !== null) dates.push(`Experienced ${pick.experiencedYear}`);
-          const prefix = board.format === 'tiers' ? '-' : `${index + 1}.`;
+          const prefix = board.format === 'tiers' || placement.tier === unranked ? '-' : `${index + 1}.`;
           lines.push(`${prefix} **${singleLine(pick.title) || 'Untitled pick'}**${dates.length ? ` (${dates.join(' · ')})` : ''}`);
           const indent = ' '.repeat(prefix.length + 1);
           if (pick.note.trim()) {
@@ -587,7 +594,7 @@ const BoardModel = (() => {
   }
 
   return {
-    colors, tiers, emptyArchive, defaultTemplate, validYear, key, parseLayout, makeBoard, makeYear, lenses, lensLabel,
+    colors, tiers, unranked, emptyArchive, defaultTemplate, validYear, key, parseLayout, makeBoard, makeYear, lenses, lensLabel,
     readArchive, readTemplate, writeTemplate, templateFromYear, savePick, removePick, orderedList, changeFormat,
     movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, addImportedMedia, mediaOriginLabel,
     listHeading, makeAllTime, genresFrom, pickKey, filteredList, reorderSubset,

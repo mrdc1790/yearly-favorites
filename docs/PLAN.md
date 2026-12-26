@@ -2,6 +2,10 @@
 
 Each year has an overview and a collection of category boards. The default layout covers movies, TV shows, books, albums, artists, live sets, festivals, vacations and trips, and video games. Start with a template, then build each year around what mattered to you.
 
+## Migration verification
+
+All 30 tests passed for the v7 change. Offline Chromium checks covered filtering, ranking, unranking and downloading backups. Both v6 and v7 backups passed the archive parser. Reversing only the schema bump and verified placeholder changes reproduced the complete original archive. Keep the v6 copy for rollback with older builds. See the roadmap for unresolved legacy A placements.
+
 ## How the lists work
 
 - **Experienced** uses the year you watched, read, played, heard, or attended something.
@@ -12,7 +16,7 @@ One card can be in two lists on the same board. Editing its title, dates, or not
 
 ## Storage and compatibility
 
-Archive schema version 6 contains `years`, `templates`, and an optional `allTime` page. Annual pages contain a year number, title, introduction, and ordered `boards`. Each board has its own pick pool and ordered `{ id, tier }` references in `lists.experienced` and `lists.origin`. A pick can also store credits, event context, genre tags, and a personal score. Trips can store a departure date, return date, and companion names. All-time boards use the same layout and one ranking per board. The archive reader checks references, tiers, uniqueness, and annual date matches before replacing an open archive.
+Archive schema version 7 contains `years`, `templates`, and an optional `allTime` page. Annual pages contain a year number, title, introduction, and ordered `boards`. Each board has its own pick pool and ordered `{ id, tier }` references in `lists.experienced` and `lists.origin`. Each placement accepts S–D or `unranked`. Versions 1–6 retain their original order and tiers without guessing intent. The unranked group keeps source order within each list and is excluded from ballots and position numbers. A pick can also store credits, event context, genre tags, and a personal score. Trips can store a departure date, return date, and companion names. All-time boards use the same layout and one ranking per board. The archive reader checks references, tiers, uniqueness, and annual date matches before replacing an open archive.
 
 Version 1 uses ordered `{ title, note }` entries under `categories`. Loading it keeps the year, category order, notes, and ranks. Its entries become Experienced placements in the corresponding year. Release and event years remain unknown. A version 2 backup opens with its two annual lists and starts without an all-time page. Version 3 backups preserve all-time lists. Version 4 backups preserve trip details. Version 5 added Spotify album and playlist IDs. Version 6 adds an optional `ranking` with a name and ordered titles to each pick.
 

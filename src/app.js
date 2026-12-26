@@ -238,14 +238,14 @@ function mergeBackup(file, text) {
     selectNewestYear();
     changed(`Merged ${result.added} new cards and updated links on ${result.linked} existing cards.`, 'h1');
   });
-  panel.body.append(element('strong', summary), element('p', 'New cards go after existing cards in each ranking or tier.'));
+  panel.body.append(element('strong', summary), element('p', 'New cards keep their ranking or unranked status and follow existing cards in each group.'));
   if (result.linked) panel.body.append(element('p', `${result.linked} existing cards will receive Spotify links. Their notes, genres, and rankings stay as they are.`));
   if (!canMerge) panel.footer.append(button('Done', () => dialog.close()));
   panel.open();
 }
 
 function chooseBoard(board, scroll = false) {
-  selection = { ...selection, board, view: 'both' };
+  selection = { ...selection, board, view: 'both', unrankedOnly: false };
   render(board ? '.board-title' : '.overview-heading', scroll);
 }
 
@@ -370,11 +370,12 @@ function yearOverview(year) {
     card.dataset.color = board.color;
     card.append(element('span', board.name, 'overview-title'));
     for (const lens of model.lenses(board, year.year)) {
-      const [top] = model.orderedList(board, lens);
+      const top = model.orderedList(board, lens).find(item => item.tier !== model.unranked);
+      const waiting = board.lists[lens].filter(item => item.tier === model.unranked).length;
       const pick = top && board.picks.find(entry => entry.id === top.id);
       const summary = element('span', undefined, 'overview-summary');
-      summary.append(element('span', year.year === null ? '#1' : model.lensLabel(board, lens), `overview-label ${lens}`),
-        pick ? ` · ${pick.title.trim() || 'Untitled pick'}` : ' · No picks yet');
+      summary.append(element('span', year.year === null ? (top ? '#1' : 'All-time') : model.lensLabel(board, lens), `overview-label ${lens}`),
+        (pick ? ` · ${pick.title.trim() || 'Untitled pick'}` : waiting ? '' : ' · No picks yet') + (waiting ? ` · ${waiting} unranked` : ''));
       card.append(summary);
     }
     grid.append(card);
@@ -472,6 +473,15 @@ function boardCanvas(year, board) {
     newOnly.setAttribute('aria-pressed', String(Boolean(selection.newOnly)));
     filters.append(newOnly);
   }
+  if (!(trips && selection.calendar)) {
+    const toggle = button('Unranked only', () => {
+      selection.unrankedOnly = !selection.unrankedOnly;
+      render('#unranked-only');
+    }, 'small');
+    toggle.id = 'unranked-only';
+    toggle.setAttribute('aria-pressed', String(Boolean(selection.unrankedOnly)));
+    filters.append(toggle);
+  }
   const shown = activeLenses.filter(lens => selection.view === 'both' || selection.view === lens);
   const lanes = element('div', undefined, shown.length === 1 ? 'lanes single' : 'lanes');
   const picks = new Map(board.picks.map(pick => [pick.id, pick]));
@@ -493,11 +503,13 @@ function laneCanvas(year, board, lens, picks) {
   lane.setAttribute('aria-label', heading);
   const bar = element('div', undefined, 'lane-header');
   const labels = element('div');
-  const filtered = Boolean(selection.genre || selection.newOnly || selection.albumSection || selection.companion);
+  const filtered = Boolean(selection.unrankedOnly || selection.genre || selection.newOnly || selection.albumSection || selection.companion);
   const placements = filtered ? model.filteredList(board, lens, { ...selection, year: year.year }) : board.lists[lens];
+  const ranked = placements.filter(item => item.tier !== model.unranked);
+  const pending = placements.filter(item => item.tier === model.unranked);
   const count = filtered ? `${placements.length} of ${board.lists[lens].length} picks` :
     `${placements.length} ${placements.length === 1 ? 'pick' : 'picks'}`;
-  labels.append(element('h3', heading), element('p', count));
+  labels.append(element('h3', heading), element('p', count + (pending.length ? ` · ${pending.length} unranked` : '')));
   bar.append(labels);
   if (!sample) {
     const tools = element('div', undefined, 'actions');
@@ -505,22 +517,24 @@ function laneCanvas(year, board, lens, picks) {
     if (year.year === null && archive.years.length) {
       tools.append(button('From my years', () => allTimeCandidatesDialog(board), 'small'));
     }
-    if (board.format === 'ranked' && placements.length > 1) {
-      tools.append(button('Face-off', () => faceOffDialog(board, lens, placements), 'small', `Face-off for ${heading}`));
+    if (board.format === 'ranked' && ranked.length > 1) {
+      tools.append(button('Face-off', () => faceOffDialog(board, lens, ranked), 'small', `Face-off for ${heading}`));
     }
     const noun = model.isTripBoard(board) ? 'trip' : 'pick';
     tools.append(button('＋ Add ' + noun, () => pickDialog(year, board, lens), 'small', `Add ${noun} to ${heading}`));
     bar.append(tools);
   }
-  if (filtered && !sample && board.format === 'ranked') {
+  if (filtered && !sample && board.format === 'ranked' && ranked.length > 1) {
     labels.append(element('p', 'Reordering moves matching picks within their current slots.', 'form-help'));
   }
   lane.append(bar);
 
   if (board.format === 'ranked') {
-    lane.append(rankingList(year, board, lens, placements, null, picks, filtered));
+    if (!selection.unrankedOnly && (ranked.length || !pending.length)) {
+      lane.append(rankingList(year, board, lens, ranked, null, picks, filtered));
+    }
   } else {
-    for (const tier of model.tiers) {
+    for (const tier of selection.unrankedOnly ? [] : model.tiers) {
       const row = element('div', undefined, 'tier-row');
       row.dataset.tier = tier;
       const tag = element('h4', tier, 'tier-label');
@@ -529,13 +543,19 @@ function laneCanvas(year, board, lens, picks) {
       lane.append(row);
     }
   }
+  if (pending.length || (!filtered && !sample && board.format === 'tiers')) {
+    lane.append(element('h4', 'Unranked', 'unranked-heading'),
+      rankingList(year, board, lens, pending, model.unranked, picks, filtered));
+  } else if (selection.unrankedOnly) {
+    lane.append(element('p', 'No unranked picks match.', 'empty-lane'));
+  }
   return lane;
 }
 
 function rankingList(year, board, lens, placements, tier, picks, filtered) {
   const list = element(tier ? 'ul' : 'ol', undefined, tier ? 'tier-list' : 'rank-list');
   list.setAttribute('role', 'list');
-  if (tier) list.setAttribute('aria-label', `${tier} tier picks`);
+  if (tier) list.setAttribute('aria-label', tier === model.unranked ? 'Unranked picks' : `${tier} tier picks`);
   for (const [index, placement] of placements.entries()) {
     list.append(pickCard(year, board, lens, placements, tier, picks.get(placement.id), index, filtered));
   }
@@ -558,7 +578,7 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
   const tile = positionControl ?
     button(rank, () => moveToPositionDialog(board, lens, placements, pick, index, filtered),
       'rank-tile', `Move ${title}, currently at position ${index + 1}`) :
-    element('span', tier ? '◆' : rank, 'rank-tile');
+    element('span', tier === model.unranked ? '–' : tier ? '◆' : rank, 'rank-tile');
   if (positionControl) tile.setAttribute('aria-haspopup', 'dialog');
   else tile.setAttribute('aria-hidden', 'true');
   if (!sample && !filtered) enableDrag(tile, card, board, lens, pick.id);
@@ -598,7 +618,18 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
   }
   if (!sample && details.length) content.setAttribute('aria-describedby', details.join(' '));
   card.append(tile, content);
-  if (!sample && (!filtered || !tier)) {
+  if (!sample && board.format === 'ranked') {
+    const waiting = tier === model.unranked;
+    const action = button(waiting ? 'Rank' : 'Unrank', () => {
+      if (!model.movePick(board, lens, pick.id, null, waiting ? null : model.unranked)) return;
+      if (waiting) selection.unrankedOnly = false;
+      finishMove(lens, pick.id);
+    }, 'small', `${waiting ? 'Rank' : 'Unrank'} ${title} in ${model.listHeading(board, lens, year.year)}`);
+    const controls = element('div', undefined, 'actions pick-sources');
+    controls.append(action);
+    card.append(controls);
+  }
+  if (!sample && tier !== model.unranked && (!filtered || !tier)) {
     const order = element('div', undefined, 'pick-order');
     for (const [direction, icon, label] of [[-1, '↑', 'Move earlier'], [1, '↓', 'Move later']]) {
       const move = button(icon, () => {
@@ -1017,20 +1048,22 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
   const experienced = dateInput(pick?.experiencedYear ?? (!pick && (fromLens === 'experienced' || selection.newOnly) ? year.year : null), year.year);
   const origin = dateInput(pick?.originYear ?? (!pick && (fromLens === 'origin' || selection.newOnly) ? year.year : null), year.year);
   const placementGroup = element('fieldset');
-  placementGroup.append(element('legend', 'Rank this pick in'));
+  placementGroup.append(element('legend', 'Include this pick in'));
   const placementFields = new Map();
   for (const lens of model.lenses(board, year.year)) {
     const label = model.listHeading(board, lens, year.year);
     const current = board.lists[lens].find(item => item.id === pick?.id);
     const include = input('checkbox', '', { checked: pick ? Boolean(current) : lens === fromLens || Boolean(selection.newOnly) });
-    const tier = select(model.tiers.map(value => [value, `${value} tier`]), current?.tier ?? 'A');
+    const choices = board.format === 'tiers' ? model.tiers.map(value => [value, `${value} tier`]) :
+      [[current && current.tier !== model.unranked ? current.tier : 'A', 'Ranked']];
+    const tier = select([[model.unranked, 'Unranked'], ...choices], current?.tier ?? model.unranked);
     tier.disabled = !include.checked;
-    tier.setAttribute('aria-label', `Tier for ${label}`);
+    tier.setAttribute('aria-label', `Placement for ${label}`);
     const row = element('div', undefined, 'placement-option');
     const checkboxLabel = element('label');
     checkboxLabel.append(include, label);
     row.append(checkboxLabel);
-    if (board.format === 'tiers') row.append(tier);
+    row.append(tier);
     placementFields.set(lens, { include, tier });
     placementGroup.append(row);
     include.addEventListener('change', () => {
@@ -1068,6 +1101,7 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
     }, placements);
     const rankedIn = placements[fromLens] ? fromLens : Object.keys(placements)[0];
     if (selection.view !== 'both') selection.view = rankedIn;
+    if (placements[rankedIn] !== model.unranked) selection.unrankedOnly = false;
     dialog.close();
     if (selection.calendar && tripInfo?.start) selection.tripMonth = tripInfo.start.slice(0, 7);
     changed(trips ? (pick ? 'Trip updated.' : 'Trip added.') : (pick ? 'Pick updated.' : 'Pick added.'),
@@ -1094,7 +1128,7 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
     panel.body.append(presets);
   }
   if (dates.childElementCount) panel.body.append(dates);
-  if ((!trips && !allTime) || board.format === 'tiers') panel.body.append(placementGroup);
+  panel.body.append(placementGroup);
   if (!allTime && board.kind !== 'experience') {
     panel.body.append(element('p', 'Choose one or both lists. A pick can have a different rank in each.', 'form-help'));
   }
@@ -1176,7 +1210,7 @@ function pasteListDialog(year, board, lens) {
   const list = textArea('', 8);
   list.required = true;
   const label = model.listHeading(board, lens, year.year);
-  const placement = selection.newOnly ? { experienced: 'A', origin: 'A' } : { [lens]: 'A' };
+  const placement = selection.newOnly ? { experienced: model.unranked, origin: model.unranked } : { [lens]: model.unranked };
   const panel = makeDialog('Paste a list', `Add one title per line. Picks go into “${label}” in the order you paste them.`,
     'Add picks', () => {
       const titles = list.value.split(/\r?\n/).map(title => title.trim()).filter(Boolean);
@@ -1193,7 +1227,7 @@ function pasteListDialog(year, board, lens) {
         `.lane[data-lens="${lens}"] [data-pick-id="${first}"] .pick-content`);
     });
   panel.body.append(field('Titles', list));
-  if (board.format === 'tiers') panel.body.append(element('p', 'Pasted picks start in A tier. Move them after adding.', 'form-help'));
+  panel.body.append(element('p', 'Pasted picks start unranked.', 'form-help'));
   panel.open(list);
 }
 

@@ -225,6 +225,8 @@ main { min-width: 0; padding: 0 clamp(.9rem, 3vw, 2rem) 3rem; }
 [data-tier="B"] { --tier: #f6db91; }
 [data-tier="C"] { --tier: #a7e2c2; }
 [data-tier="D"] { --tier: #bbbeee; }
+.unranked-heading { margin: .85rem 0 .4rem; color: var(--muted); font-size: .9rem; }
+.tier-list[aria-label="Unranked picks"]:empty::after { content: 'Drop here to unrank'; }
 .tier-list { min-height: 2.5rem; border: 1px dashed #4d4a59; border-radius: .45rem; padding: .22rem; }
 .tier-list:empty::after { content: 'Empty tier'; color: var(--dim); align-self: center; margin: 0 .4rem; font-size: .72rem; }
 @media (hover: hover) and (pointer: fine) {

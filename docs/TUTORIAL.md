@@ -6,6 +6,18 @@
 2. Use the same file and browser profile to try to recover your local draft. When storage is available, the app returns to your last year or all-time board and selected ranking list. Download regular backups before moving the file, switching devices, or clearing browser data. **Open backup** previews the years, pick counts, and saved templates in the selected file. If an archive is already open, you can download a copy of it from the preview before choosing **Replace archive**. To try someone else's archive alongside your own, use a separate browser profile.
 3. Choose **Start a year**, then open Movies, TV shows, Books, Video games, Albums, or another board. Use **All-time favorites** for rankings that span years.
 
+## Find imported history and choose favorites
+
+Open the year and check the board name. A custom history board has its own cards and order. For example, a trip saved under Calendar trip history will appear there even if Vacations and trips is empty. If the destination is empty, download a backup first, then use Board settings to give the populated board a distinct name if needed. Check both boards before removing any layout. Opening or merging a backup preserves separate board names.
+
+For a first walkthrough, find one event in Festivals and one stay in Vacations and trips. Check the dates, then decide which you want to rank. A festival can also be a trip. Record the performance and the trip separately when each matters to you. Look for repeat visits by date before adding a second card.
+
+**Unranked** keeps a card on a list without assigning it a position or personal tier. New picks, pasted titles, media history and spreadsheet rows start here. An explicit S, A, B, C or D in a spreadsheet Tier column applies to that placement. Scores, stars and provider ratings are independent. Backups keep their existing placements on open or merge.
+
+Choose **Unranked only** alongside genre or year filters. In a ranked list choose **Rank** to append a card, then click its position to move it. **Unrank** returns it to the waiting section. On tier boards drag to a tier or open the card and choose a placement for each list. You can rank a movie in Watched and leave it unranked in Released. The two lists share notes and ratings.
+
+Face-off and shared ballots use ranked picks only. Markdown includes an Unranked section without position numbers. Older backups keep every existing S–D value. If a previous import used a placeholder, check its provenance before changing it. Use this updated HTML for version 7 files and keep a copy of the previous backup.
+
 ## Add cards from a trial or another backup
 
 1. Open your regular yearbook and choose **Merge cards**.

@@ -48,5 +48,5 @@ test('fictional examples exercise the placement and sharing paths without source
 
   const preview = sheets.candidates(read('examples/movies-2026.csv'), 2026, 'release', false);
   assert.deepEqual(preview.rows.map(row => row.placements),
-    [{ experienced: 'A' }, { experienced: 'A', origin: 'A' }, { origin: 'A' }]);
+    [{ experienced: 'unranked' }, { experienced: 'unranked', origin: 'unranked' }, { origin: 'unranked' }]);
 });

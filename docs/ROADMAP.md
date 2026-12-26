@@ -13,6 +13,9 @@ These priorities describe desired outcomes, not release commitments. The Now / N
 
 ## Now — validate v1.0
 
+- [ ] During the real-year walkthrough, locate imported trips and festivals from the annual page. Check that users can tell an empty default board from a populated custom history board and distinguish recorded attendance from a deliberate favorite. See [history walkthrough](TUTORIAL.md#find-imported-history-and-choose-favorites).
+- [x] Add explicit Unranked placements, an Unranked only filter and per-list ranking controls. Preserve personal tiers and independent ratings on archive reload.
+
 The app reopens the last year or all-time page, board, and selected list when restoring a browser draft. An offline Chromium pass at 1,280 and 360 CSS pixels covered the fictional Movies CSV, the Watched and Released lists, Face-off apply and undo, direct moves within filtered lists, nested ordering by keyboard and emulated touch, backup preview and restore, draft resume, Markdown export, and ballot comparison. Desktop dragging also passed. The harness loaded the standalone bundle through an intercepted local URL because the workspace browser blocks direct file URLs. The pass observed no HTTP requests beyond that local load.
 
 - [ ] Complete a real-year tutorial pass: import, experienced/released lists, Face-off, nested rankings, backup/reopen, export and ballot comparison.
@@ -39,6 +42,8 @@ The app reopens the last year or all-time page, board, and selected list when re
 | Ranking confidence | Explore pairwise review of uncertain neighbors rather than forcing full reranking. |
 
 ## Later — exploratory
+- [ ] **Category-aware date views and defaults.** Keep independent Experienced in and Released in rankings where both dates matter for media. Default festivals and live sets to a single Attended in view and vacations to a single Trip year view. Hide release-year controls for these defaults. Consider which labels and views custom boards should offer, including how to distinguish a recorded set's performance year from the year someone watched it.
+- [ ] **Review legacy A placements.** Investigate ambiguous A placements retained during migration to schema v7. Compare historical import logic with private backups and original source records to distinguish automatic assignments from deliberate personal rankings. Document the evidence for each conclusion and preserve uncertain placements in their original tier and order. An A alone cannot establish intent.
 - Explore deeper TV and music rankings, reusable media profiles across boards and years, and director filmography imports with a candidate review before selection or ranking. See [PLAN.md](PLAN.md).
 - Descriptive analytics: genre mix, repeat favorites, rank movement and score distributions; distinguish missing data and small samples.
 - Optional local metadata enrichment or import adapters; no mandatory service dependencies.
