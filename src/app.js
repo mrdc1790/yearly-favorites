@@ -8,12 +8,14 @@ const notice = $('#notice');
 const archiveInput = $('#archive-file');
 const templateInput = $('#template-file');
 const draftKey = 'yearly-favorites:archive-draft';
+const resumeKey = 'yearly-favorites:last-board';
 
 let archive = model.emptyArchive();
 let sample = null;
 let selection = { year: null, board: null, view: 'both' };
 let beforeSample;
 let lastDraft = null;
+let lastResume;
 let needsBackup = false;
 let unprotectedChanges = false;
 let drag = null;
@@ -58,6 +60,7 @@ function draftArchive(message) {
 
 function changed(message, focus) {
   needsBackup = true;
+  setBackupStatus('Download a backup to keep these changes.');
   draftArchive(message);
   render(focus);
 }
@@ -68,7 +71,9 @@ function restoreDraft() {
     if (!lastDraft) return;
     archive = model.readArchive(lastDraft);
     selectNewestYear();
+    restoreLocation();
     needsBackup = true;
+    setBackupStatus('This browser draft may contain changes since your last backup.');
     status('Local draft restored. Download a backup to keep a separate copy.', 'saved');
   } catch {
     status('No local draft could be loaded. You can still start a year or open a backup.');
@@ -78,6 +83,36 @@ function restoreDraft() {
 function selectNewestYear() {
   const year = [...archive.years].sort((a, b) => b.year - a.year)[0] ?? archive.allTime;
   selection = { year, board: null, view: 'both' };
+}
+
+function restoreLocation() {
+  try {
+    lastResume = localStorage.getItem(resumeKey);
+    if (!lastResume) return;
+    const saved = JSON.parse(lastResume);
+    if (!saved) return;
+    const year = saved.year === null ? archive.allTime : archive.years.find(page => page.year === saved.year);
+    if (!year) return;
+    const board = year.boards.find(item => model.key(item.name) === saved.board) ?? null;
+    const view = board && model.lenses(board, year.year).includes(saved.view) ? saved.view : 'both';
+    selection = { year, board, view };
+  } catch {
+    // A misplaced or unavailable preference should never prevent draft recovery.
+  }
+}
+
+function rememberLocation() {
+  if (sample) return;
+  const { year, board, view } = selection;
+  const next = year ? JSON.stringify({ year: year.year, board: board ? model.key(board.name) : null, view }) : null;
+  if (next === lastResume) return;
+  lastResume = next;
+  try {
+    if (next === null) localStorage.removeItem(resumeKey);
+    else localStorage.setItem(resumeKey, next);
+  } catch {
+    // Navigation also works with storage disabled.
+  }
 }
 
 function showSample() {
@@ -113,7 +148,13 @@ function saveBackup() {
   download('yearly-favorites.json', JSON.stringify(archive, null, 2) + '\n', 'application/json');
   needsBackup = false;
   unprotectedChanges = false;
+  setBackupStatus('Backup download started. Check your downloads.');
   status('Backup download started. Keep the newest JSON file to reopen later.');
+}
+
+function setBackupStatus(message) {
+  $('#backup-status').textContent = message;
+  $('#backup-status').hidden = Boolean(sample) || !message;
 }
 
 function hasArchiveContent() {
@@ -122,15 +163,46 @@ function hasArchiveContent() {
 
 function openBackup(file, text) {
   const incoming = model.readArchive(text);
-  if ((hasArchiveContent() || needsBackup || dialog.open) &&
-    !confirm('Replace the open archive and its browser draft? Download a backup first to keep a separate copy.')) return;
-  if (dialog.open) dialog.close();
-  leaveSample();
-  archive = incoming;
-  selectNewestYear();
-  needsBackup = false;
-  draftArchive(`Opened ${file.name}.`);
-  render('h1', true);
+  const replaces = hasArchiveContent() || needsBackup || lastDraft !== null;
+  const panel = makeDialog('Open backup', file.name, replaces ? 'Replace archive' : 'Open archive', () => {
+    dialog.close();
+    leaveSample();
+    archive = incoming;
+    selectNewestYear();
+    needsBackup = false;
+    setBackupStatus('Opened from a backup file.');
+    draftArchive(`Opened ${file.name}.`);
+    render('h1', true);
+  });
+  const pages = [...incoming.years].sort((a, b) => b.year - a.year);
+  if (incoming.allTime) pages.push(incoming.allTime);
+  panel.body.append(element('p', 'This backup contains:'));
+  if (pages.length) {
+    const list = element('ul', undefined, 'backup-summary');
+    for (const page of pages) {
+      const picks = page.boards.reduce((total, board) => total + board.picks.length, 0);
+      const scope = page.year === null ? 'All-time favorites' : String(page.year);
+      list.append(element('li', `${scope} · ${picks} ${picks === 1 ? 'pick' : 'picks'}`));
+    }
+    panel.body.append(list);
+  } else {
+    panel.body.append(element('p', 'No yearly or all-time pages.'));
+  }
+  const templates = incoming.templates.length;
+  panel.body.append(element('p', `${templates} saved ${templates === 1 ? 'template' : 'templates'}`));
+  if (replaces) {
+    panel.body.append(element('p', 'Opening this file replaces your current archive and its browser draft. Cancel to keep working with your current archive.'));
+    if (hasArchiveContent() || needsBackup) {
+      const feedback = element('p', '', 'form-help');
+      feedback.setAttribute('role', 'status');
+      panel.body.append(feedback);
+      panel.footer.append(button('Download current backup', () => {
+        saveBackup();
+        feedback.textContent = 'Current backup download started. Check your downloads before replacing the archive.';
+      }, 'quiet'));
+    }
+  }
+  panel.open();
 }
 
 function attachFileInput(input, readFile) {
@@ -481,9 +553,16 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
   const title = pick.title.trim() || 'Untitled pick';
   const card = element('li', undefined, 'pick-card');
   card.dataset.pickId = String(pick.id);
-  const tile = element('span', tier ? '◆' : String(index + 1).padStart(2, '0'), 'rank-tile');
-  tile.setAttribute('aria-hidden', 'true');
+  const rank = String(index + 1).padStart(2, '0');
+  const positionControl = !sample && !tier && placements.length > 1;
+  const tile = positionControl ?
+    button(rank, () => moveToPositionDialog(board, lens, placements, pick, index, filtered),
+      'rank-tile', `Move ${title}, currently at position ${index + 1}`) :
+    element('span', tier ? '◆' : rank, 'rank-tile');
+  if (positionControl) tile.setAttribute('aria-haspopup', 'dialog');
+  else tile.setAttribute('aria-hidden', 'true');
   if (!sample && !filtered) enableDrag(tile, card, board, lens, pick.id);
+  if (positionControl) tile.title = tile.draggable ? 'Click to enter a position, or drag to move' : 'Click to enter a position';
   const content = sample ? element('div', undefined, 'pick-content') :
     button(undefined, () => pickDialog(year, board, lens, pick), 'pick-content', `Edit ${title}`);
   content.append(element('span', title, 'card-title'));
@@ -569,6 +648,29 @@ function moveCard(board, lens, id, before, tier, direction) {
   finishMove(lens, id, direction);
 }
 
+function moveToPositionDialog(board, lens, placements, pick, index, filtered) {
+  const position = input('number', index + 1, { min: 1, max: placements.length, required: true });
+  const panel = makeDialog('Move to position', pick.title, 'Move pick', () => {
+    const destination = position.valueAsNumber - 1;
+    if (destination === index) {
+      dialog.close();
+      return;
+    }
+    const ids = placements.map(item => item.id);
+    const next = [...ids];
+    next.splice(index, 1);
+    next.splice(destination, 0, pick.id);
+    model.reorderSubset(board, lens, ids, next);
+    dialog.close();
+    changed(`Moved to position ${destination + 1} of ${placements.length}${filtered ? ' matching picks' : ''}.`,
+      `.lane[data-lens="${lens}"] [data-pick-id="${pick.id}"] .rank-tile`);
+  });
+  panel.body.append(field(`Position (1 to ${placements.length})`, position));
+  if (filtered) panel.body.append(element('p', 'Choose a position among the matching picks. Other picks keep their slots.', 'form-help'));
+  panel.open(position);
+  position.select();
+}
+
 function finishMove(lens, id, direction) {
   const card = `.lane[data-lens="${lens}"] [data-pick-id="${id}"]`;
   changed('Ranking updated.');
@@ -631,9 +733,11 @@ function enableDrop(list, board, lens, tier, placements) {
 }
 
 function render(focus, scroll = false) {
+  rememberLocation();
   renderNavigation();
   const { year, board } = selection;
   $('#save-archive').disabled = !hasArchiveContent() && !needsBackup;
+  $('#backup-status').hidden = Boolean(sample) || !$('#backup-status').textContent;
   if (!year) {
     workspace.replaceChildren(welcome());
   } else {
@@ -713,9 +817,59 @@ function pickRankingDialog(year, board, lens, pick) {
   const list = element('ol', undefined, 'card-ranking-list');
   for (const entry of pick.ranking.entries) list.append(element('li', entry));
   panel.body.append(list);
-  if (!sample) panel.footer.append(button('Edit ranking', () => pickDialog(year, board, lens, pick, '', true)));
+  if (!sample) {
+    if (pick.ranking.entries.length > 1) {
+      panel.footer.append(button('Reorder entries', () => reorderPickRankingDialog(lens, pick)));
+    }
+    panel.footer.append(button('Edit ranking', () => pickDialog(year, board, lens, pick, '', true)));
+  }
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
   panel.open();
+}
+
+function reorderPickRankingDialog(lens, pick) {
+  const entries = [...pick.ranking.entries];
+  const panel = makeDialog('Reorder ' + pick.ranking.name, pick.title, 'Save order', () => {
+    pick.ranking.entries = entries;
+    dialog.close();
+    changed('Card ranking updated.', `.lane[data-lens="${lens}"] [data-pick-id="${pick.id}"] .card-ranking`);
+  });
+  const list = element('ol', undefined, 'card-ranking-list');
+  const announcement = element('p', '', 'form-help');
+  announcement.setAttribute('role', 'status');
+
+  function draw(focusIndex, direction) {
+    list.replaceChildren();
+    for (const [index, entry] of entries.entries()) {
+      const row = element('li');
+      const content = element('div', undefined, 'card-ranking-row');
+      const controls = element('div', undefined, 'actions');
+      content.append(element('span', entry), controls);
+      row.append(content);
+      const moves = [-1, 1].map(offset => {
+        const destination = index + offset;
+        const move = button(offset < 0 ? '↑' : '↓', () => {
+          [entries[index], entries[destination]] = [entries[destination], entries[index]];
+          draw(destination, offset);
+          announcement.textContent = `${entry} moved to position ${destination + 1} of ${entries.length}.`;
+        }, 'small', `${offset < 0 ? 'Move earlier' : 'Move later'}: ${entry}`);
+        move.disabled = destination < 0 || destination >= entries.length;
+        return move;
+      });
+      controls.append(...moves);
+      list.append(row);
+    }
+    const focusedRow = list.children[focusIndex];
+    if (focusedRow) {
+      const moves = focusedRow.querySelectorAll('button');
+      const preferred = moves[direction < 0 ? 0 : 1];
+      (preferred.disabled ? focusedRow.querySelector('button:enabled') : preferred).focus();
+    }
+  }
+
+  draw();
+  panel.body.append(list, announcement);
+  panel.open(list.querySelector('button:enabled'));
 }
 
 function newYearDialog(template) {
