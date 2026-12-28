@@ -238,3 +238,16 @@ test('IMDb release imports use Release Date and leave the watch year blank', () 
   assert.equal(movies.lists.experienced.length, 0);
   assert.equal(movies.lists.origin.length, 1);
 });
+
+test('Album filters handle the cutoff, overrides and missing runtimes', () => {
+  const board = model.makeYear(2026).boards.find(item => item.name === 'Albums');
+  for (const [title, runtimeMinutes, releaseType] of [['Short', 29.99], ['Boundary', 30], ['Override', 23, 'album'], ['Unknown', null]]) {
+    model.savePick(board, 2026, null, { title, note: '', runtimeMinutes, releaseType }, { experienced: 'A' });
+  }
+  const titles = releaseFilter => model.filteredList(board, 'experienced', { releaseFilter }).map(row => board.picks.find(pick => pick.id === row.id).title);
+  const original = titles('');
+  assert.deepEqual(titles('ep'), ['Short']);
+  assert.deepEqual(titles('album'), original.filter(name => ['Boundary', 'Override'].includes(name)));
+  assert.equal(original.length, 4);
+  assert.deepEqual(titles(''), original);
+});

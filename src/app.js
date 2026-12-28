@@ -173,7 +173,7 @@ function mergeBackup(file, text) {
 }
 
 function chooseBoard(board, scroll = false) {
-  selection = { ...selection, board, view: 'both' };
+  selection = { ...selection, board, releaseFilter: undefined, view: 'both' };
   render(board ? '.board-title' : '.overview-heading', scroll);
 }
 
@@ -391,6 +391,15 @@ function boardCanvas(year, board) {
     });
     filters.append(field('Genre', genre));
   }
+  if (albums) {
+    const typeFilter = select([['', 'Both'], ['ep', 'EPs'], ['album', 'Albums']], selection.releaseFilter || '');
+    typeFilter.id = 'release-filter';
+    typeFilter.addEventListener('change', () => {
+      selection.releaseFilter = typeFilter.value;
+      render('#release-filter');
+    });
+    filters.append(field('Release type', typeFilter));
+  }
   if (board.kind === 'release' && year.year !== null) {
     const newOnly = button(`${model.lensLabel(board, 'experienced')} and released this year`, () => {
       selection.newOnly = !selection.newOnly;
@@ -421,7 +430,7 @@ function laneCanvas(year, board, lens, picks) {
   lane.setAttribute('aria-label', heading);
   const bar = element('div', undefined, 'lane-header');
   const labels = element('div');
-  const filtered = Boolean(selection.genre || selection.newOnly || selection.albumSection || selection.companion);
+  const filtered = Boolean(selection.releaseFilter || selection.genre || selection.newOnly || selection.albumSection || selection.companion);
   const placements = filtered ? model.filteredList(board, lens, { ...selection, year: year.year }) : board.lists[lens];
   const count = filtered ? `${placements.length} of ${board.lists[lens].length} picks` :
     `${placements.length} ${placements.length === 1 ? 'pick' : 'picks'}`;
@@ -844,6 +853,8 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
   const albums = model.key(board.name) === 'albums';
   const trip = trips ? tripEditor(pick, startDate) : null;
   const title = input('text', pick?.title ?? '', { required: true, placeholder: 'Title or name' });
+  const runtime = input('number', pick?.runtimeMinutes ?? '', { min: '0.001', step: 'any' });
+  const releaseType = select([['', 'Auto (under 30 min = EP)'], ['ep', 'EP'], ['album', 'Album']], pick?.releaseType || '');
   const credit = input('text', pick?.credit ?? '');
   const context = input('text', pick?.context ?? '');
   const sectionGenre = selection.albumSection === 'Untagged' ? '' : selection.albumSection;
@@ -901,6 +912,7 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
     }
     const id = model.savePick(board, year.year, pick?.id, {
       title: title.value,
+      ...(albums ? { runtimeMinutes: runtime.value === '' ? null : runtime.valueAsNumber, releaseType: releaseType.value } : {}),
       credit: credit.value,
       context: context.value,
       genres: model.genresFrom(genres.value),
@@ -923,6 +935,7 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
   if (board.kind !== 'experience') dates.append(field(board.kind === 'event' ? 'Event year' : 'Release year', origin));
   if (!trips || allTime) dates.append(field(trips ? 'Trip year if dates are unknown' : 'Year you experienced it', experienced));
   const metadata = element('div', undefined, 'form-grid');
+  if (albums) metadata.append(field('Runtime (minutes)', runtime), field('Release type', releaseType));
   const creditLabel = ({ albums: 'Artist', books: 'Author', movies: 'Director' })[model.key(board.name)] ?? 'Creator or artist';
   if (!trips || pick?.credit) metadata.append(field(trips ? 'Credit' : creditLabel, credit));
   metadata.append(field(trips ? 'Destination' : board.kind === 'event' ? 'Event, venue, or date' : 'Context', context),

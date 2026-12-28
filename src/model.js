@@ -165,6 +165,9 @@ const BoardModel = (() => {
       Array.isArray(genres) && genres.every(genre => typeof genre === 'string') &&
       (rating === null || (Number.isFinite(rating) && rating >= 0 && rating <= 10)), 'Invalid pick details.');
     const tags = genresFrom(genres.join(';'));
+    const { runtimeMinutes, releaseType } = pick;
+    requireValue(runtimeMinutes == null || (Number.isFinite(runtimeMinutes) && runtimeMinutes > 0), 'Enter a positive runtime.');
+    requireValue(!releaseType || ['ep', 'album'].includes(releaseType), 'Invalid release type.');
     const spotify = pick.spotify;
     if (spotify != null) {
       requireValue(typeof spotify === 'object' && !Array.isArray(spotify), 'Invalid Spotify links.');
@@ -174,6 +177,8 @@ const BoardModel = (() => {
         typeof list.name === 'string' && list.name.trim()), 'Invalid Spotify playlist links.');
     }
     return {
+      ...(runtimeMinutes != null ? { runtimeMinutes } : {}),
+      ...(releaseType ? { releaseType } : {}),
       ...(credit.trim() ? { credit: credit.trim() } : {}),
       ...(context.trim() ? { context: context.trim() } : {}),
       ...(tags.length ? { genres: tags } : {}),
@@ -419,7 +424,7 @@ const BoardModel = (() => {
     if (mediaOrigin) pick.mediaOrigin = mediaOrigin;
     else delete pick.mediaOrigin;
     const metadata = pickMetadata({ ...current, ...pick, trip });
-    for (const field of ['credit', 'genres', 'context', 'rating', 'trip', 'spotify', 'ranking']) delete pick[field];
+    for (const field of ['runtimeMinutes', 'releaseType', 'credit', 'genres', 'context', 'rating', 'trip', 'spotify', 'ranking']) delete pick[field];
     Object.assign(pick, metadata);
     const used = new Set(board.picks.map(item => item.id));
     pick.id = id ?? 1;
@@ -474,11 +479,18 @@ const BoardModel = (() => {
     return board.format === 'tiers' ? tiers.flatMap(tier => list.filter(placement => placement.tier === tier)) : list;
   }
 
-  function filteredList(board, lens, { genre = '', albumSection = '', companion = '', newOnly = false, year } = {}) {
+  function releaseKind(pick) {
+    if (pick.releaseType) return pick.releaseType;
+    if (pick.runtimeMinutes == null) return '';
+    return pick.runtimeMinutes < 30 ? 'ep' : 'album';
+  }
+
+  function filteredList(board, lens, { releaseFilter = '', genre = '', albumSection = '', companion = '', newOnly = false, year } = {}) {
     const picks = new Map(board.picks.map(pick => [pick.id, pick]));
     return orderedList(board, lens).filter(({ id }) => {
       const pick = picks.get(id);
       return (!genre || pick.genres?.some(tag => key(tag) === genre)) &&
+        (!releaseFilter || releaseKind(pick) === releaseFilter) &&
         albumMatches(pick, albumSection) &&
         (!companion || pick.trip?.companions.some(name => key(name) === companion)) &&
         (!newOnly || (pick.experiencedYear === year && pick.originYear === year));

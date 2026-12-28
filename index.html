@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-tc7vZ/5EJMWNw0dvRdr3evqlf5HBCJbYHgX9nHzpjYM=' 'sha256-Yuv30Xua9MJbh/+FsptJEVT4xiU0pPai7xB4JEZGacI=' 'sha256-0U/b/ZAKo/744FYWNDpImRUoTFgO4+9BG1cNIfFxNus=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-RwGN3W4oJsuiIaMFIQcdF+VbzQ3n10MkT1+iHEM7CsQ=' 'sha256-57qNTKO8Q6pN+gl4g+KM5cQdKSC86KbQ+dJAUAIYVNg='; style-src 'sha256-cVJaySIi7sg7lviOVjLMg9pymIAu80JlT1Ye/CHaTBc='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-HvmeKZeisYUjRNm3R1QzZ26tPwj1QTicowg/3kQjmYY=' 'sha256-Yuv30Xua9MJbh/+FsptJEVT4xiU0pPai7xB4JEZGacI=' 'sha256-0U/b/ZAKo/744FYWNDpImRUoTFgO4+9BG1cNIfFxNus=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-D3y9MqVmcahHiAaPPFefPfcqTISe2FikRWWxN5QmsBE=' 'sha256-57qNTKO8Q6pN+gl4g+KM5cQdKSC86KbQ+dJAUAIYVNg='; style-src 'sha256-cVJaySIi7sg7lviOVjLMg9pymIAu80JlT1Ye/CHaTBc='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -776,6 +776,9 @@ const BoardModel = (() => {
       Array.isArray(genres) && genres.every(genre => typeof genre === 'string') &&
       (rating === null || (Number.isFinite(rating) && rating >= 0 && rating <= 10)), 'Invalid pick details.');
     const tags = genresFrom(genres.join(';'));
+    const { runtimeMinutes, releaseType } = pick;
+    requireValue(runtimeMinutes == null || (Number.isFinite(runtimeMinutes) && runtimeMinutes > 0), 'Enter a positive runtime.');
+    requireValue(!releaseType || ['ep', 'album'].includes(releaseType), 'Invalid release type.');
     const spotify = pick.spotify;
     if (spotify != null) {
       requireValue(typeof spotify === 'object' && !Array.isArray(spotify), 'Invalid Spotify links.');
@@ -785,6 +788,8 @@ const BoardModel = (() => {
         typeof list.name === 'string' && list.name.trim()), 'Invalid Spotify playlist links.');
     }
     return {
+      ...(runtimeMinutes != null ? { runtimeMinutes } : {}),
+      ...(releaseType ? { releaseType } : {}),
       ...(credit.trim() ? { credit: credit.trim() } : {}),
       ...(context.trim() ? { context: context.trim() } : {}),
       ...(tags.length ? { genres: tags } : {}),
@@ -1030,7 +1035,7 @@ const BoardModel = (() => {
     if (mediaOrigin) pick.mediaOrigin = mediaOrigin;
     else delete pick.mediaOrigin;
     const metadata = pickMetadata({ ...current, ...pick, trip });
-    for (const field of ['credit', 'genres', 'context', 'rating', 'trip', 'spotify', 'ranking']) delete pick[field];
+    for (const field of ['runtimeMinutes', 'releaseType', 'credit', 'genres', 'context', 'rating', 'trip', 'spotify', 'ranking']) delete pick[field];
     Object.assign(pick, metadata);
     const used = new Set(board.picks.map(item => item.id));
     pick.id = id ?? 1;
@@ -1085,11 +1090,18 @@ const BoardModel = (() => {
     return board.format === 'tiers' ? tiers.flatMap(tier => list.filter(placement => placement.tier === tier)) : list;
   }
 
-  function filteredList(board, lens, { genre = '', albumSection = '', companion = '', newOnly = false, year } = {}) {
+  function releaseKind(pick) {
+    if (pick.releaseType) return pick.releaseType;
+    if (pick.runtimeMinutes == null) return '';
+    return pick.runtimeMinutes < 30 ? 'ep' : 'album';
+  }
+
+  function filteredList(board, lens, { releaseFilter = '', genre = '', albumSection = '', companion = '', newOnly = false, year } = {}) {
     const picks = new Map(board.picks.map(pick => [pick.id, pick]));
     return orderedList(board, lens).filter(({ id }) => {
       const pick = picks.get(id);
       return (!genre || pick.genres?.some(tag => key(tag) === genre)) &&
+        (!releaseFilter || releaseKind(pick) === releaseFilter) &&
         albumMatches(pick, albumSection) &&
         (!companion || pick.trip?.companions.some(name => key(name) === companion)) &&
         (!newOnly || (pick.experiencedYear === year && pick.originYear === year));
@@ -1849,7 +1861,7 @@ function mergeBackup(file, text) {
 }
 
 function chooseBoard(board, scroll = false) {
-  selection = { ...selection, board, view: 'both' };
+  selection = { ...selection, board, releaseFilter: undefined, view: 'both' };
   render(board ? '.board-title' : '.overview-heading', scroll);
 }
 
@@ -2067,6 +2079,15 @@ function boardCanvas(year, board) {
     });
     filters.append(field('Genre', genre));
   }
+  if (albums) {
+    const typeFilter = select([['', 'Both'], ['ep', 'EPs'], ['album', 'Albums']], selection.releaseFilter || '');
+    typeFilter.id = 'release-filter';
+    typeFilter.addEventListener('change', () => {
+      selection.releaseFilter = typeFilter.value;
+      render('#release-filter');
+    });
+    filters.append(field('Release type', typeFilter));
+  }
   if (board.kind === 'release' && year.year !== null) {
     const newOnly = button(`${model.lensLabel(board, 'experienced')} and released this year`, () => {
       selection.newOnly = !selection.newOnly;
@@ -2097,7 +2118,7 @@ function laneCanvas(year, board, lens, picks) {
   lane.setAttribute('aria-label', heading);
   const bar = element('div', undefined, 'lane-header');
   const labels = element('div');
-  const filtered = Boolean(selection.genre || selection.newOnly || selection.albumSection || selection.companion);
+  const filtered = Boolean(selection.releaseFilter || selection.genre || selection.newOnly || selection.albumSection || selection.companion);
   const placements = filtered ? model.filteredList(board, lens, { ...selection, year: year.year }) : board.lists[lens];
   const count = filtered ? `${placements.length} of ${board.lists[lens].length} picks` :
     `${placements.length} ${placements.length === 1 ? 'pick' : 'picks'}`;
@@ -2520,6 +2541,8 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
   const albums = model.key(board.name) === 'albums';
   const trip = trips ? tripEditor(pick, startDate) : null;
   const title = input('text', pick?.title ?? '', { required: true, placeholder: 'Title or name' });
+  const runtime = input('number', pick?.runtimeMinutes ?? '', { min: '0.001', step: 'any' });
+  const releaseType = select([['', 'Auto (under 30 min = EP)'], ['ep', 'EP'], ['album', 'Album']], pick?.releaseType || '');
   const credit = input('text', pick?.credit ?? '');
   const context = input('text', pick?.context ?? '');
   const sectionGenre = selection.albumSection === 'Untagged' ? '' : selection.albumSection;
@@ -2577,6 +2600,7 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
     }
     const id = model.savePick(board, year.year, pick?.id, {
       title: title.value,
+      ...(albums ? { runtimeMinutes: runtime.value === '' ? null : runtime.valueAsNumber, releaseType: releaseType.value } : {}),
       credit: credit.value,
       context: context.value,
       genres: model.genresFrom(genres.value),
@@ -2599,6 +2623,7 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
   if (board.kind !== 'experience') dates.append(field(board.kind === 'event' ? 'Event year' : 'Release year', origin));
   if (!trips || allTime) dates.append(field(trips ? 'Trip year if dates are unknown' : 'Year you experienced it', experienced));
   const metadata = element('div', undefined, 'form-grid');
+  if (albums) metadata.append(field('Runtime (minutes)', runtime), field('Release type', releaseType));
   const creditLabel = ({ albums: 'Artist', books: 'Author', movies: 'Director' })[model.key(board.name)] ?? 'Creator or artist';
   if (!trips || pick?.credit) metadata.append(field(trips ? 'Credit' : creditLabel, credit));
   metadata.append(field(trips ? 'Destination' : board.kind === 'event' ? 'Event, venue, or date' : 'Context', context),
