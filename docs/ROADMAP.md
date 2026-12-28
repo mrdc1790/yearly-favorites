@@ -26,6 +26,28 @@ The app reopens the last year or all-time page, board, and selected list when re
 - [ ] Observe nontechnical users independently open the app, create and rank several movie candidates, distinguish experienced from released rankings, save, close and resume, share and compare with another person, and complete comparable tasks on supported mobile devices. Record task completion, observed friction and assistance required. With follow-up, record whether participants voluntarily return; do not add telemetry. Treat independent completion and voluntary repeat usage as product success signals.
 - [ ] Investigate hosted access as a possible way to reduce onboarding friction, alongside the hosted fictional demo evaluation above. Do not assume hosting, accounts, a backend or deployment.
 
+### Hosted sample decision: keep the download as the entry point
+
+Two simulated HTTPS origins in a fresh Chromium profile kept their drafts
+separate. At 320 × 568, **Explore a sample** opened the fictional rankings
+in one tap and **Back to my archive** left that origin empty. Reloading the
+other origin retained the Books draft. Its downloaded JSON reopened in
+the standalone HTML with networking disabled, including scores and order.
+The browser observed no additional page requests.
+
+Repeat with `node scripts/check-portability.cjs` after the normal build and
+test. This optional check uses Playwright Core and an existing Chromium
+executable. Set `PW_CORE` to the absolute package directory if it is outside
+the Node module search path and `PW_CHROME` to the browser executable.
+It serves the bundle from memory in the test context. No server is published.
+
+Defer deployment. The current sample still asks newcomers to open the app
+and choose the sample. It also exposes the regular backup picker. Before
+hosting, check whether a demo actually reduces setup friction with new users,
+isolate it from the personal editor and test the native mobile download.
+Offline reopening here used the saved HTML. The hosted URL has no offline
+installation guarantee.
+
 ### Check ballot feedback with a screen reader
 
 With the fictional Books archive, share a ballot from the year overview.
