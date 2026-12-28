@@ -6,7 +6,7 @@ The goal is an accessible, enjoyable experience that requires no technical knowl
 
 A single film card can rank differently in **Watched in 2026** and **Released in 2026**. An older discovery can top your watched list while new releases keep their own ranking.
 
-[Download the standalone HTML](https://github.com/mrdc1790/yearly-favorites/releases/latest/download/yearly-favorites.html) · [User guide](docs/TUTORIAL.md)
+[Download the standalone HTML](https://github.com/mrdc1790/yearly-favorites-studio/releases/latest/download/yearly-favorites.html) · [User guide](docs/TUTORIAL.md)
 
 ![Fictional Movies board with separate Watched in 2026 and Released in 2026 rankings](docs/screenshots/fictional-movies.png)
 
