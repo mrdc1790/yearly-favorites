@@ -37,7 +37,12 @@ JSON for Fictional Hills: personal rating 8, Goodreads rating 5, source ID
 12345 and date 2026-01-01.
 
 Desktop Chromium passed this check offline with touch emulation at 360 × 740.
-Record the physical phone, browser and result separately. Optional scores for
+For keyboard coverage, extend Chapters to 16 entries. Move the first entry
+to the end and back using Enter. Check focus stays visible above the sticky
+buttons, the status announces the position, and Escape returns focus to
+Chapters. Offline desktop Chromium passed all 30 moves at 320 × 568,
+320 × 740 and 1280 × 800, including the browser accessibility status text.
+Record the physical phone, screen reader, browser and result separately. Optional scores for
 individual chapters remain experimental.
 
 ## Next — candidate improvements
