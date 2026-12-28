@@ -40,7 +40,7 @@ test('reordering a filtered genre swaps only its ranking slots and keeps each an
 test('spreadsheet picks keep the experience and release years separate and identify consecutive events', () => {
   const films = sheets.candidates('Films\nTitle\tRelease year\tDirector\tGenres\tLast watched (Trakt)\tScore / 10\n'
     + 'Old Film\t1997\tA Director\tAction, Drama\t6/5/2026\t8.5\nNew Film\t2026\t\t\t\t\n', 2026, 'release', false);
-  assert.deepEqual(films.rows.map(row => row.placements), [{ experienced: 'A' }, { origin: 'A' }]);
+  assert.deepEqual(films.rows.map(row => row.placements), [{ experienced: 'unranked' }, { origin: 'unranked' }]);
   assert.equal(films.rows[0].pick.rating, 8.5);
   assert.deepEqual(films.rows[0].pick.genres, ['Action', 'Drama']);
   const sets = sheets.candidates('Date,Event,Artist(s),Rating,Notes,Attendees\n'
@@ -48,7 +48,7 @@ test('spreadsheet picks keep the experience and release years separate and ident
     + '1/31/2026,Same Venue,Same Artist,9,Duplicate,Friend\n', 2026, 'event', false);
   assert.equal(sets.rows.length, 2);
   assert.equal(sets.repeated, 1);
-  assert.deepEqual(sets.rows[0].placements, { experienced: 'A', origin: 'A' });
+  assert.deepEqual(sets.rows[0].placements, { experienced: 'unranked', origin: 'unranked' });
   assert.doesNotMatch(JSON.stringify(sets), /Friend/);
 });
 
@@ -62,7 +62,7 @@ test('playlist track rows become distinct album candidates and track dates do no
   assert.deepEqual(preview.rows.map(row => row.pick.title), ['Album, One', 'Album Two']);
   assert.equal(preview.repeated, 1);
   assert.equal(preview.rows[0].pick.originYear, null);
-  assert.deepEqual(preview.rows[0].placements, { experienced: 'A' });
+  assert.deepEqual(preview.rows[0].placements, { experienced: 'unranked' });
 });
 
 test('spreadsheet replay keeps same-title releases separate and leaves ambiguous rows for review', () => {

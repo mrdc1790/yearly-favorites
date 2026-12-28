@@ -61,7 +61,7 @@ const SheetImport = (() => {
         ...(album ? { spotify: { album, playlists: [] } } : {}),
       };
       const rawTier = get(row, ['tier']).toUpperCase().replace(/\s+TIER$/, '');
-      const tier = sheetModel.tiers.includes(rawTier) ? rawTier : 'A';
+      const tier = sheetModel.tiers.includes(rawTier) ? rawTier : sheetModel.unranked;
       const placements = {};
       if (pageYear === null || experiencedYear === pageYear) placements.experienced = tier;
       if (pageYear !== null && originYear === pageYear) placements.origin = tier;

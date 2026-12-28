@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 7,
+  "years": [
+    {
+      "year": 2026,
+      "title": "",
+      "intro": "",
+      "boards": [
+        {
+          "name": "Books",
+          "kind": "release",
+          "color": "gold",
+          "format": "ranked",
+          "picks": [
+            {
+              "title": "Fictional Harbor",
+              "note": "",
+              "experiencedYear": 2026,
+              "originYear": null,
+              "id": 1
+            },
+            {
+              "title": "Fictional Hills",
+              "note": "",
+              "experiencedYear": 2026,
+              "originYear": null,
+              "mediaOrigin": {
+                "provider": "goodreads",
+                "id": "12345",
+                "date": "2026-01-01",
+                "rating": 5
+              },
+              "rating": 8,
+              "ranking": {
+                "name": "Chapters",
+                "entries": [
+                  "One",
+                  "Two",
+                  "Three"
+                ]
+              },
+              "id": 2
+            }
+          ],
+          "lists": {
+            "experienced": [
+              {
+                "id": 1,
+                "tier": "S"
+              },
+              {
+                "id": 2,
+                "tier": "A"
+              }
+            ],
+            "origin": []
+          }
+        }
+      ]
+    }
+  ],
+  "templates": [],
+  "allTime": null
+}

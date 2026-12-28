@@ -58,13 +58,13 @@ function sheetImportDialog(page, board) {
   summary.setAttribute('role', 'status');
   let selected = () => [];
   let request = 0;
-  const panel = makeDialog('Import picks', 'Review a spreadsheet tab or an album list before adding it to ' + board.name + '.',
+  const panel = makeDialog('Import picks', 'Picks start unranked unless a Tier column specifies S–D. Review additions for ' + board.name + '.',
     'Add selected', () => {
       const rows = selected();
       if (!rows.length) throw new Error('Preview your file or pasted cells and select at least one pick.');
       const { added, linked, existing, conflict } = SheetImport.apply(board, page.year, rows);
       dialog.close();
-      changed(`${added} added · ${linked} added to another list · ${existing} already ranked · ${conflict} conflicts skipped.`, '.board-title');
+      changed(`${added} added · ${linked} added to another list · ${existing} already on list · ${conflict} conflicts skipped.`, '.board-title');
     });
   function clearPreview() {
     request++;
@@ -89,7 +89,7 @@ function sheetImportDialog(page, board) {
         const { pick, placements } = row;
         const lists = Object.keys(placements).map(lens => model.listHeading(board, lens, page.year));
         const status = {
-          added: 'New card', linked: 'Add to another list', existing: 'Already ranked', conflict: 'Conflict, skipped',
+          added: 'New card', linked: 'Add to another list', existing: 'Already on list', conflict: 'Conflict, skipped',
         }[SheetImport.planPick(board, page.year, row).status];
         return [pickDescription(pick), pick.originYear, status, lists.join(' / ')].filter(Boolean).join(' · ');
       });
@@ -131,7 +131,7 @@ function allTimeCandidatesDialog(board) {
     rows.length ? 'Add selected' : null, () => {
       const picks = selected();
       if (!picks.length) throw new Error('Select at least one pick.');
-      for (const { pick } of picks) model.savePick(board, null, null, pick, { experienced: 'A' });
+      for (const { pick } of picks) model.savePick(board, null, null, pick, { experienced: model.unranked });
       dialog.close();
       changed(`Added ${picks.length} all-time picks.`, '.board-title');
     });
@@ -187,7 +187,7 @@ function shareBallotDialog(page) {
   const name = input('text', '', { maxLength: 80, placeholder: 'Optional' });
   const ballot = Ranking.ballot(page, '');
   const panel = makeDialog('Share ballot',
-    'This file includes the selected year or all-time scope, board names, titles, credits, context, and ranks or tiers. Check the preview for details such as names, venues, or destinations.',
+    'This file includes the selected year or all-time scope, board names, titles, credits, context, and ranks or tiers. Unranked picks are excluded. Check the preview for details such as names, venues, or destinations.',
     'Download ballot', () => {
       if (!ballot.lists.length) throw new Error('Rank at least one pick before sharing.');
       const text = JSON.stringify({ ...ballot, name: name.value.trim() }, null, 2) + '\n';
@@ -216,12 +216,15 @@ function shareBallotDialog(page) {
 function compareBallotDialog(page) {
   const file = input('file', '', { accept: '.json,application/json' });
   const result = element('div', undefined, 'comparison');
+  const summary = element('p', '', 'form-help');
+  summary.setAttribute('role', 'status');
   const panel = makeDialog('Compare ballots', 'Choose a friend’s ballot to see your shared picks and each list’s favorites.');
   const own = Ranking.ballot(page, 'You');
-  panel.body.append(field('Friend’s ballot', file), result);
+  panel.body.append(field('Friend’s ballot', file), summary, result);
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
   file.addEventListener('change', async () => {
     result.replaceChildren();
+    summary.textContent = '';
     panel.error.textContent = '';
     const source = file.files[0];
     if (!source) return;
@@ -231,9 +234,12 @@ function compareBallotDialog(page) {
       if (file.files[0] !== source || !dialog.contains(result)) return;
       const friendName = friend.name.trim() || 'Friend';
       const scope = ballot => ballot.year ?? 'All-time';
-      result.append(element('p', own.lists.length ? `You (${scope(own)}) · ${friendName} (${scope(friend)})` :
-        `${friendName} · ${scope(friend)}`, 'form-help'));
-      for (const { left, right, overlap } of Ranking.compare(own, friend)) {
+      const comparison = Ranking.compare(own, friend);
+      const shared = comparison.filter(item => item.overlap.length).length;
+      const scopes = own.lists.length ? `You (${scope(own)}) · ${friendName} (${scope(friend)})` :
+        `${friendName} · ${scope(friend)}`;
+      summary.textContent = `${scopes}. Lists with shared picks: ${shared} of ${comparison.length}.`;
+      for (const { left, right, overlap } of comparison) {
         const list = left ?? right;
         const card = element('details', undefined, 'comparison-card');
         const localBoard = page?.boards.find(board => model.key(board.name) === model.key(list.board));

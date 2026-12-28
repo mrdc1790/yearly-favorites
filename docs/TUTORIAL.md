@@ -3,8 +3,20 @@
 ## Open your own year
 
 1. Download [yearly-favorites.html from the official public release](https://github.com/mrdc1790/yearly-favorites/releases/latest/download/yearly-favorites.html) and open it in a desktop browser. Try **Explore a sample** if you want to see a finished year. **Back to my archive** returns to your own workspace.
-2. Use the same file and browser profile to try to recover your local draft. Download regular backups before moving the file, switching devices, or clearing browser data. **Open backup** can replace the open archive and its draft after confirmation. To try someone else's archive alongside your own, use a separate browser profile.
+2. Use the same file and browser profile to try to recover your local draft. When storage is available, the app returns to your last year or all-time board and selected ranking list. Download regular backups before moving the file, switching devices, or clearing browser data. **Open backup** previews the years, pick counts, and saved templates in the selected file. If an archive is already open, you can download a copy of it from the preview before choosing **Replace archive**. If the same year and board exist in the backup, select **Return to** in the preview to reopen the current ranking list. Leave it unchecked to start at the newest overview. This choice uses the board name and year, so check the title and picks after replacement. To try someone else's archive alongside your own, use a separate browser profile.
 3. Choose **Start a year**, then open Movies, TV shows, Books, Video games, Albums, or another board. Use **All-time favorites** for rankings that span years.
+
+## Find imported history and choose favorites
+
+Open the year and check the board name. A custom history board has its own cards and order. For example, a trip saved under Calendar trip history will appear there even if Vacations and trips is empty. If the destination is empty, download a backup first, then use Board settings to give the populated board a distinct name if needed. Check both boards before removing any layout. Opening or merging a backup preserves separate board names.
+
+For a first walkthrough, find one event in Festivals and one stay in Vacations and trips. Check the dates, then decide which you want to rank. A festival can also be a trip. Record the performance and the trip separately when each matters to you. Look for repeat visits by date before adding a second card.
+
+**Unranked** keeps a card on a list without assigning it a position or personal tier. New picks, pasted titles, media history and spreadsheet rows start here. An explicit S, A, B, C or D in a spreadsheet Tier column applies to that placement. Scores, stars and provider ratings are independent. Backups keep their existing placements on open or merge.
+
+Choose **Unranked only** alongside genre or year filters. In a ranked list choose **Rank** to append a card, then click its position to move it. **Unrank** returns it to the waiting section. On tier boards drag to a tier or open the card and choose a placement for each list. You can rank a movie in Watched and leave it unranked in Released. The two lists share notes and ratings.
+
+Face-off and shared ballots use ranked picks only. Markdown includes an Unranked section without position numbers. Older backups keep every existing S–D value. If a previous import used a placeholder, check its provenance before changing it. Use this updated HTML for version 7 files and keep a copy of the previous backup.
 
 ## Add cards from a trial or another backup
 
@@ -40,8 +52,8 @@ The spreadsheet importer accepts the `Hip-Hop rubric total` and `EDM rubric tota
 
 ## Rank and reuse a board
 
-- Use the arrow buttons or drag the rank tiles to reorder a list. **Face-off** asks you to choose between pairs and lets you review the new order before applying it. Use **Board settings** to switch to S–D tiers.
-- On a pick, expand **Ranking inside this card** to add a named list such as Seasons or Tracks. The card’s main rank stays independent of the list inside it.
+- Use the arrow buttons or drag the rank tiles to reorder a list. On a ranked list, select a rank number to move the pick directly to a position. With filters on, the position is among matching picks and other picks keep their slots. **Face-off** asks you to choose between pairs and lets you review the new order before applying it. Use **Board settings** to switch to S–D tiers.
+- On a pick, expand **Ranking inside this card** to add a named list such as Seasons or Tracks. Open the saved list and choose **Reorder entries** to move titles with the arrow buttons. Choose **Save order** to apply the changes. The card keeps its place in the main ranking.
 - Use **All-time favorites → From my years** on a matching board to copy selected picks. Their all-time order is independent of their yearly placements.
 - Use **Save as template** to keep a year’s layout. From **Templates**, download or import an app template, or start a year using a saved layout. The [blank Markdown template](../templates/year.md) can be edited in any text editor.
 
@@ -51,7 +63,7 @@ Use Letterboxd's diary date first for movie watch years. The watched and ratings
 
 | Button | Use it for |
 | --- | --- |
-| **Download backup** | A complete, restorable copy of your years, all-time rankings, notes, and templates. Keep a dated copy somewhere private. |
+| **Download backup** | A complete, restorable copy of your years, all-time rankings, notes, and templates. The app shows when you make changes or start a download. Check your downloads and keep a dated copy somewhere private. |
 | **Open backup** | Restore the JSON archive on a new device or browser. Check that the year and a few cards appear after opening it. |
 | **Share ballot** | Send friends the current page's display name (optional), year or all-time scope, board names, titles, ranks or tiers, credits, and context. The preview shows the lists that will be included. Notes, scores, source IDs and links, and structured trip dates and companions are omitted. Text typed into a shared field can still identify a person, venue, or destination. |
 | **Compare ballots** | Open a friend's ballot alongside your selected page. It leaves your archive intact. |

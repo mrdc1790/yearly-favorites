@@ -28,8 +28,9 @@
         <button type="button" id="templates">Templates</button>
         <button type="button" id="open-archive">Open backup</button>
         <button type="button" id="merge-archive">Merge cards</button>
-        <button type="button" id="save-archive" class="primary" disabled>Download backup</button>
+        <button type="button" id="save-archive" class="primary" aria-describedby="backup-status" disabled>Download backup</button>
       </div>
+      <p id="backup-status" class="form-help" hidden></p>
       <input type="file" id="archive-file" accept=".json,application/json" hidden>
       <input type="file" id="merge-file" accept=".json,application/json" hidden>
       <input type="file" id="template-file" accept=".json,application/json" hidden>

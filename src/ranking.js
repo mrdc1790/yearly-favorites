@@ -44,7 +44,7 @@ const Ranking = (() => {
     for (const board of page?.boards ?? []) {
       const picks = new Map(board.picks.map(pick => [pick.id, pick]));
       for (const lens of rankingModel.lenses(board, page.year)) {
-        const entries = rankingModel.orderedList(board, lens).map(({ id, tier }) => {
+        const entries = rankingModel.orderedList(board, lens).filter(item => item.tier !== rankingModel.unranked).map(({ id, tier }) => {
           const pick = picks.get(id);
           return { title: pick.title, credit: pick.credit ?? '', context: pick.context ?? '', tier: board.format === 'tiers' ? tier : null };
         }).filter(pick => pick.title.trim());
