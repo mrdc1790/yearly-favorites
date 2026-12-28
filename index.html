@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-/8lJ1Z+dg7msbEJLaOUvDtwX8Bw2pLBWzDUc4yNNqW8=' 'sha256-G9ZxSOdp+HgniMZrtZbPHzcECIphpCEp2YcNL36im+g=' 'sha256-NG5lRytUWTEyljxpB9qE6hDv6abXCdLg3uzSv05bt2c=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-vV1OnI7sCwqmiMOAJQa/KnpGIYq9CjTQDOCTkECYnVA=' 'sha256-M2TkGpIYVeX+PizkssFQqZ7quvsGOBy84il7X0LZlc4='; style-src 'sha256-kXo0g9Sj0feBSR2blhciz0cSQtvABfLY9MdaUA5h40o='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-/8lJ1Z+dg7msbEJLaOUvDtwX8Bw2pLBWzDUc4yNNqW8=' 'sha256-G9ZxSOdp+HgniMZrtZbPHzcECIphpCEp2YcNL36im+g=' 'sha256-NG5lRytUWTEyljxpB9qE6hDv6abXCdLg3uzSv05bt2c=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-vV1OnI7sCwqmiMOAJQa/KnpGIYq9CjTQDOCTkECYnVA=' 'sha256-fhwN+Hnc0Usth3o+thqqFn5EMZ78WBzNFgoqUu2HEr0='; style-src 'sha256-kXo0g9Sj0feBSR2blhciz0cSQtvABfLY9MdaUA5h40o='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -3246,12 +3246,15 @@ function shareBallotDialog(page) {
 function compareBallotDialog(page) {
   const file = input('file', '', { accept: '.json,application/json' });
   const result = element('div', undefined, 'comparison');
+  const summary = element('p', '', 'form-help');
+  summary.setAttribute('role', 'status');
   const panel = makeDialog('Compare ballots', 'Choose a friend’s ballot to see your shared picks and each list’s favorites.');
   const own = Ranking.ballot(page, 'You');
-  panel.body.append(field('Friend’s ballot', file), result);
+  panel.body.append(field('Friend’s ballot', file), summary, result);
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
   file.addEventListener('change', async () => {
     result.replaceChildren();
+    summary.textContent = '';
     panel.error.textContent = '';
     const source = file.files[0];
     if (!source) return;
@@ -3261,9 +3264,12 @@ function compareBallotDialog(page) {
       if (file.files[0] !== source || !dialog.contains(result)) return;
       const friendName = friend.name.trim() || 'Friend';
       const scope = ballot => ballot.year ?? 'All-time';
-      result.append(element('p', own.lists.length ? `You (${scope(own)}) · ${friendName} (${scope(friend)})` :
-        `${friendName} · ${scope(friend)}`, 'form-help'));
-      for (const { left, right, overlap } of Ranking.compare(own, friend)) {
+      const comparison = Ranking.compare(own, friend);
+      const shared = comparison.filter(item => item.overlap.length).length;
+      const scopes = own.lists.length ? `You (${scope(own)}) · ${friendName} (${scope(friend)})` :
+        `${friendName} · ${scope(friend)}`;
+      summary.textContent = `${scopes}. Lists with shared picks: ${shared} of ${comparison.length}.`;
+      for (const { left, right, overlap } of comparison) {
         const list = left ?? right;
         const card = element('details', undefined, 'comparison-card');
         const localBoard = page?.boards.find(board => model.key(board.name) === model.key(list.board));

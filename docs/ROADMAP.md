@@ -26,6 +26,20 @@ The app reopens the last year or all-time page, board, and selected list when re
 - [ ] Observe nontechnical users independently open the app, create and rank several movie candidates, distinguish experienced from released rankings, save, close and resume, share and compare with another person, and complete comparable tasks on supported mobile devices. Record task completion, observed friction and assistance required. With follow-up, record whether participants voluntarily return; do not add telemetry. Treat independent completion and voluntary repeat usage as product success signals.
 - [ ] Investigate hosted access as a possible way to reduce onboarding friction, alongside the hosted fictional demo evaluation above. Do not assume hosting, accounts, a backend or deployment.
 
+### Check ballot feedback with a screen reader
+
+With the fictional Books archive, share a ballot from the year overview.
+Open **Compare ballots** and select that file. Listen for the count of lists
+with shared picks while focus stays on the file control. Choose an archive
+instead and check that the previous result clears and an error is announced.
+Then compare a valid ballot with entirely different titles. Expect zero
+shared lists and no lingering error.
+
+An offline Chromium check at 320 × 568 and 412 × 892 found a polite status
+in the accessibility tree, correct totals for both ballots, and no horizontal
+overflow. Actual spoken feedback and native mobile file pickers still need
+a device pass.
+
 ### Try restoring an older list
 
 Add a newer empty year to the fictional Books example. Open the older Books

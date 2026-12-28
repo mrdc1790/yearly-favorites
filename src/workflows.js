@@ -216,12 +216,15 @@ function shareBallotDialog(page) {
 function compareBallotDialog(page) {
   const file = input('file', '', { accept: '.json,application/json' });
   const result = element('div', undefined, 'comparison');
+  const summary = element('p', '', 'form-help');
+  summary.setAttribute('role', 'status');
   const panel = makeDialog('Compare ballots', 'Choose a friend’s ballot to see your shared picks and each list’s favorites.');
   const own = Ranking.ballot(page, 'You');
-  panel.body.append(field('Friend’s ballot', file), result);
+  panel.body.append(field('Friend’s ballot', file), summary, result);
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
   file.addEventListener('change', async () => {
     result.replaceChildren();
+    summary.textContent = '';
     panel.error.textContent = '';
     const source = file.files[0];
     if (!source) return;
@@ -231,9 +234,12 @@ function compareBallotDialog(page) {
       if (file.files[0] !== source || !dialog.contains(result)) return;
       const friendName = friend.name.trim() || 'Friend';
       const scope = ballot => ballot.year ?? 'All-time';
-      result.append(element('p', own.lists.length ? `You (${scope(own)}) · ${friendName} (${scope(friend)})` :
-        `${friendName} · ${scope(friend)}`, 'form-help'));
-      for (const { left, right, overlap } of Ranking.compare(own, friend)) {
+      const comparison = Ranking.compare(own, friend);
+      const shared = comparison.filter(item => item.overlap.length).length;
+      const scopes = own.lists.length ? `You (${scope(own)}) · ${friendName} (${scope(friend)})` :
+        `${friendName} · ${scope(friend)}`;
+      summary.textContent = `${scopes}. Lists with shared picks: ${shared} of ${comparison.length}.`;
+      for (const { left, right, overlap } of comparison) {
         const list = left ?? right;
         const card = element('details', undefined, 'comparison-card');
         const localBoard = page?.boards.find(board => model.key(board.name) === model.key(list.board));
