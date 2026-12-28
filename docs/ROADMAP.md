@@ -26,6 +26,18 @@ The app reopens the last year or all-time page, board, and selected list when re
 - [ ] Observe nontechnical users independently open the app, create and rank several movie candidates, distinguish experienced from released rankings, save, close and resume, share and compare with another person, and complete comparable tasks on supported mobile devices. Record task completion, observed friction and assistance required. With follow-up, record whether participants voluntarily return; do not add telemetry. Treat independent completion and voluntary repeat usage as product success signals.
 - [ ] Investigate hosted access as a possible way to reduce onboarding friction, alongside the hosted fictional demo evaluation above. Do not assume hosting, accounts, a backend or deployment.
 
+### Try restoring an older list
+
+Add a newer empty year to the fictional Books example. Open the older Books
+board, select just the Read list and download a backup. Ask a tester to get
+back to the same list after opening that download. Observe whether they
+notice the return option and can identify the active year without help.
+
+Offline Chromium verified that **Return to** restores the earlier board and
+single list through a reload. Cancel kept the active list. An unrelated year
+offered no return option. Leaving the option unchecked opened the newest
+overview. Independent first-use observation remains open.
+
 ### Recheck ratings after a phone backup
 
 In a fresh browser profile, open the downloaded HTML offline and use **Open

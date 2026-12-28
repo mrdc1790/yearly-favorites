@@ -85,17 +85,21 @@ function selectNewestYear() {
   selection = { year, board: null, view: 'both' };
 }
 
+function matchLocation(data, saved) {
+  const year = saved.year === null ? data.allTime : data.years.find(page => page.year === saved.year);
+  if (!year) return null;
+  const board = year.boards.find(item => model.key(item.name) === saved.board) ?? null;
+  const view = board && model.lenses(board, year.year).includes(saved.view) ? saved.view : 'both';
+  return { year, board, view };
+}
+
 function restoreLocation() {
   try {
     lastResume = localStorage.getItem(resumeKey);
     if (!lastResume) return;
     const saved = JSON.parse(lastResume);
     if (!saved) return;
-    const year = saved.year === null ? archive.allTime : archive.years.find(page => page.year === saved.year);
-    if (!year) return;
-    const board = year.boards.find(item => model.key(item.name) === saved.board) ?? null;
-    const view = board && model.lenses(board, year.year).includes(saved.view) ? saved.view : 'both';
-    selection = { year, board, view };
+    selection = matchLocation(archive, saved) ?? selection;
   } catch {
     // A misplaced or unavailable preference should never prevent draft recovery.
   }
@@ -163,16 +167,22 @@ function hasArchiveContent() {
 
 function openBackup(file, text) {
   const incoming = model.readArchive(text);
+  const current = sample ? beforeSample : selection;
+  const target = current.board && matchLocation(incoming, {
+    year: current.year.year, board: model.key(current.board.name), view: current.view,
+  });
+  const resume = input('checkbox', '');
   const replaces = hasArchiveContent() || needsBackup || lastDraft !== null;
   const panel = makeDialog('Open backup', file.name, replaces ? 'Replace archive' : 'Open archive', () => {
     dialog.close();
     leaveSample();
     archive = incoming;
-    selectNewestYear();
+    if (target?.board && resume.checked) selection = target;
+    else selectNewestYear();
     needsBackup = false;
     setBackupStatus('Opened from a backup file.');
     draftArchive(`Opened ${file.name}.`);
-    render('h1', true);
+    render(selection.board ? '.board-title' : 'h1', true);
   });
   const pages = [...incoming.years].sort((a, b) => b.year - a.year);
   if (incoming.allTime) pages.push(incoming.allTime);
@@ -190,6 +200,14 @@ function openBackup(file, text) {
   }
   const templates = incoming.templates.length;
   panel.body.append(element('p', `${templates} saved ${templates === 1 ? 'template' : 'templates'}`));
+  if (target?.board) {
+    const { year, board, view } = target;
+    const scope = year.year ?? 'All-time';
+    const list = view === 'both' ? '' : ' · ' + model.lensLabel(board, view);
+    const label = element('label', undefined, 'resume-board');
+    label.append(resume, element('span', `Return to ${scope} · ${board.name}${list} after opening`));
+    panel.body.append(label);
+  }
   if (replaces) {
     panel.body.append(element('p', 'Opening this file replaces your current archive and its browser draft. Cancel to keep working with your current archive.'));
     if (hasArchiveContent() || needsBackup) {
