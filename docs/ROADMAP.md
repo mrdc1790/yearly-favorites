@@ -26,6 +26,20 @@ The app reopens the last year or all-time page, board, and selected list when re
 - [ ] Observe nontechnical users independently open the app, create and rank several movie candidates, distinguish experienced from released rankings, save, close and resume, share and compare with another person, and complete comparable tasks on supported mobile devices. Record task completion, observed friction and assistance required. With follow-up, record whether participants voluntarily return; do not add telemetry. Treat independent completion and voluntary repeat usage as product success signals.
 - [ ] Investigate hosted access as a possible way to reduce onboarding friction, alongside the hosted fictional demo evaluation above. Do not assume hosting, accounts, a backend or deployment.
 
+### Recheck ratings after a phone backup
+
+In a fresh browser profile, open the downloaded HTML offline and use **Open
+backup** with [the fictional Books archive](../examples/reorder.json). On
+Fictional Hills, open **Chapters**, choose **Reorder entries**, move Two
+earlier once and **Save order**. Download the backup and reopen that download.
+Expect Two, One, Three with Fictional Harbor still first. Check the downloaded
+JSON for Fictional Hills: personal rating 8, Goodreads rating 5, source ID
+12345 and date 2026-01-01.
+
+Desktop Chromium passed this check offline with touch emulation at 360 × 740.
+Record the physical phone, browser and result separately. Optional scores for
+individual chapters remain experimental.
+
 ## Next — candidate improvements
 | Idea | Value / acceptance criterion |
 | --- | --- |
