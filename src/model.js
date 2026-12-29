@@ -258,6 +258,7 @@ const BoardModel = (() => {
           if (match.duplicate) claims.set(match.duplicate, (claims.get(match.duplicate) ?? 0) + 1);
           return { pick, ...match };
         });
+        let allocated;
         let id = target.picks.reduce((max, pick) => Math.max(max, pick.id), 0);
         for (const { pick, duplicate, reason } of plans) {
           if (reason || claims.get(duplicate) > 1) {
@@ -280,8 +281,12 @@ const BoardModel = (() => {
             counts.existing++;
             continue;
           }
-          if (id === Number.MAX_SAFE_INTEGER) throw new Error('This board cannot allocate another card ID.');
-          id++;
+          if (id === Number.MAX_SAFE_INTEGER) {
+            // A valid sparse backup may already use the highest safe ID.
+            id = 0;
+            allocated = new Set(target.picks.map(item => item.id));
+          }
+          do { id++; } while (allocated?.has(id));
           ids.set(pick.id, id);
           target.picks.push({ ...pick, id });
           counts.added++;

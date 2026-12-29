@@ -128,22 +128,22 @@ individual chapters remain experimental.
 ## Next — candidate improvements
 | Idea | Value / acceptance criterion |
 | --- | --- |
-| Quick capture and unranked inbox | Add candidates without deciding rank immediately; never silently rank imports. |
+| Quick capture and unranked inbox | Use the Unranked inbox to find pending decisions across boards. Check that people can distinguish deliberate tiers from unranked imports. |
 | Card ranking improvements | Entry arrow buttons support pointer, touch, and keyboard input and preserve the parent card's placement. Evaluate drag reordering and optional scores per entry. See [PLAN.md](PLAN.md). |
-| Friend comparisons and social activities | Share ballot supports individual lists and a matching preview. Duplicate matches are flagged. Observe whether two people can independently select, exchange and compare the intended lists. Field selection and group ranking remain exploratory. |
+| Friend comparisons and social activities | Share ballot supports individual lists and a matching preview. Duplicate matches are flagged. Observe whether two people can independently select, exchange and compare the intended lists. Main offers optional partial votes on common lists. Check whether participants understand the denominator and missing votes. |
 | Ranking ergonomics | Select a rank number to move a pick directly to a position. With filters on, the move stays within matching slots. Evaluate search, filter improvements, bulk selection and undo. |
-| Import review | IMDb Movies can add an existing card to a second list after explicit selection. Replays preserve notes, scores and order. Check whether people can distinguish a second placement from a new card and resolve skipped rows. |
+| Import review | IMDb Movies can add an existing card to a second list after explicit selection. Spreadsheet previews flag unsupported scores and tiers. A validation failure discards the pending batch. Replays preserve notes, scores and order. Check whether people can distinguish a second placement from a new card and resolve skipped rows. |
 | Year comparison | Compare rank changes, returning favorites and new entries with explicit year semantics. |
-| Historical snapshots | Import dated rankings with provenance and uncertainty without overwriting current boards. |
+| Historical snapshots | The fictional CSV exchange previews original ranks, scores and sources, then adds unranked All-time candidates. Verify a private source separately before adoption. |
 | Backup UX | Restore previews show years, pick counts and templates, with an option to download the current archive before replacement. Merge previews identify skipped ambiguous cards by year, board, title and reason. Check whether users can resolve them and whether they need a last-backup date. |
-| Shareable yearbook | Evaluate polished printable or image exports with explicit field selection and privacy preview. |
+| Shareable yearbook | Main previews one PNG per selected list and offers optional credits. Observe whether people catch unintended disclosures before downloading or printing. |
 | Board templates | Improve reusable category layouts based on actual use; avoid mandatory uniform scoring. |
 | Ranking confidence | Explore pairwise review of uncertain neighbors rather than forcing full reranking. |
 
 ## Later — exploratory
 - [ ] **Category-aware date views and defaults.** Keep independent Experienced in and Released in rankings where both dates matter for media. Default festivals and live sets to a single Attended in view and vacations to a single Trip year view. Hide release-year controls for these defaults. Consider which labels and views custom boards should offer, including how to distinguish a recorded set's performance year from the year someone watched it.
 - [ ] **Review legacy A placements.** Investigate ambiguous A placements retained during migration to schema v7. Compare historical import logic with private backups and original source records to distinguish automatic assignments from deliberate personal rankings. Document the evidence for each conclusion and preserve uncertain placements in their original tier and order. An A alone cannot establish intent.
-- Explore deeper TV and music rankings, reusable media profiles across boards and years, and director filmography imports with a candidate review before selection or ranking. See [PLAN.md](PLAN.md).
+- Test the disposable TV and music hierarchy in the sample before changing archive storage. Evaluate reusable profiles and try the director filter with fictional IMDb rows. See [PLAN.md](PLAN.md).
 - Descriptive analytics: genre mix, repeat favorites, rank movement and score distributions; distinguish missing data and small samples.
 - Optional local metadata enrichment or import adapters; no mandatory service dependencies.
 - Portable multi-device workflow: improve explicit backup export, transfer, and restore between devices; make the current copy and conflict risks clear.

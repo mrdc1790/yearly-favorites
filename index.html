@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-Hkj+vjGXCe/rX5a2xFPEk9ypcO9wfbB+JSxwaHlC7/0=' 'sha256-DBLzeqvDCn7p2aImWfWh38+O0xhxTZAz+rFQyuIQb3o=' 'sha256-vxvHqLc3/0708q5ca8kuiKWKk1UckzuaNaHRsDvROyo=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-w05CdRjBxqF6BWWO6E9IX4INENXYVrhbQo18r/LdqLI=' 'sha256-HJVYThsmH2u0Vs3R449/UYsWKixQ14UcRdyytRfU6Iw='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-jKIoOy+SwBNuGAJJVBYovkBwVRkCRQSbdgs9Lae0cqo=' 'sha256-OM6Lcu6d0+H14IVgE8PYf0eckcue3Xn7gRC4GcwQAR8=' 'sha256-DBLzeqvDCn7p2aImWfWh38+O0xhxTZAz+rFQyuIQb3o=' 'sha256-vxvHqLc3/0708q5ca8kuiKWKk1UckzuaNaHRsDvROyo=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-w05CdRjBxqF6BWWO6E9IX4INENXYVrhbQo18r/LdqLI=' 'sha256-HJVYThsmH2u0Vs3R449/UYsWKixQ14UcRdyytRfU6Iw='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -919,6 +919,7 @@ const BoardModel = (() => {
           if (match.duplicate) claims.set(match.duplicate, (claims.get(match.duplicate) ?? 0) + 1);
           return { pick, ...match };
         });
+        let allocated;
         let id = target.picks.reduce((max, pick) => Math.max(max, pick.id), 0);
         for (const { pick, duplicate, reason } of plans) {
           if (reason || claims.get(duplicate) > 1) {
@@ -941,8 +942,12 @@ const BoardModel = (() => {
             counts.existing++;
             continue;
           }
-          if (id === Number.MAX_SAFE_INTEGER) throw new Error('This board cannot allocate another card ID.');
-          id++;
+          if (id === Number.MAX_SAFE_INTEGER) {
+            // A valid sparse backup may already use the highest safe ID.
+            id = 0;
+            allocated = new Set(target.picks.map(item => item.id));
+          }
+          do { id++; } while (allocated?.has(id));
           ids.set(pick.id, id);
           target.picks.push({ ...pick, id });
           counts.added++;
@@ -1441,6 +1446,10 @@ const SheetImport = (() => {
       const scoreHeaders = ['score / 10', 'rating / 10', 'personal score', 'hip-hop rubric total', 'edm rubric total'];
       const rawRating = get(row, kind === 'event' ? [...scoreHeaders, 'rating'] : scoreHeaders);
       const rating = Number(rawRating);
+      const validScore = Number.isFinite(rating) && rating >= 0 && rating <= 10;
+      if (rawRating && !validScore) {
+        issues.push({ record, title, reason: 'Ignored score. Expected a number from 0 to 10.' });
+      }
       const artistIsTitle = Boolean(get(row, ['artist(s)', 'artist name', 'artist'])) && title === get(row, ['artist(s)', 'artist name', 'artist']);
       const credit = get(row, artistIsTitle ? ['billed as'] :
         ['credit', 'album artist name(s)', 'album artist', 'artist name(s)', 'artist(s)', 'artist', 'author', 'director']);
@@ -1449,11 +1458,14 @@ const SheetImport = (() => {
       const pick = { title, credit, genres: sheetModel.genresFrom(get(row, ['genres', 'genre', 'tags'])),
         context: kind === 'event' ? [event, setDate].filter(Boolean).join(' · ') : event,
         note: get(row, ['notes', 'note']), experiencedYear, originYear,
-        ...(rawRating && Number.isFinite(rating) && rating >= 0 && rating <= 10 ? { rating } : {}),
+        ...(rawRating && validScore ? { rating } : {}),
         ...(album ? { spotify: { album, playlists: [] } } : {}),
       };
       const rawTier = get(row, ['tier']).toUpperCase().replace(/\s+TIER$/, '');
       const tier = sheetModel.tiers.includes(rawTier) ? rawTier : sheetModel.unranked;
+      if (rawTier && tier === sheetModel.unranked && rawTier !== sheetModel.unranked.toUpperCase()) {
+        issues.push({ record, title, reason: 'Unknown tier. This row starts unranked.' });
+      }
       const placements = {};
       if (pageYear === null || experiencedYear === pageYear) placements.experienced = tier;
       if (pageYear !== null && originYear === pageYear) placements.origin = tier;
@@ -1509,7 +1521,11 @@ const SheetImport = (() => {
     return { status: 'linked', current, placements: { ...placements, ...combined } };
   }
 
-  function apply(board, year, rows) {
+  function apply(target, year, rows) {
+    // savePick replaces whole picks and splices placements. Stage both until all rows validate.
+    const board = { ...target, picks: [...target.picks], lists: {
+      experienced: [...target.lists.experienced], origin: [...target.lists.origin],
+    } };
     const counts = { added: 0, linked: 0, existing: 0, conflict: 0 };
     for (const row of rows) {
       const plan = planPick(board, year, row);
@@ -1519,6 +1535,10 @@ const SheetImport = (() => {
         sheetModel.savePick(board, year, plan.current.id, plan.current, plan.placements);
       }
       counts[plan.status]++;
+    }
+    if (counts.added || counts.linked) {
+      target.picks = board.picks;
+      target.lists = board.lists;
     }
     return counts;
   }

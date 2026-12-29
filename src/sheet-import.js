@@ -102,6 +102,10 @@ const SheetImport = (() => {
       const scoreHeaders = ['score / 10', 'rating / 10', 'personal score', 'hip-hop rubric total', 'edm rubric total'];
       const rawRating = get(row, kind === 'event' ? [...scoreHeaders, 'rating'] : scoreHeaders);
       const rating = Number(rawRating);
+      const validScore = Number.isFinite(rating) && rating >= 0 && rating <= 10;
+      if (rawRating && !validScore) {
+        issues.push({ record, title, reason: 'Ignored score. Expected a number from 0 to 10.' });
+      }
       const artistIsTitle = Boolean(get(row, ['artist(s)', 'artist name', 'artist'])) && title === get(row, ['artist(s)', 'artist name', 'artist']);
       const credit = get(row, artistIsTitle ? ['billed as'] :
         ['credit', 'album artist name(s)', 'album artist', 'artist name(s)', 'artist(s)', 'artist', 'author', 'director']);
@@ -110,11 +114,14 @@ const SheetImport = (() => {
       const pick = { title, credit, genres: sheetModel.genresFrom(get(row, ['genres', 'genre', 'tags'])),
         context: kind === 'event' ? [event, setDate].filter(Boolean).join(' · ') : event,
         note: get(row, ['notes', 'note']), experiencedYear, originYear,
-        ...(rawRating && Number.isFinite(rating) && rating >= 0 && rating <= 10 ? { rating } : {}),
+        ...(rawRating && validScore ? { rating } : {}),
         ...(album ? { spotify: { album, playlists: [] } } : {}),
       };
       const rawTier = get(row, ['tier']).toUpperCase().replace(/\s+TIER$/, '');
       const tier = sheetModel.tiers.includes(rawTier) ? rawTier : sheetModel.unranked;
+      if (rawTier && tier === sheetModel.unranked && rawTier !== sheetModel.unranked.toUpperCase()) {
+        issues.push({ record, title, reason: 'Unknown tier. This row starts unranked.' });
+      }
       const placements = {};
       if (pageYear === null || experiencedYear === pageYear) placements.experienced = tier;
       if (pageYear !== null && originYear === pageYear) placements.origin = tier;
@@ -170,7 +177,11 @@ const SheetImport = (() => {
     return { status: 'linked', current, placements: { ...placements, ...combined } };
   }
 
-  function apply(board, year, rows) {
+  function apply(target, year, rows) {
+    // savePick replaces whole picks and splices placements. Stage both until all rows validate.
+    const board = { ...target, picks: [...target.picks], lists: {
+      experienced: [...target.lists.experienced], origin: [...target.lists.origin],
+    } };
     const counts = { added: 0, linked: 0, existing: 0, conflict: 0 };
     for (const row of rows) {
       const plan = planPick(board, year, row);
@@ -180,6 +191,10 @@ const SheetImport = (() => {
         sheetModel.savePick(board, year, plan.current.id, plan.current, plan.placements);
       }
       counts[plan.status]++;
+    }
+    if (counts.added || counts.linked) {
+      target.picks = board.picks;
+      target.lists = board.lists;
     }
     return counts;
   }

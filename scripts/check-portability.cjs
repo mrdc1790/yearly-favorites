@@ -567,6 +567,11 @@ async function check(desktop) {
     await page.locator('dialog details summary').filter({ hasText: 'Review import warnings (2)' }).tap();
     assert.match(await page.locator('dialog details').innerText(), /Record 3 · Lake · Repeated from record 2/);
     assert.match(await page.locator('dialog details').innerText(), /Record 4 · Sand · Pending status/);
+    await pasted.fill('Title,Status,Personal score,Tier\nSky,seen,4/5,Gold');
+    await tap('Preview rows');
+    await page.locator('dialog details summary').filter({ hasText: 'Review import warnings (2)' }).tap();
+    assert.match(await page.locator('dialog details').innerText(), /Ignored score/);
+    assert.match(await page.locator('dialog details').innerText(), /Unknown tier/);
     await pasted.fill('Title,Status\nSky,seen');
     assert.equal(await page.locator('dialog details').count(), 0);
     await tap('Cancel');

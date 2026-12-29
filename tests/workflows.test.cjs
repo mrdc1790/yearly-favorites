@@ -459,3 +459,43 @@ test('spreadsheet record warnings explain repeats, missing titles and eligible p
   assert.equal(result.repeated, 1);
   assert.equal(result.skipped, 3);
 });
+
+test('a rejected sheet batch leaves earlier additions and new placements out of the live board', () => {
+  const board = model.makeYear(2026).boards[0];
+  model.savePick(board, 2026, null, { title: 'First', note: 'Keep', rating: 9 }, { experienced: 'S' });
+  const before = structuredClone(board);
+  const { rows } = sheets.candidates('Title,Release year\nFirst,2026\nSecond,2026\nThird,2026', 2026, 'release', false);
+  rows[2].pick.rating = 99;
+  assert.throws(() => sheets.apply(board, 2026, rows), /Invalid pick details/);
+  assert.deepEqual(board, before);
+  rows[2].pick.rating = 0;
+  assert.deepEqual(sheets.apply(board, 2026, rows), { added: 2, linked: 1, existing: 0, conflict: 0 });
+  assert.equal(board.picks[0].rating, 9);
+  assert.equal(board.picks[2].rating, 0);
+});
+
+test('unsupported spreadsheet scores and tiers are explained before intake', () => {
+  const { rows, issues } = sheets.candidates(
+    'Title,Personal score,Tier\nA,12,Gold\nB,0,S\nC,4/5,Unranked', null, 'release', false);
+  assert.deepEqual(issues.map(issue => issue.record), [2, 2, 4]);
+  assert.match(issues[0].reason, /score/i);
+  assert.match(issues[1].reason, /tier/i);
+  assert.deepEqual(rows.map(row => row.pick.rating), [undefined, 0, undefined]);
+  assert.deepEqual(rows.map(row => row.placements.experienced), [model.unranked, 'S', model.unranked]);
+});
+
+test('merging a sparse board can reuse free IDs below the largest safe integer', () => {
+  const current = model.emptyArchive();
+  const incoming = model.emptyArchive();
+  for (const archive of [current, incoming]) {
+    archive.allTime = model.makeAllTime();
+    model.savePick(archive.allTime.boards[0], null, null,
+      { title: archive === current ? 'Old' : 'New', note: '' }, { experienced: 'S' });
+  }
+  const board = current.allTime.boards[0];
+  board.picks[0].id = board.lists.experienced[0].id = Number.MAX_SAFE_INTEGER;
+  const result = model.mergeArchive(current, incoming);
+  const saved = model.readArchive(JSON.stringify(result.archive));
+  assert.deepEqual(saved.allTime.boards[0].lists.experienced.map(row => row.id), [Number.MAX_SAFE_INTEGER, 1]);
+  assert.equal(model.mergeArchive(saved, incoming).added, 0);
+});
