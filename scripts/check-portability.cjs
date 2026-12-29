@@ -223,6 +223,24 @@ async function check() {
     });
     await tap('Replace archive');
     await checkBallot(page, tap, draft);
+    await tap('Save as template');
+    await page.getByLabel('Template name').fill('Reading club');
+    await tap('Clear selection');
+    await tap('Save template');
+    assert.match(await page.locator('dialog [role=alert]').innerText(), /Choose at least one board/);
+    await page.getByRole('checkbox', { name: /Books · Ranked/ }).check();
+    await tap('Save template');
+    await tap('Use Reading club');
+    await page.getByLabel('Year', { exact: true }).fill('2031');
+    await page.getByLabel('Starting layout').selectOption('0');
+    await page.getByLabel('Starting layout').selectOption('1');
+    assert.equal(await page.locator('dialog input:checked').count(), 1);
+    await tap('Create year');
+    const custom = model.readArchive(await draft());
+    assert.deepEqual(custom.years.find(item => item.year === 2031).boards.map(item => item.name), ['Books']);
+    assert.deepEqual(custom.years.find(item => item.year === 2031).boards[0].picks, []);
+    assert.doesNotMatch(JSON.stringify(custom.templates), /Fictional|Private location/);
+    assert.deepEqual(custom.years.find(item => item.year === 2026), updated.years[0]);
     const large = structuredClone(updated);
     const list = large.years[0].boards[0];
     for (let id = 3; id <= 14; id++) {

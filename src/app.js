@@ -1027,22 +1027,45 @@ function reorderPickRankingDialog(lens, pick) {
   panel.open(list.querySelector('button:enabled'));
 }
 
+function boardChooser() {
+  const group = element('fieldset');
+  const choices = element('div');
+  const legend = element('legend', 'Boards to include');
+  group.append(legend, choices);
+  let read;
+  function load(boards) {
+    read = reviewChecklist(choices, boards, item => [item.name, item.format === 'tiers' ? 'Tiers' : 'Ranked',
+      (item.kind === 'experience' ? ['experienced'] : ['experienced', 'origin']).map(lens => model.lensLabel(item, lens)).join(' / ')].join(' · '));
+    for (const check of choices.querySelectorAll('input')) check.checked = true;
+  }
+  function selected() {
+    const boards = read();
+    if (!boards.length) throw new Error('Choose at least one board.');
+    return boards;
+  }
+  return { group, load, selected };
+}
+
 function newYearDialog(template) {
   leaveSample();
   const templates = [model.defaultTemplate(), ...archive.templates];
+  const chooser = boardChooser();
   const layoutIndex = template ? Math.max(0, templates.indexOf(template)) : 0;
   const year = input('number', new Date().getFullYear(), { min: 1900, max: 9999, required: true });
   const layout = select(templates.map((item, index) => [String(index), item.name]), String(layoutIndex));
   const panel = makeDialog('Start a year', 'Pick a layout to start with. All its boards begin empty.', 'Create year', () => {
     const value = year.valueAsNumber;
     if (archive.years.some(item => item.year === value)) throw new Error(`${value} already has a yearbook. Open it from Years.`);
-    const page = model.makeYear(value, templates[Number(layout.value)]);
+    const page = model.makeYear(value, { name: templates[Number(layout.value)].name, boards: chooser.selected() });
     archive.years.push(page);
     selection = { year: page, board: page.boards[0] ?? null, view: 'both' };
     dialog.close();
     changed(`Created ${page.year}.`, '.board-title');
   });
-  panel.body.append(field('Year', year), field('Starting layout', layout));
+  const refresh = () => chooser.load(templates[Number(layout.value)].boards);
+  layout.addEventListener('change', refresh);
+  refresh();
+  panel.body.append(field('Year', year), field('Starting layout', layout), chooser.group);
   panel.open(year);
 }
 
@@ -1399,10 +1422,12 @@ function pasteListDialog(year, board, lens) {
 }
 
 function saveTemplateDialog(year) {
+  const chooser = boardChooser();
+  chooser.load(year.boards);
   const name = input('text', '', { required: true, placeholder: 'My favorites layout' });
   const panel = makeDialog('Save as a template', 'Keep the board names, order, colors, and formats for another year. Your picks and notes stay in your archive.',
     'Save template', () => {
-      const template = model.templateFromYear(year, name.value);
+      const template = model.templateFromYear({ boards: chooser.selected() }, name.value);
       const normalized = model.key(template.name);
       if (normalized === model.key(model.defaultTemplate().name)) throw new Error('Choose a different name from the built-in template.');
       const index = archive.templates.findIndex(item => model.key(item.name) === normalized);
@@ -1412,7 +1437,7 @@ function saveTemplateDialog(year) {
       changed(`Saved “${template.name}” to Templates.`);
       templateLibraryDialog();
     });
-  panel.body.append(field('Template name', name));
+  panel.body.append(field('Template name', name), chooser.group);
   panel.open(name);
 }
 

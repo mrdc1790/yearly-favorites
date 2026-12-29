@@ -172,3 +172,7 @@ If the draft is damaged or uses a newer format, **Download original draft** save
 ## Review neighboring positions
 
 Choose **Review neighbors** on a ranked list with two or more ranked picks. Start at the position you want to reconsider. Choose the pick that belongs higher, or skip the pair. The next comparison uses the lower pick and its next neighbor. Use **Undo choice** to go back. Expand **Preview changes** and apply when ready. Filtered review keeps hidden positions fixed. Cancel discards all choices.
+
+## Reuse a few categories
+
+Choose **Save as template** on a year. Clear the selection, check the boards to reuse and name the layout. Open **Templates** and choose **Use layout**. The year starts with the checked boards in their original order. Switching the starting layout selects all boards in the new layout. Review the selection before creating the year.
