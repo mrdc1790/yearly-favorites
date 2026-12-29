@@ -11,7 +11,7 @@ These priorities describe desired outcomes, not release commitments. The Now / N
 - **P2 — Workflow improvements:** Preserve history and compare years, capture candidates quickly, improve import review and reconciliation, and make board templates reusable.
 - **P3 — Optional enhancements:** Explore descriptive analytics and optional metadata enrichment without overwhelming casual users or requiring external services.
 
-## Now — validate v1.0
+## Now — validate v1.1.0
 
 - [x] [Keep the v7 archive baseline](PLAN.md#migration-verification) and verify v1–v7 input compatibility. Preserve the original v6 download for use with the published v1.0.0 app.
 
