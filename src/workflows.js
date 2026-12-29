@@ -163,7 +163,7 @@ function faceOffDialog(board, lens, placements) {
   const undo = button('Undo choice', () => { game.undo(); draw(); }, 'quiet');
   const apply = button('Apply ranking', () => {
     try {
-      model.reorderSubset(board, lens, original, game.result());
+      editRanking(board, lens, () => model.reorderSubset(board, lens, original, game.result()));
       dialog.close();
       changed('Face-off ranking applied.', '.board-title');
     } catch (error) {
@@ -359,12 +359,14 @@ function cutoffDialog(board, lens, ranked, pending) {
     const target = seats.find(item => item.id === Number(seat.value));
     const rival = [...outsiders, ...pending].find(item => item.id === Number(contender.value));
     if (!contender.value || !rival) throw new Error('Choose a challenger.');
-    if (rival.tier === model.unranked) {
-      // Exchange the two slots, including their ranked and waiting status.
-      [target.id, rival.id] = [rival.id, target.id];
-    } else {
-      model.reorderSubset(board, lens, [target.id, rival.id], [rival.id, target.id]);
-    }
+    editRanking(board, lens, () => {
+      if (rival.tier === model.unranked) {
+        // Exchange the two slots, including their ranked and waiting status.
+        [target.id, rival.id] = [rival.id, target.id];
+      } else {
+        model.reorderSubset(board, lens, [target.id, rival.id], [rival.id, target.id]);
+      }
+    });
     dialog.close();
     changed('Top 10 updated.', '.board-title');
   });
@@ -552,4 +554,24 @@ function splitDialog(board, ranked) {
   panel.body.addEventListener('input', () => { result.textContent = preview(); });
   result.textContent = preview();
   panel.open(sets[0].pick);
+}
+
+function rankSeveralDialog(board, lens, pending, picks, heading) {
+  const checklist = element('div');
+  const selected = reviewChecklist(checklist, pending, item => pickDescription(picks.get(item.id)));
+  const panel = makeDialog('Rank several', heading + ' · Selected picks go to the end of the ranking in the order shown.',
+    'Rank selected', () => {
+      const rows = selected();
+      if (!rows.length) throw new Error('Select at least one unranked pick.');
+      const ids = new Set(rows.map(row => row.id));
+      editRanking(board, lens, () => {
+        const remaining = board.lists[lens].filter(row => !ids.has(row.id));
+        board.lists[lens] = remaining.concat(rows.map(row => ({ ...row, tier: 'A' })));
+      });
+      selection.unrankedOnly = false;
+      dialog.close();
+      changed('Ranked ' + rows.length + ' in ' + heading + '.', '.board-title');
+    });
+  panel.body.append(checklist);
+  panel.open();
 }

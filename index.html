@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-bQwRC2OTLxTOHP3yHBwIxZGZcs+++ezDvRTN/bTMnU4=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-+x4CHqkdVg5QR6D50QxcPWQ16idPEiGZLVKNXUGFedE=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-x7bYkcqfmrZrjgzGXluv6l3/9j/rQOcKUOEMvwgvqxY=' 'sha256-uB13nj0YIxBKfyqKkquOVEVxUVvuOa8sbFt8lBpEslA='; style-src 'sha256-tiEX321zphf9ly9AUxKqSnP5lbSicL6FoVCfTz1Xk5w='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-bQwRC2OTLxTOHP3yHBwIxZGZcs+++ezDvRTN/bTMnU4=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-+x4CHqkdVg5QR6D50QxcPWQ16idPEiGZLVKNXUGFedE=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-VhNNypeyNllC94JMVvuv1X8NWPFKM2pi5d0aXUK62RU=' 'sha256-bX19fA7TTVllVv3fuoFT+CIwLSU7dCqneJtOWSnea3g='; style-src 'sha256-tiEX321zphf9ly9AUxKqSnP5lbSicL6FoVCfTz1Xk5w='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -1818,6 +1818,26 @@ let lastResume;
 let needsBackup = false;
 let unprotectedChanges = false;
 let drag = null;
+let lastRankingChange;
+
+function editRanking(board, lens, edit) {
+  const before = board.lists[lens].map(item => ({ ...item }));
+  if (edit() === false) return false;
+  lastRankingChange = { board, lens, before, format: board.format, after: JSON.stringify(board.lists[lens]) };
+  return true;
+}
+
+function undoControl(board, lens, tools) {
+  const change = lastRankingChange;
+  if (change?.board !== board || change.lens !== lens || change.format !== board.format ||
+      change.after !== JSON.stringify(board.lists[lens])) return;
+  tools.append(button('Undo ranking', () => {
+    board.lists[lens] = change.before;
+    lastRankingChange = null;
+    changed('Previous ranking restored.', '.board-title');
+  }, 'small'));
+}
+
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -2353,6 +2373,10 @@ function laneCanvas(year, board, lens, picks) {
     if (year.year === null && archive.years.length) {
       tools.append(button('From my years', () => allTimeCandidatesDialog(board), 'small'));
     }
+    undoControl(board, lens, tools);
+    if (board.format === 'ranked' && pending.length > 1) {
+      tools.append(button('Rank several', () => rankSeveralDialog(board, lens, pending, picks, heading), 'small'));
+    }
     if (board.format === 'ranked' && ranked.length > 1) {
       if (!filtered && ranked.length >= 10 && (ranked.length > 10 || pending.length)) {
         tools.append(button('Review Top 10', () => cutoffDialog(board, lens, ranked, pending), 'small'));
@@ -2467,7 +2491,7 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
   if (!sample && board.format === 'ranked') {
     const waiting = tier === model.unranked;
     const action = button(waiting ? 'Rank' : 'Unrank', () => {
-      if (!model.movePick(board, lens, pick.id, null, waiting ? null : model.unranked)) return;
+      if (!editRanking(board, lens, () => model.movePick(board, lens, pick.id, null, waiting ? null : model.unranked))) return;
       if (waiting) selection.unrankedOnly = false;
       finishMove(lens, pick.id);
     }, 'small', `${waiting ? 'Rank' : 'Unrank'} ${title} in ${model.listHeading(board, lens, year.year)}`);
@@ -2483,7 +2507,7 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
           const ids = placements.map(item => item.id);
           const next = [...ids];
           [next[index], next[index + direction]] = [next[index + direction], next[index]];
-          model.reorderSubset(board, lens, ids, next);
+          editRanking(board, lens, () => model.reorderSubset(board, lens, ids, next));
           finishMove(lens, pick.id, direction);
           return;
         }
@@ -2521,7 +2545,7 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
 }
 
 function moveCard(board, lens, id, before, tier, direction) {
-  if (!model.movePick(board, lens, id, before, tier)) return;
+  if (!editRanking(board, lens, () => model.movePick(board, lens, id, before, tier))) return;
   finishMove(lens, id, direction);
 }
 
@@ -2537,7 +2561,7 @@ function moveToPositionDialog(board, lens, placements, pick, index, filtered) {
     const next = [...ids];
     next.splice(index, 1);
     next.splice(destination, 0, pick.id);
-    model.reorderSubset(board, lens, ids, next);
+    editRanking(board, lens, () => model.reorderSubset(board, lens, ids, next));
     dialog.close();
     changed(`Moved to position ${destination + 1} of ${placements.length}${filtered ? ' matching picks' : ''}.`,
       `.lane[data-lens="${lens}"] [data-pick-id="${pick.id}"] .rank-tile`);
@@ -3341,7 +3365,7 @@ function faceOffDialog(board, lens, placements) {
   const undo = button('Undo choice', () => { game.undo(); draw(); }, 'quiet');
   const apply = button('Apply ranking', () => {
     try {
-      model.reorderSubset(board, lens, original, game.result());
+      editRanking(board, lens, () => model.reorderSubset(board, lens, original, game.result()));
       dialog.close();
       changed('Face-off ranking applied.', '.board-title');
     } catch (error) {
@@ -3537,12 +3561,14 @@ function cutoffDialog(board, lens, ranked, pending) {
     const target = seats.find(item => item.id === Number(seat.value));
     const rival = [...outsiders, ...pending].find(item => item.id === Number(contender.value));
     if (!contender.value || !rival) throw new Error('Choose a challenger.');
-    if (rival.tier === model.unranked) {
-      // Exchange the two slots, including their ranked and waiting status.
-      [target.id, rival.id] = [rival.id, target.id];
-    } else {
-      model.reorderSubset(board, lens, [target.id, rival.id], [rival.id, target.id]);
-    }
+    editRanking(board, lens, () => {
+      if (rival.tier === model.unranked) {
+        // Exchange the two slots, including their ranked and waiting status.
+        [target.id, rival.id] = [rival.id, target.id];
+      } else {
+        model.reorderSubset(board, lens, [target.id, rival.id], [rival.id, target.id]);
+      }
+    });
     dialog.close();
     changed('Top 10 updated.', '.board-title');
   });
@@ -3730,6 +3756,26 @@ function splitDialog(board, ranked) {
   panel.body.addEventListener('input', () => { result.textContent = preview(); });
   result.textContent = preview();
   panel.open(sets[0].pick);
+}
+
+function rankSeveralDialog(board, lens, pending, picks, heading) {
+  const checklist = element('div');
+  const selected = reviewChecklist(checklist, pending, item => pickDescription(picks.get(item.id)));
+  const panel = makeDialog('Rank several', heading + ' · Selected picks go to the end of the ranking in the order shown.',
+    'Rank selected', () => {
+      const rows = selected();
+      if (!rows.length) throw new Error('Select at least one unranked pick.');
+      const ids = new Set(rows.map(row => row.id));
+      editRanking(board, lens, () => {
+        const remaining = board.lists[lens].filter(row => !ids.has(row.id));
+        board.lists[lens] = remaining.concat(rows.map(row => ({ ...row, tier: 'A' })));
+      });
+      selection.unrankedOnly = false;
+      dialog.close();
+      changed('Ranked ' + rows.length + ' in ' + heading + '.', '.board-title');
+    });
+  panel.body.append(checklist);
+  panel.open();
 }
 </script>
 </body>

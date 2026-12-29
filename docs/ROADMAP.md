@@ -146,3 +146,4 @@ Use fictional public fixtures, preserve backward-compatible archives, require ex
 
 - [x] Preview a Top 10 boundary swap and present a countdown with optional podium guesses. See the [walkthrough](TUTORIAL.md#finish-and-present-a-ranked-list). Physical phone and screen-reader validation remain open.
 - [x] Compare festival transfers and movie pairings in temporary [planning views](TUTORIAL.md#plan-from-your-rankings). Movie runtime uses the optional minutes field.
+- [x] Append selected visible unranked picks and undo the most recent ranking action. Verified backup replay and exact undo with a fictional archive. Independent workflow observation remains open.

@@ -122,3 +122,9 @@ On **Live sets**, choose **Plan a split** and select two sets. Enter their times
 On **Movies**, edit cards to add runtime in minutes and optional genres. **Double feature** subtracts your opener and break from the total. It suggests the highest ranked fitting movie in each group and lists missing runtimes separately.
 
 Both tools need two visible ranked picks. Close the dialog to discard the plan.
+
+### Rank a batch and undo a move
+
+When at least two unranked picks are visible on a ranked list, use **Rank several**. Select the picks to append in the displayed order. Select all applies only to the visible candidates.
+
+**Undo ranking** restores the previous order and ranked status after a batch, a move, a rank or unrank action, a Face-off or a cutoff swap. One ranking action is available at a time, on the affected list, until its placements change or the page reloads. Backups contain the resulting ranking only.

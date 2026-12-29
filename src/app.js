@@ -19,6 +19,26 @@ let lastResume;
 let needsBackup = false;
 let unprotectedChanges = false;
 let drag = null;
+let lastRankingChange;
+
+function editRanking(board, lens, edit) {
+  const before = board.lists[lens].map(item => ({ ...item }));
+  if (edit() === false) return false;
+  lastRankingChange = { board, lens, before, format: board.format, after: JSON.stringify(board.lists[lens]) };
+  return true;
+}
+
+function undoControl(board, lens, tools) {
+  const change = lastRankingChange;
+  if (change?.board !== board || change.lens !== lens || change.format !== board.format ||
+      change.after !== JSON.stringify(board.lists[lens])) return;
+  tools.append(button('Undo ranking', () => {
+    board.lists[lens] = change.before;
+    lastRankingChange = null;
+    changed('Previous ranking restored.', '.board-title');
+  }, 'small'));
+}
+
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -554,6 +574,10 @@ function laneCanvas(year, board, lens, picks) {
     if (year.year === null && archive.years.length) {
       tools.append(button('From my years', () => allTimeCandidatesDialog(board), 'small'));
     }
+    undoControl(board, lens, tools);
+    if (board.format === 'ranked' && pending.length > 1) {
+      tools.append(button('Rank several', () => rankSeveralDialog(board, lens, pending, picks, heading), 'small'));
+    }
     if (board.format === 'ranked' && ranked.length > 1) {
       if (!filtered && ranked.length >= 10 && (ranked.length > 10 || pending.length)) {
         tools.append(button('Review Top 10', () => cutoffDialog(board, lens, ranked, pending), 'small'));
@@ -668,7 +692,7 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
   if (!sample && board.format === 'ranked') {
     const waiting = tier === model.unranked;
     const action = button(waiting ? 'Rank' : 'Unrank', () => {
-      if (!model.movePick(board, lens, pick.id, null, waiting ? null : model.unranked)) return;
+      if (!editRanking(board, lens, () => model.movePick(board, lens, pick.id, null, waiting ? null : model.unranked))) return;
       if (waiting) selection.unrankedOnly = false;
       finishMove(lens, pick.id);
     }, 'small', `${waiting ? 'Rank' : 'Unrank'} ${title} in ${model.listHeading(board, lens, year.year)}`);
@@ -684,7 +708,7 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
           const ids = placements.map(item => item.id);
           const next = [...ids];
           [next[index], next[index + direction]] = [next[index + direction], next[index]];
-          model.reorderSubset(board, lens, ids, next);
+          editRanking(board, lens, () => model.reorderSubset(board, lens, ids, next));
           finishMove(lens, pick.id, direction);
           return;
         }
@@ -722,7 +746,7 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
 }
 
 function moveCard(board, lens, id, before, tier, direction) {
-  if (!model.movePick(board, lens, id, before, tier)) return;
+  if (!editRanking(board, lens, () => model.movePick(board, lens, id, before, tier))) return;
   finishMove(lens, id, direction);
 }
 
@@ -738,7 +762,7 @@ function moveToPositionDialog(board, lens, placements, pick, index, filtered) {
     const next = [...ids];
     next.splice(index, 1);
     next.splice(destination, 0, pick.id);
-    model.reorderSubset(board, lens, ids, next);
+    editRanking(board, lens, () => model.reorderSubset(board, lens, ids, next));
     dialog.close();
     changed(`Moved to position ${destination + 1} of ${placements.length}${filtered ? ' matching picks' : ''}.`,
       `.lane[data-lens="${lens}"] [data-pick-id="${pick.id}"] .rank-tile`);
