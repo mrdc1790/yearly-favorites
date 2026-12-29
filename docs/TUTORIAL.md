@@ -8,7 +8,7 @@
 
 ## Try rankings three levels deep
 
-Choose **Explore a sample** then **Try deeper rankings**. Open **Season 1**, move **Pier Nine** up and return to **Second Ferry**. Move Season 1 up and reopen it. Pier Nine should still be first. Switch to **Music albums** to try the same exercise with tracks. **Done** discards the exercise. Your own cards still support one list each.
+Choose **Explore a sample** then **Try deeper rankings**. Open **Season 1**, give **Pier Nine** an optional score of 8.5, move it up and return to **Second Ferry**. Move Season 1 up and reopen it. Pier Nine should still be first with 8.5. A zero is a score. Choose **No score** to clear it. Scores never sort the list. Switch to **Music albums** to try the same exercise with tracks. **Done** discards the exercise. Your own cards still support one list each.
 
 ## Find imported history and choose favorites
 

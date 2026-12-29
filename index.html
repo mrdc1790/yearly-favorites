@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-jKIoOy+SwBNuGAJJVBYovkBwVRkCRQSbdgs9Lae0cqo=' 'sha256-OM6Lcu6d0+H14IVgE8PYf0eckcue3Xn7gRC4GcwQAR8=' 'sha256-DBLzeqvDCn7p2aImWfWh38+O0xhxTZAz+rFQyuIQb3o=' 'sha256-vxvHqLc3/0708q5ca8kuiKWKk1UckzuaNaHRsDvROyo=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-w05CdRjBxqF6BWWO6E9IX4INENXYVrhbQo18r/LdqLI=' 'sha256-HJVYThsmH2u0Vs3R449/UYsWKixQ14UcRdyytRfU6Iw='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-jKIoOy+SwBNuGAJJVBYovkBwVRkCRQSbdgs9Lae0cqo=' 'sha256-OM6Lcu6d0+H14IVgE8PYf0eckcue3Xn7gRC4GcwQAR8=' 'sha256-DBLzeqvDCn7p2aImWfWh38+O0xhxTZAz+rFQyuIQb3o=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-w05CdRjBxqF6BWWO6E9IX4INENXYVrhbQo18r/LdqLI=' 'sha256-HJVYThsmH2u0Vs3R449/UYsWKixQ14UcRdyytRfU6Iw='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -1811,8 +1811,13 @@ function sampleHierarchy() {
     { name: 'Open Late', titles: ['Streetlight', 'Blue Taxi', 'Daybreak'] },
     { name: 'Garden Radio', titles: ['Seedling', 'Window Box', 'Sun Room'] },
   ];
+  const scoreOptions = [['', 'No score'], ...Array.from({ length: 21 }, (_, i) =>
+    [String(i / 2), (i / 2) + ' / 10'])];
+  for (const group of [...shows, ...albums]) {
+    group.titles = group.titles.map(name => ({ name, score: '' }));
+  }
   const panel = makeDialog('Try deeper rankings',
-    'Fictional practice only. Move a season or album, then open it to rank episodes or tracks. Closing resets this exercise.');
+    'Fictional practice only. Move a season or album, then open it to rank episodes or tracks. Optional scores never change the order. Closing resets this exercise.');
   const view = element('div');
   const notice = element('p', '', 'form-help');
   notice.setAttribute('role', 'status');
@@ -1825,7 +1830,7 @@ function sampleHierarchy() {
     notice.textContent = '';
     if (parent) view.append(button('Back to ' + name, () => draw(group, null, group.indexOf(parent)), 'small'));
     for (const [i, item] of entries.entries()) {
-      const title = parent ? item : item.name;
+      const title = item.name;
       const row = element('li');
       const controls = element('div', undefined, 'card-ranking-row');
       controls.append(parent ? element('span', title) : button(title, () => draw(group, item), 'small'));
@@ -1837,10 +1842,15 @@ function sampleHierarchy() {
       move.disabled = i === 0;
       controls.append(move);
       row.append(controls);
+      if (parent) {
+        const score = select(scoreOptions, item.score);
+        score.addEventListener('change', () => { item.score = score.value; });
+        row.append(field('Score for ' + title, score));
+      }
       list.append(row);
     }
     heading.tabIndex = -1;
-    (list.children[focusIndex].querySelector('button:enabled') || heading).focus();
+    (list.children[focusIndex].querySelector('button:enabled, select') || heading).focus();
   }
   const tv = button('TV seasons', () => draw(shows), 'small');
   panel.body.append(tv, button('Music albums', () => draw(albums), 'small'), view, notice);

@@ -122,8 +122,8 @@ checks focus against the sticky footer after every move and verifies Escape
 returns to the same control with the original archive intact. Status text
 is checked in the browser. Spoken announcements still need a listener.
 
-Record the physical phone, screen reader, browser and result separately. Optional scores for
-individual chapters remain experimental.
+Record the physical phone, screen reader, browser and result separately. Optional episode and track scores are available only in the disposable
+sample exercise. Personal archives still have no entry scores.
 
 ## Next — candidate improvements
 | Idea | Value / acceptance criterion |

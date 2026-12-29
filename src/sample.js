@@ -10,8 +10,13 @@ function sampleHierarchy() {
     { name: 'Open Late', titles: ['Streetlight', 'Blue Taxi', 'Daybreak'] },
     { name: 'Garden Radio', titles: ['Seedling', 'Window Box', 'Sun Room'] },
   ];
+  const scoreOptions = [['', 'No score'], ...Array.from({ length: 21 }, (_, i) =>
+    [String(i / 2), (i / 2) + ' / 10'])];
+  for (const group of [...shows, ...albums]) {
+    group.titles = group.titles.map(name => ({ name, score: '' }));
+  }
   const panel = makeDialog('Try deeper rankings',
-    'Fictional practice only. Move a season or album, then open it to rank episodes or tracks. Closing resets this exercise.');
+    'Fictional practice only. Move a season or album, then open it to rank episodes or tracks. Optional scores never change the order. Closing resets this exercise.');
   const view = element('div');
   const notice = element('p', '', 'form-help');
   notice.setAttribute('role', 'status');
@@ -24,7 +29,7 @@ function sampleHierarchy() {
     notice.textContent = '';
     if (parent) view.append(button('Back to ' + name, () => draw(group, null, group.indexOf(parent)), 'small'));
     for (const [i, item] of entries.entries()) {
-      const title = parent ? item : item.name;
+      const title = item.name;
       const row = element('li');
       const controls = element('div', undefined, 'card-ranking-row');
       controls.append(parent ? element('span', title) : button(title, () => draw(group, item), 'small'));
@@ -36,10 +41,15 @@ function sampleHierarchy() {
       move.disabled = i === 0;
       controls.append(move);
       row.append(controls);
+      if (parent) {
+        const score = select(scoreOptions, item.score);
+        score.addEventListener('change', () => { item.score = score.value; });
+        row.append(field('Score for ' + title, score));
+      }
       list.append(row);
     }
     heading.tabIndex = -1;
-    (list.children[focusIndex].querySelector('button:enabled') || heading).focus();
+    (list.children[focusIndex].querySelector('button:enabled, select') || heading).focus();
   }
   const tv = button('TV seasons', () => draw(shows), 'small');
   panel.body.append(tv, button('Music albums', () => draw(albums), 'small'), view, notice);
