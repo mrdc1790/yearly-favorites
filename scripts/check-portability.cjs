@@ -145,6 +145,58 @@ async function checkBallot(page, tap, draft) {
   assert.equal(await draft(), before);
 }
 
+async function checkFirstUse(browser, viewport, bundle) {
+  const example = name => join(__dirname, '..', 'examples', name);
+  async function fresh() {
+    const context = await browser.newContext({ viewport, hasTouch: true, offline: true, serviceWorkers: 'block' });
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    await page.goto(pathToFileURL(bundle).href);
+    assert.equal(await page.evaluate(() => localStorage.getItem('yearly-favorites:archive-draft')), null);
+    return page;
+  }
+  let page = await fresh();
+  const tap = label => page.getByRole('button', { name: label, exact: true }).first().tap();
+  await tap('Start a year');
+  await page.getByLabel('Year', { exact: true }).fill('2026');
+  await tap('Create year');
+  await tap('Import to Movies');
+  await page.locator('dialog input[type=file]').setInputFiles(example('movies-2026.csv'));
+  await tap('Preview rows');
+  await tap('Select all');
+  await tap('Add selected');
+  await tap('Rank Signals from Brindle Pier in Watched in 2026');
+  assert.equal(await page.getByRole('button', { name: 'Undo import' }).count(), 0);
+  await tap('Rank The Quiet Floor in Watched in 2026');
+  await tap('Edit Signals from Brindle Pier');
+  await page.getByLabel('Why it stuck').fill('Private fictional note');
+  await tap('Save pick');
+  const backup = await readFile(await downloaded(page, () => page.tap('#save-archive')));
+  const archive = model.readArchive(backup.toString());
+  const movies = archive.years[0].boards[0];
+  assert.equal(movies.picks.length, 3);
+  assert.equal(movies.picks[0].note, 'Private fictional note');
+  assert.deepEqual(movies.lists.origin.map(item => item.tier), [model.unranked, model.unranked]);
+  await page.context().close();
+
+  page = await fresh();
+  await page.setInputFiles('#archive-file', { name: 'trial.json', mimeType: 'application/json', buffer: backup });
+  await tap('Open archive');
+  await page.locator('#board-nav').getByRole('button', { name: 'Movies', exact: true }).tap();
+  assert.deepEqual(model.readArchive(await page.evaluate(() => localStorage.getItem('yearly-favorites:archive-draft'))), archive);
+  await tap('Share ballot');
+  const text = await readFile(await downloaded(page, () => tap('Download ballot')), 'utf8');
+  assert.doesNotMatch(text, /Private fictional note|Lanterns Under Alder Bridge/);
+  assert.deepEqual(ranking.readBallot(text).lists.map(list => list.lens), ['experienced']);
+  await tap('Compare ballots');
+  await page.locator('dialog input[type=file]').setInputFiles(example('movies-friend.ballot.json'));
+  await page.getByText(/0 of 2 shared picks have the same position/).waitFor();
+  await tap('Done');
+  await page.reload();
+  assert.equal(await page.locator('.board-title').innerText(), 'Movies');
+  await page.context().close();
+}
+
 async function check(desktop) {
   const browser = await chromium.launch({ executablePath: process.env.PW_CHROME });
   try {
@@ -156,6 +208,7 @@ async function check(desktop) {
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     const bundle = join(__dirname, '..', 'index.html');
+    await checkFirstUse(browser, page.viewportSize(), bundle);
     const html = await readFile(bundle);
     const personal = 'https://archive.example.test/';
     const demo = 'https://demo.example.test/';

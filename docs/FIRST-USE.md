@@ -34,6 +34,15 @@ help given and whether a retry succeeded. Keep public reproductions fictional.
 A requested reopening tests recovery. Record voluntary use separately if
 reported later. Leave it unknown without follow-up.
 
+## Automated rehearsal
+
+The [offline browser check](../scripts/check-portability.cjs) runs the
+fictional workflow at 320 × 568 and 1366 × 768. It opens the downloaded
+backup in a second empty browser profile, checks the note and placements,
+inspects the downloaded ballot for excluded data, compares the guest
+file and reloads Movies. A scripted pass cannot measure whether someone
+can find the controls, finish without help or choose to return.
+
 ## Real-year follow-up
 
 Keep an untouched backup. In a separate profile try one real category,
