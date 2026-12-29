@@ -1070,14 +1070,20 @@ function reorderPickRankingDialog(lens, pick) {
       destination.focus();
       return;
     }
-    const index = entryChoice.selectedIndex;
-    const target = destination.valueAsNumber - 1;
+    moveEntry(entryChoice.selectedIndex, destination.valueAsNumber - 1);
+  }, 'small');
+  function moveEntry(index, target) {
+    panel.error.textContent = '';
     if (index === target) return;
     const [entry] = entries.splice(index, 1);
     entries.splice(target, 0, entry);
     draw(target, target - index);
     announcement.textContent = entry + ' moved to position ' + (target + 1) + ' of ' + entries.length + '.';
-  }, 'small');
+  }
+  let dragging = null;
+  function clearEntryTarget() {
+    list.querySelector('[data-entry-target]')?.removeAttribute('data-entry-target');
+  }
   destination.addEventListener('keydown', event => {
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -1098,15 +1104,45 @@ function reorderPickRankingDialog(lens, pick) {
       const row = element('li');
       const content = element('div', undefined, 'card-ranking-row');
       const controls = element('div', undefined, 'actions');
-      content.append(element('span', entry), controls);
+      const title = element('span', entry, 'entry-handle');
+      title.draggable = true;
+      title.title = 'Drag onto another position';
+      title.addEventListener('dragstart', event => {
+        dragging = index;
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('application/x-ranking-position', String(index));
+      });
+      title.addEventListener('dragend', () => {
+        dragging = null;
+        clearEntryTarget();
+      });
+      row.addEventListener('dragover', event => {
+        if (dragging === null) return;
+        clearEntryTarget();
+        if (dragging === index) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        row.dataset.entryTarget = '';
+      });
+      row.addEventListener('dragleave', event => {
+        if (!row.contains(event.relatedTarget)) row.removeAttribute('data-entry-target');
+      });
+      row.addEventListener('drop', event => {
+        if (dragging === null) return;
+        event.preventDefault();
+        const source = dragging;
+        dragging = null;
+        clearEntryTarget();
+        moveEntry(source, index);
+      });
+      content.append(title, controls);
       row.append(content);
       const moves = [-1, 1].map(offset => {
         const destination = index + offset;
         const move = button(offset < 0 ? '↑' : '↓', () => {
-          [entries[index], entries[destination]] = [entries[destination], entries[index]];
-          draw(destination, offset);
-          announcement.textContent = `${entry} moved to position ${destination + 1} of ${entries.length}.`;
+          moveEntry(index, destination);
         }, 'small', `${offset < 0 ? 'Move earlier' : 'Move later'}: ${entry}`);
+        move.setAttribute('aria-description', 'Position ' + (index + 1) + ' of ' + entries.length);
         move.disabled = destination < 0 || destination >= entries.length;
         return move;
       });

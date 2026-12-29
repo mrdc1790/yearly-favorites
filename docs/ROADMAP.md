@@ -129,7 +129,7 @@ sample exercise. Personal archives still have no entry scores.
 | Idea | Value / acceptance criterion |
 | --- | --- |
 | Quick capture and unranked inbox | Use the Unranked inbox to find pending decisions across boards. Check that people can distinguish deliberate tiers from unranked imports. |
-| Card ranking improvements | Entry arrow buttons support pointer, touch, and keyboard input and preserve the parent card's placement. Evaluate drag reordering and optional scores per entry. See [PLAN.md](PLAN.md). |
+| Card ranking improvements | Entry arrow buttons support pointer, touch, and keyboard input and preserve the parent card's placement. Desktop title dragging uses the target row’s position. Verify the saved order and parent ratings on a phone using the buttons. Scores per entry remain a sample experiment. See [PLAN.md](PLAN.md). |
 | Friend comparisons and social activities | Share ballot supports individual lists and a matching preview. Duplicate matches are flagged. Observe whether two people can independently select, exchange and compare the intended lists. Main offers optional partial votes on common lists. Check whether participants understand the denominator and missing votes. |
 | Ranking ergonomics | Select a rank number to move a pick directly to a position. With filters on, the move stays within matching slots. Evaluate search, filter improvements, bulk selection and undo. |
 | Import review | IMDb Movies can add an existing card to a second list after explicit selection. Spreadsheet previews flag unsupported scores and tiers. A validation failure discards the pending batch. Replays preserve notes, scores and order. Check whether people can distinguish a second placement from a new card and resolve skipped rows. |

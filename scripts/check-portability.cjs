@@ -288,6 +288,15 @@ async function check(desktop) {
     assert.deepEqual(await page.locator('dialog li').allTextContents(), fixture.years[0].boards[0].picks[1].ranking.entries);
     assert.deepEqual(model.readArchive(await draft()), fixture);
     await tap('Reorder entries');
+    if (desktop) {
+      const titles = page.locator('dialog .entry-handle');
+      await titles.first().dragTo(titles.last());
+      assert.deepEqual(await titles.allTextContents(), ['Two', 'Three', 'One']);
+      assert.equal(await page.locator('dialog [role=status]').innerText(), 'One moved to position 3 of 3.');
+      await titles.last().dragTo(titles.first());
+      assert.deepEqual(await titles.allTextContents(), ['One', 'Two', 'Three']);
+      assert.deepEqual(model.readArchive(await draft()), fixture);
+    }
     await page.getByLabel('Entry to move').selectOption('3');
     await page.getByLabel('New position').fill('1');
     await page.getByLabel('New position').press('Enter');
@@ -301,7 +310,10 @@ async function check(desktop) {
     assert.deepEqual(model.readArchive(await draft()), fixture);
     await page.locator('.card-ranking').first().tap();
     await tap('Reorder entries');
-    await page.getByRole('button', { name: 'Move earlier: Two' }).press('Enter');
+    const moveTwo = page.getByRole('button', { name: 'Move earlier: Two' });
+    assert.equal(await moveTwo.getAttribute('aria-description'), 'Position 2 of 3');
+    if (desktop) await page.locator('dialog .entry-handle').nth(1).dragTo(page.locator('dialog .entry-handle').first());
+    else await moveTwo.press('Enter');
     assert.equal(await page.locator('dialog [role=status]').innerText(), 'Two moved to position 1 of 3.');
     await tap('Save order');
     const updated = structuredClone(fixture);

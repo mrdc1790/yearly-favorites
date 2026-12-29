@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-jKIoOy+SwBNuGAJJVBYovkBwVRkCRQSbdgs9Lae0cqo=' 'sha256-OM6Lcu6d0+H14IVgE8PYf0eckcue3Xn7gRC4GcwQAR8=' 'sha256-GV3ElRfyTKgatmOEBHDwQ/kHGZmXVZodvjO+h2t5PYM=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-xgl1M1zJuavvJTa27RzkNBJRkdFpQyMob+3FUA4QVbQ=' 'sha256-ivYSmxOav/gcug0QHmvFJMdzNY+05p2yiTT3ktGJnaU='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-jKIoOy+SwBNuGAJJVBYovkBwVRkCRQSbdgs9Lae0cqo=' 'sha256-OM6Lcu6d0+H14IVgE8PYf0eckcue3Xn7gRC4GcwQAR8=' 'sha256-GV3ElRfyTKgatmOEBHDwQ/kHGZmXVZodvjO+h2t5PYM=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-8oGMe0QZqry2RaJA47A1psSab/Ud+xn9TmbIMvUw7wE=' 'sha256-ivYSmxOav/gcug0QHmvFJMdzNY+05p2yiTT3ktGJnaU='; style-src 'sha256-Q/82PhLbgqQAQwRE2fm2/Oa2iWetmhOVF7lXuuWq64s='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -199,6 +199,9 @@ main { min-width: 0; padding: 0 clamp(.9rem, 3vw, 2rem) 3rem; }
 .card-ranking-list li { padding: .35rem .2rem; }
 .card-ranking-list li + li { border-top: 1px solid var(--border); }
 .card-ranking-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.entry-handle { cursor: grab; }
+.entry-handle:active { cursor: grabbing; }
+.card-ranking-list li[data-entry-target] { outline: 2px solid currentColor; border-radius: .35rem; }
 .card-ranking-row .actions { flex: none; flex-wrap: nowrap; }
 .card-ranking-row button { min-width: 2.5rem; min-height: 2.5rem; }
 .card-ranking-editor { padding: .65rem; border: 1px solid var(--border); border-radius: .5rem; }
@@ -3164,14 +3167,20 @@ function reorderPickRankingDialog(lens, pick) {
       destination.focus();
       return;
     }
-    const index = entryChoice.selectedIndex;
-    const target = destination.valueAsNumber - 1;
+    moveEntry(entryChoice.selectedIndex, destination.valueAsNumber - 1);
+  }, 'small');
+  function moveEntry(index, target) {
+    panel.error.textContent = '';
     if (index === target) return;
     const [entry] = entries.splice(index, 1);
     entries.splice(target, 0, entry);
     draw(target, target - index);
     announcement.textContent = entry + ' moved to position ' + (target + 1) + ' of ' + entries.length + '.';
-  }, 'small');
+  }
+  let dragging = null;
+  function clearEntryTarget() {
+    list.querySelector('[data-entry-target]')?.removeAttribute('data-entry-target');
+  }
   destination.addEventListener('keydown', event => {
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -3192,15 +3201,45 @@ function reorderPickRankingDialog(lens, pick) {
       const row = element('li');
       const content = element('div', undefined, 'card-ranking-row');
       const controls = element('div', undefined, 'actions');
-      content.append(element('span', entry), controls);
+      const title = element('span', entry, 'entry-handle');
+      title.draggable = true;
+      title.title = 'Drag onto another position';
+      title.addEventListener('dragstart', event => {
+        dragging = index;
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('application/x-ranking-position', String(index));
+      });
+      title.addEventListener('dragend', () => {
+        dragging = null;
+        clearEntryTarget();
+      });
+      row.addEventListener('dragover', event => {
+        if (dragging === null) return;
+        clearEntryTarget();
+        if (dragging === index) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        row.dataset.entryTarget = '';
+      });
+      row.addEventListener('dragleave', event => {
+        if (!row.contains(event.relatedTarget)) row.removeAttribute('data-entry-target');
+      });
+      row.addEventListener('drop', event => {
+        if (dragging === null) return;
+        event.preventDefault();
+        const source = dragging;
+        dragging = null;
+        clearEntryTarget();
+        moveEntry(source, index);
+      });
+      content.append(title, controls);
       row.append(content);
       const moves = [-1, 1].map(offset => {
         const destination = index + offset;
         const move = button(offset < 0 ? '↑' : '↓', () => {
-          [entries[index], entries[destination]] = [entries[destination], entries[index]];
-          draw(destination, offset);
-          announcement.textContent = `${entry} moved to position ${destination + 1} of ${entries.length}.`;
+          moveEntry(index, destination);
         }, 'small', `${offset < 0 ? 'Move earlier' : 'Move later'}: ${entry}`);
+        move.setAttribute('aria-description', 'Position ' + (index + 1) + ' of ' + entries.length);
         move.disabled = destination < 0 || destination >= entries.length;
         return move;
       });
