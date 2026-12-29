@@ -74,6 +74,13 @@ in the accessibility tree, correct totals for both ballots, and no horizontal
 overflow. Actual spoken feedback and native mobile file pickers still need
 a device pass.
 
+### Protect the newer tab
+
+The offline check opens a second tab that saves a different draft and a
+2030 Movies selection. Navigating to Books in the stale 2026 tab must leave
+both the newer archive and its resume location intact. Save any edits in
+the older tab as a separate backup before reloading.
+
 ### Try restoring an older list
 
 Add a newer empty year to the fictional Books example. Open the older Books
@@ -108,6 +115,12 @@ to land below the viewport after the first move. On December 29, both
 positions and the saved Chapters control stayed in view in offline Chromium
 at 320 × 568, 390 × 844 (emulated touch) and 1280 × 800. The downloaded
 archive matched the input except for the intended chapter swap.
+
+The portability script now exercises 16 chapters at both viewport sizes.
+It rejects position 17, moves Chapter 1 down and back with 30 Enter presses,
+checks focus against the sticky footer after every move and verifies Escape
+returns to the same control with the original archive intact. Status text
+is checked in the browser. Spoken announcements still need a listener.
 
 Record the physical phone, screen reader, browser and result separately. Optional scores for
 individual chapters remain experimental.

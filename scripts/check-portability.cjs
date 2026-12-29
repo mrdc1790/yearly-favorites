@@ -198,6 +198,20 @@ async function check(desktop) {
     assert.deepEqual(model.readArchive(await draft()), fixture);
     await page.reload();
     assert.ok(await page.locator('#draft-recovery').isHidden());
+    const newer = await context.newPage();
+    await newer.route(personal, route => route.fulfill({ contentType: 'text/html', body: '<title>Other tab</title>' }));
+    await newer.goto(personal);
+    const resume = JSON.stringify({ year: 2030, board: 'movies', view: 'origin' });
+    const newerArchive = model.emptyArchive();
+    newerArchive.years.push(model.makeYear(2030));
+    await newer.evaluate(([archive, location]) => {
+      localStorage.setItem('yearly-favorites:archive-draft', archive);
+      localStorage.setItem('yearly-favorites:last-board', location);
+    }, [JSON.stringify(newerArchive), resume]);
+    await page.locator('#board-nav').getByRole('button', { name: 'Books', exact: true }).tap();
+    assert.equal(await draft(), JSON.stringify(newerArchive));
+    assert.equal(await page.evaluate(() => localStorage.getItem('yearly-favorites:last-board')), resume);
+    await newer.close();
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await page.setInputFiles('#archive-file', {
@@ -602,6 +616,41 @@ async function check(desktop) {
     await page.getByRole('checkbox', { name: /2035.*Movies/ }).check();
     assert.ok(await mergeAction.isDisabled());
     await tap('Cancel');
+    // Exercise long rankings with the keyboard, including the sticky footer.
+    const long = structuredClone(fixture);
+    const chapters = long.years[0].boards[0].picks[1].ranking;
+    chapters.entries = Array.from({ length: 16 }, (_, i) => 'Chapter ' + (i + 1));
+    await page.setInputFiles('#archive-file', {
+      name: 'chapters.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(long)),
+    });
+    await tap('Replace archive');
+    await page.locator('#board-nav').getByRole('button', { name: 'Books', exact: true }).tap();
+    await page.locator('.card-ranking').first().press('Enter');
+    await page.getByRole('button', { name: 'Reorder entries' }).press('Enter');
+    await page.getByLabel('New position').fill('17');
+    await page.keyboard.press('Enter');
+    assert.match(await page.locator('dialog [role=alert]').innerText(), /between 1 and 16/);
+    await page.getByLabel('New position').fill('1');
+    const later = page.getByRole('button', { name: 'Move later: Chapter 1', exact: true });
+    await later.focus();
+    for (const step of [1, -1]) {
+      for (let i = 1; i < 16; i++) {
+        const position = step === 1 ? 1 + i : 16 - i;
+        await page.keyboard.press('Enter');
+        assert.equal(await page.locator('dialog [role=status]').innerText(),
+          'Chapter 1 moved to position ' + position + ' of 16.');
+        assert.ok(await page.evaluate(() => {
+          const active = document.activeElement;
+          const rect = active.getBoundingClientRect();
+          return active.getAttribute('aria-label')?.endsWith(': Chapter 1') &&
+            rect.top >= 0 && rect.bottom <= document.querySelector('.dialog-actions').getBoundingClientRect().top &&
+            active.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+        }), 'Visible keyboard focus at position ' + position);
+      }
+    }
+    await page.keyboard.press('Escape');
+    assert.ok(await page.locator('.card-ranking').first().evaluate(node => node === document.activeElement));
+    assert.deepEqual(model.readArchive(await draft()), long);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
     console.log((desktop ? '1366 × 768' : '320 × 568') + ' offline workflows passed.');

@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-Hkj+vjGXCe/rX5a2xFPEk9ypcO9wfbB+JSxwaHlC7/0=' 'sha256-DBLzeqvDCn7p2aImWfWh38+O0xhxTZAz+rFQyuIQb3o=' 'sha256-vxvHqLc3/0708q5ca8kuiKWKk1UckzuaNaHRsDvROyo=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-6H32aNCj0cz6SIBBwTnG2+pg9J5g4KsbA/hX5f5hu4Q=' 'sha256-HJVYThsmH2u0Vs3R449/UYsWKixQ14UcRdyytRfU6Iw='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-Hkj+vjGXCe/rX5a2xFPEk9ypcO9wfbB+JSxwaHlC7/0=' 'sha256-DBLzeqvDCn7p2aImWfWh38+O0xhxTZAz+rFQyuIQb3o=' 'sha256-vxvHqLc3/0708q5ca8kuiKWKk1UckzuaNaHRsDvROyo=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-w05CdRjBxqF6BWWO6E9IX4INENXYVrhbQo18r/LdqLI=' 'sha256-HJVYThsmH2u0Vs3R449/UYsWKixQ14UcRdyytRfU6Iw='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -2199,10 +2199,12 @@ function rememberLocation() {
   const { year, board, view } = selection;
   const next = year ? JSON.stringify({ year: year.year, board: board ? model.key(board.name) : null, view }) : null;
   if (next === lastResume) return;
-  lastResume = next;
   try {
+    // A stale tab must not point the newer draft at an unrelated board.
+    if (localStorage.getItem(draftKey) !== lastDraft) return;
     if (next === null) localStorage.removeItem(resumeKey);
     else localStorage.setItem(resumeKey, next);
+    lastResume = next;
   } catch {
     // Navigation also works with storage disabled.
   }

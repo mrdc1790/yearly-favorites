@@ -148,10 +148,12 @@ function rememberLocation() {
   const { year, board, view } = selection;
   const next = year ? JSON.stringify({ year: year.year, board: board ? model.key(board.name) : null, view }) : null;
   if (next === lastResume) return;
-  lastResume = next;
   try {
+    // A stale tab must not point the newer draft at an unrelated board.
+    if (localStorage.getItem(draftKey) !== lastDraft) return;
     if (next === null) localStorage.removeItem(resumeKey);
     else localStorage.setItem(resumeKey, next);
+    lastResume = next;
   } catch {
     // Navigation also works with storage disabled.
   }
