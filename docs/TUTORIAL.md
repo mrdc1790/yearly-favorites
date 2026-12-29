@@ -6,6 +6,10 @@
 2. Use the same file and browser profile to try to recover your local draft. When storage is available, the app returns to your last year or all-time board and selected ranking list. Download regular backups before moving the file, switching devices, or clearing browser data. **Open backup** previews the years, pick counts, and saved templates in the selected file. If an archive is already open, you can download a copy of it from the preview before choosing **Replace archive**. If the same year and board exist in the backup, select **Return to** in the preview to reopen the current ranking list. Leave it unchecked to start at the newest overview. This choice uses the board name and year, so check the title and picks after replacement. To try someone else's archive alongside your own, use a separate browser profile.
 3. Choose **Start a year**, then open Movies, TV shows, Books, Video games, Albums, or another board. Use **All-time favorites** for rankings that span years.
 
+## Try rankings three levels deep
+
+Choose **Explore a sample** then **Try deeper rankings**. Open **Season 1**, move **Pier Nine** up and return to **Second Ferry**. Move Season 1 up and reopen it. Pier Nine should still be first. Switch to **Music albums** to try the same exercise with tracks. **Done** discards the exercise. Your own cards still support one list each.
+
 ## Find imported history and choose favorites
 
 Open the year and check the board name. A custom history board has its own cards and order. For example, a trip saved under Calendar trip history will appear there even if Vacations and trips is empty. If the destination is empty, download a backup first, then use Board settings to give the populated board a distinct name if needed. Check both boards before removing any layout. Opening or merging a backup preserves separate board names.

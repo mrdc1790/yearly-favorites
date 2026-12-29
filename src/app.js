@@ -448,6 +448,7 @@ function yearHeader(year) {
       actions.append(button('Unranked inbox (' + total + ')', () => inboxDialog(year, inbox), 'small'));
     }
   }
+  if (sample) actions.append(button('Try deeper rankings', sampleHierarchy, 'small'));
   if (year.boards.some(board => board.picks.length)) actions.append(button('Print yearbook', () => yearbookDialog(year), 'small'));
   actions.append(button('Share ballot', () => shareBallotDialog(year), 'small'), button('Export Markdown', () => {
     const panel = makeDialog('Export Markdown',

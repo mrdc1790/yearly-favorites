@@ -1,5 +1,53 @@
 'use strict';
 
+// This experiment lives only for the lifetime of its dialog.
+function sampleHierarchy() {
+  const shows = [
+    { name: 'Season 2', titles: ['Last Crossing', 'Fog Horn', 'Morning Shift'] },
+    { name: 'Season 1', titles: ['New Crew', 'Pier Nine', 'Rough Water'] },
+  ];
+  const albums = [
+    { name: 'Open Late', titles: ['Streetlight', 'Blue Taxi', 'Daybreak'] },
+    { name: 'Garden Radio', titles: ['Seedling', 'Window Box', 'Sun Room'] },
+  ];
+  const panel = makeDialog('Try deeper rankings',
+    'Fictional practice only. Move a season or album, then open it to rank episodes or tracks. Closing resets this exercise.');
+  const view = element('div');
+  const notice = element('p', '', 'form-help');
+  notice.setAttribute('role', 'status');
+  function draw(group, parent, focusIndex = 0) {
+    const name = group === shows ? 'Second Ferry' : 'Glass Orchard';
+    const entries = parent ? parent.titles : group;
+    const heading = element('h3', parent ? name + ' · ' + parent.name : name);
+    const list = element('ol', undefined, 'card-ranking-list');
+    view.replaceChildren(heading, list);
+    notice.textContent = '';
+    if (parent) view.append(button('Back to ' + name, () => draw(group, null, group.indexOf(parent)), 'small'));
+    for (const [i, item] of entries.entries()) {
+      const title = parent ? item : item.name;
+      const row = element('li');
+      const controls = element('div', undefined, 'card-ranking-row');
+      controls.append(parent ? element('span', title) : button(title, () => draw(group, item), 'small'));
+      const move = button('Move up', () => {
+        [entries[i], entries[i - 1]] = [entries[i - 1], entries[i]];
+        draw(group, parent, i - 1);
+        notice.textContent = title + ' moved to position ' + i + ' of ' + entries.length + '.';
+      }, 'small', 'Move up: ' + title);
+      move.disabled = i === 0;
+      controls.append(move);
+      row.append(controls);
+      list.append(row);
+    }
+    heading.tabIndex = -1;
+    (list.children[focusIndex].querySelector('button:enabled') || heading).focus();
+  }
+  const tv = button('TV seasons', () => draw(shows), 'small');
+  panel.body.append(tv, button('Music albums', () => draw(albums), 'small'), view, notice);
+  panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
+  draw(shows);
+  panel.open(tv);
+}
+
 function exampleArchive() {
   const archive = BoardModel.emptyArchive();
   const year = BoardModel.makeYear(2026);
