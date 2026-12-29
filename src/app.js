@@ -376,6 +376,7 @@ function yearHeader(year) {
     save.disabled = !year.boards.length;
     actions.append(button('Year settings', () => yearSettingsDialog(year), 'small'), save);
   }
+  if (year.boards.some(board => board.picks.length)) actions.append(button('Print yearbook', () => yearbookDialog(year), 'small'));
   actions.append(button('Share ballot', () => shareBallotDialog(year), 'small'), button('Export Markdown', () => {
     const panel = makeDialog('Export Markdown',
       'This file can include your notes, scores, trip dates, and companion names. Review the downloaded file before sharing it.',

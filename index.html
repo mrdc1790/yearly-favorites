@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-oG4a8Po2NMx007Lgwi20GoHw/iGygdgWDyW0qDzl+C8=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-Y7+zxk8LZA0nIir8/ww8k/Zculq57FTH6luT4cxbBOc=' 'sha256-vRdtkv83n7FOCilDrb+zSngIh1FlIcyAouQKGwd/H80='; style-src 'sha256-S1BHpLgUnxZ/snD7HoanVmBg8eX7x93YBnTRJP/QXzw='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-oG4a8Po2NMx007Lgwi20GoHw/iGygdgWDyW0qDzl+C8=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-RhGzTQ09Tsl8RWKeuSmE12bErSUngQoXaaK+2TYyrqE=' 'sha256-bfyJmaKVYVXsl6cA2qFEIMnXVH3HH5sO6sdhCO47YjI='; style-src 'sha256-HXyTCrlu8UzXqT6NV61g9FSWc8IB3kgOea1ttFise5U='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -441,6 +441,19 @@ dialog.presenting::backdrop { background: #13111c; }
   .card-ranking-row { flex-direction: column; align-items: flex-start; }
   .card-ranking-row .actions { flex-wrap: wrap; }
   .card-ranking-row button { min-height: 44px; }
+}
+
+.yearbook { background: #fffdf6; color: #24202d; padding: 1.2rem; overflow-wrap: anywhere; }
+.yearbook h2 { font: bold 2rem Georgia, serif; color: inherit; border-bottom: 3px solid; padding-bottom: .6rem; }
+.yearbook h3 { color: #594477; margin: 1.5rem 0 .5rem; break-after: avoid; }
+.yearbook-row { display: grid; grid-template-columns: 3em 1fr; border-top: 1px solid #ccc6bf; padding: .4rem 0; break-inside: avoid; }
+.yearbook-row strong { font-variant-numeric: tabular-nums; }
+.print-yearbook { display: none; }
+@media print {
+  html:has(.print-yearbook), body:has(.print-yearbook) { display: block; background: white; color-scheme: light; }
+  body:has(.print-yearbook) > :not(.print-yearbook) { display: none !important; }
+  body:has(.print-yearbook) dialog::backdrop { background: transparent; }
+  .print-yearbook { display: block; background: white; padding: 0; }
 }
 </style>
 </head>
@@ -2223,6 +2236,7 @@ function yearHeader(year) {
     save.disabled = !year.boards.length;
     actions.append(button('Year settings', () => yearSettingsDialog(year), 'small'), save);
   }
+  if (year.boards.some(board => board.picks.length)) actions.append(button('Print yearbook', () => yearbookDialog(year), 'small'));
   actions.append(button('Share ballot', () => shareBallotDialog(year), 'small'), button('Export Markdown', () => {
     const panel = makeDialog('Export Markdown',
       'This file can include your notes, scores, trip dates, and companion names. Review the downloaded file before sharing it.',
@@ -3892,6 +3906,70 @@ function yearComparisonDialog(page, board, alternatives) {
   panel.body.addEventListener('change', update);
   update();
   panel.open(years);
+}
+
+function yearbookDialog(page) {
+  const lists = Ranking.ballot(page, '').lists;
+  const options = element('fieldset', undefined, 'ballot-choices');
+  options.append(element('legend', 'Lists to print'));
+  const includeCredits = input('checkbox', '', { checked: false });
+  const limit = select([['10', 'Top 10'], ['5', 'Top 5'], ['all', 'All ranked picks']], '10');
+  const preview = element('article', undefined, 'yearbook');
+  const feedback = element('p', '', 'form-help');
+  feedback.setAttribute('role', 'status');
+  const panel = makeDialog('Print yearbook',
+    'Review the titles before printing. Only selected lists and optional credits appear. Turn off browser headers and footers to hide the file path.');
+  dialog.addEventListener('close', () => document.querySelector('.print-yearbook')?.remove(), { once: true });
+  const choices = lists.map(list => {
+    const board = page.boards.find(item => item.name === list.board);
+    const label = list.board + ' · ' + model.listHeading(board, list.lens, page.year);
+    const check = input('checkbox', '', { checked: false });
+    options.append(field(label, check));
+    return { list, label, check };
+  });
+  const print = button('Print or save PDF', () => {
+    document.querySelector('.print-yearbook')?.remove();
+    const copy = preview.cloneNode(true);
+    copy.classList.add('print-yearbook');
+    document.body.append(copy);
+    const cleanup = () => copy.remove();
+    window.addEventListener('afterprint', cleanup, { once: true });
+    try {
+      window.print();
+    } catch (error) {
+      cleanup();
+      panel.error.textContent = error.message;
+    }
+  }, 'primary');
+  function refresh() {
+    const chosen = choices.filter(item => item.check.checked);
+    print.disabled = !chosen.length;
+    preview.hidden = !chosen.length;
+    preview.replaceChildren(element('h2', (page.year ?? 'All-time') + ' Favorites'));
+    let count = 0;
+    for (const { list, label } of chosen) {
+      const section = element('section');
+      section.append(element('h3', label));
+      const entries = limit.value === 'all' ? list.entries : list.entries.slice(0, Number(limit.value));
+      for (const [index, pick] of entries.entries()) {
+        const row = element('div', undefined, 'yearbook-row');
+        row.append(element('strong', pick.tier ?? String(index + 1)),
+          element('span', [pick.title, includeCredits.checked && pick.credit].filter(Boolean).join(' · ')));
+        section.append(row);
+      }
+      count += entries.length;
+      preview.append(section);
+    }
+    feedback.textContent = chosen.length ? chosen.length + ' selected · ' + count + ' entries' : 'Select a list to preview.';
+  }
+  if (choices.length) {
+    panel.body.append(options, field('Show per list', limit), field('Print credits', includeCredits), feedback, preview);
+    panel.body.addEventListener('change', refresh);
+    panel.footer.append(print);
+    refresh();
+  } else panel.body.append(element('p', 'Rank a pick to start your yearbook.'));
+  panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
+  panel.open();
 }
 </script>
 </body>

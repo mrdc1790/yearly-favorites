@@ -136,3 +136,7 @@ When at least two unranked picks are visible on a ranked list, use **Rank severa
 Open an annual board with a matching name and kind in another year. Choose **Compare years**, then the other year and list. The arrow reads from the selected comparison year to the open year. Numbers are ranks and letters are tiers.
 
 The comparison uses complete ranked lists even if the board is filtered. “Only ranked” describes list membership. A pick may still be unranked in the other year. Titles, credits, contexts and trip start dates must match after trimming and ignoring case. Repeated matches, differences in release or event year, and conflicting IDs from the same provider are set aside. A changed title or credit can appear separately in both years. This view stays local.
+
+## Print a yearbook
+
+Open a year or All-time and select **Print yearbook**. Check the lists to include, choose five, ten or all ranked entries per list, and preview the result. Tiers use their displayed order. Credits are opt-in. Check titles for personal details and disable browser headers and footers to omit local paths. Choose **Print or save PDF** and select the destination in the system dialog.

@@ -408,3 +408,16 @@ dialog.presenting::backdrop { background: #13111c; }
   .card-ranking-row .actions { flex-wrap: wrap; }
   .card-ranking-row button { min-height: 44px; }
 }
+
+.yearbook { background: #fffdf6; color: #24202d; padding: 1.2rem; overflow-wrap: anywhere; }
+.yearbook h2 { font: bold 2rem Georgia, serif; color: inherit; border-bottom: 3px solid; padding-bottom: .6rem; }
+.yearbook h3 { color: #594477; margin: 1.5rem 0 .5rem; break-after: avoid; }
+.yearbook-row { display: grid; grid-template-columns: 3em 1fr; border-top: 1px solid #ccc6bf; padding: .4rem 0; break-inside: avoid; }
+.yearbook-row strong { font-variant-numeric: tabular-nums; }
+.print-yearbook { display: none; }
+@media print {
+  html:has(.print-yearbook), body:has(.print-yearbook) { display: block; background: white; color-scheme: light; }
+  body:has(.print-yearbook) > :not(.print-yearbook) { display: none !important; }
+  body:has(.print-yearbook) dialog::backdrop { background: transparent; }
+  .print-yearbook { display: block; background: white; padding: 0; }
+}

@@ -626,3 +626,67 @@ function yearComparisonDialog(page, board, alternatives) {
   update();
   panel.open(years);
 }
+
+function yearbookDialog(page) {
+  const lists = Ranking.ballot(page, '').lists;
+  const options = element('fieldset', undefined, 'ballot-choices');
+  options.append(element('legend', 'Lists to print'));
+  const includeCredits = input('checkbox', '', { checked: false });
+  const limit = select([['10', 'Top 10'], ['5', 'Top 5'], ['all', 'All ranked picks']], '10');
+  const preview = element('article', undefined, 'yearbook');
+  const feedback = element('p', '', 'form-help');
+  feedback.setAttribute('role', 'status');
+  const panel = makeDialog('Print yearbook',
+    'Review the titles before printing. Only selected lists and optional credits appear. Turn off browser headers and footers to hide the file path.');
+  dialog.addEventListener('close', () => document.querySelector('.print-yearbook')?.remove(), { once: true });
+  const choices = lists.map(list => {
+    const board = page.boards.find(item => item.name === list.board);
+    const label = list.board + ' · ' + model.listHeading(board, list.lens, page.year);
+    const check = input('checkbox', '', { checked: false });
+    options.append(field(label, check));
+    return { list, label, check };
+  });
+  const print = button('Print or save PDF', () => {
+    document.querySelector('.print-yearbook')?.remove();
+    const copy = preview.cloneNode(true);
+    copy.classList.add('print-yearbook');
+    document.body.append(copy);
+    const cleanup = () => copy.remove();
+    window.addEventListener('afterprint', cleanup, { once: true });
+    try {
+      window.print();
+    } catch (error) {
+      cleanup();
+      panel.error.textContent = error.message;
+    }
+  }, 'primary');
+  function refresh() {
+    const chosen = choices.filter(item => item.check.checked);
+    print.disabled = !chosen.length;
+    preview.hidden = !chosen.length;
+    preview.replaceChildren(element('h2', (page.year ?? 'All-time') + ' Favorites'));
+    let count = 0;
+    for (const { list, label } of chosen) {
+      const section = element('section');
+      section.append(element('h3', label));
+      const entries = limit.value === 'all' ? list.entries : list.entries.slice(0, Number(limit.value));
+      for (const [index, pick] of entries.entries()) {
+        const row = element('div', undefined, 'yearbook-row');
+        row.append(element('strong', pick.tier ?? String(index + 1)),
+          element('span', [pick.title, includeCredits.checked && pick.credit].filter(Boolean).join(' · ')));
+        section.append(row);
+      }
+      count += entries.length;
+      preview.append(section);
+    }
+    feedback.textContent = chosen.length ? chosen.length + ' selected · ' + count + ' entries' : 'Select a list to preview.';
+  }
+  if (choices.length) {
+    panel.body.append(options, field('Show per list', limit), field('Print credits', includeCredits), feedback, preview);
+    panel.body.addEventListener('change', refresh);
+    panel.footer.append(print);
+    refresh();
+  } else panel.body.append(element('p', 'Rank a pick to start your yearbook.'));
+  panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
+  panel.open();
+}

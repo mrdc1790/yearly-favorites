@@ -17,6 +17,29 @@ async function downloaded(page, trigger) {
 
 async function checkBallot(page, tap, draft) {
   const before = await draft();
+  await tap('Print yearbook');
+  const printButton = page.getByRole('button', { name: 'Print or save PDF' });
+  assert.ok(await printButton.isDisabled());
+  await page.getByRole('checkbox', { name: /Books.*Released/ }).check();
+  assert.doesNotMatch(await page.locator('.yearbook').innerText(), /Private location|Fictional Hills|Fictional writer/);
+  await page.getByLabel('Print credits').check();
+  await page.emulateMedia({ media: 'print' });
+  await page.evaluate(() => {
+    const original = window.print;
+    window.print = () => {
+      window.printedText = document.body.innerText;
+      window.dispatchEvent(new Event('afterprint'));
+      window.print = original;
+    };
+  });
+  await printButton.tap();
+  const printed = await page.evaluate(() => window.printedText);
+  assert.match(printed, /Fictional Harbor/);
+  assert.match(printed, /Fictional writer/);
+  assert.doesNotMatch(printed, /Private location|Fictional Hills|Print credits|Save archive/);
+  assert.equal(await page.locator('.print-yearbook').count(), 0);
+  await page.emulateMedia({ media: 'screen' });
+  await tap('Done');
   await tap('Share ballot');
   await tap('Clear selection');
   const download = page.getByRole('button', { name: 'Download ballot' });
