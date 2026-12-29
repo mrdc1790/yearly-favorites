@@ -17,6 +17,7 @@ These priorities describe desired outcomes, not release commitments. The Now / N
 
 - [ ] During the real-year walkthrough, locate imported trips and festivals from the annual page. Check that users can tell an empty default board from a populated custom history board and distinguish recorded attendance from a deliberate favorite. See [history walkthrough](TUTORIAL.md#find-imported-history-and-choose-favorites).
 - [x] Add explicit Unranked placements, an Unranked only filter and per-list ranking controls. Preserve personal tiers and independent ratings on archive reload.
+- [x] Reproduce and fix hidden imports and cross-board filters with fictional rows. Verify that an invalid date cannot assign a year and that a valid second date still qualifies its own list.
 
 The app reopens the last year or all-time page, board, and selected list when restoring a browser draft. An offline Chromium pass at 1,280 and 360 CSS pixels covered the fictional Movies CSV, the Watched and Released lists, Face-off apply and undo, direct moves within filtered lists, nested ordering by keyboard and emulated touch, backup preview and restore, draft resume, Markdown export, and ballot comparison. Desktop dragging also passed. The harness loaded the standalone bundle through an intercepted local URL because the workspace browser blocks direct file URLs. The pass observed no HTTP requests beyond that local load.
 

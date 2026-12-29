@@ -11,9 +11,14 @@ const SheetImport = (() => {
     'year watched', 'watched date', 'last watched (trakt)', 'listened date', 'last played', 'set date', 'trip date', 'date'];
 
   function yearFrom(value) {
-    const match = /^(\d{4})(?:[-/]\d{1,2}(?:[-/]\d{1,2})?)?$/.exec(value) ??
-      /^\d{1,2}\/\d{1,2}\/(\d{4})$/.exec(value);
-    const year = Number(match?.[1]);
+    const partial = /^(\d{4})(?:[-/](\d{1,2}))?$/.exec(value);
+    if (partial) {
+      const month = Number(partial[2] ?? 1);
+      const year = Number(partial[1]);
+      return sheetModel.validYear(year) && month >= 1 && month <= 12 ? year : null;
+    }
+    const date = sheetMedia.sourceDate(value.replace(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/, '$3-$1-$2'));
+    const year = Number(date?.slice(0, 4));
     return sheetModel.validYear(year) ? year : null;
   }
 
@@ -36,7 +41,7 @@ const SheetImport = (() => {
       return '';
     };
     const playlist = headers.includes('album name') && headers.some(name => ['track uri', 'track name'].includes(name));
-    const result = { rows: [], skipped: 0, repeated: 0 };
+    const result = { rows: [], skipped: 0, repeated: 0, invalidDates: 0 };
     const seen = new Set();
     for (const row of rows.slice(headerIndex + 1)) {
       const title = get(row, playlist ? ['album name'] : titleHeaders);
@@ -45,7 +50,9 @@ const SheetImport = (() => {
       const experience = get(row, experienceHeaders);
       const release = get(row, playlist ? ['album release date', 'release year'] : releaseHeaders);
       const experiencedYear = yearFrom(experience) ?? (!experience && assumeYear ? pageYear : null);
-      const originYear = kind === 'experience' ? null : yearFrom(release) ?? (kind === 'event' ? yearFrom(setDate) : null);
+      const originDate = kind === 'experience' ? '' : release || (kind === 'event' ? setDate : '');
+      const originYear = yearFrom(originDate);
+      if ((experience && !experiencedYear) || (originDate && !originYear)) result.invalidDates++;
       const scoreHeaders = ['score / 10', 'rating / 10', 'personal score', 'hip-hop rubric total', 'edm rubric total'];
       const rawRating = get(row, kind === 'event' ? [...scoreHeaders, 'rating'] : scoreHeaders);
       const rating = Number(rawRating);

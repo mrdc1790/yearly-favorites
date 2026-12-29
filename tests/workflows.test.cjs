@@ -52,6 +52,27 @@ test('spreadsheet picks keep the experience and release years separate and ident
   assert.doesNotMatch(JSON.stringify(sets), /Friend/);
 });
 
+test('impossible sheet dates never qualify a list or trigger the blank-date assumption', () => {
+  const csv = 'Title,Watched date,Release date\n' +
+    'Impossible,2026-02-29,2026-13\n' +
+    'Independent,4/31/2026,2026-03\n' +
+    'Leap,2/29/2024,2026\n' +
+    'Blank,,2026/02/28\n' +
+    'Bad month,2026/00/01,2026-10-00';
+  const preview = sheets.candidates(csv, 2026, 'release', true);
+  assert.deepEqual(preview.rows.map(({ pick }) => pick.title), ['Independent', 'Leap', 'Blank']);
+  assert.deepEqual(preview.rows.map(({ pick }) => pick.experiencedYear), [null, 2024, 2026]);
+  assert.deepEqual(preview.rows[0].placements, { origin: 'unranked' });
+  assert.equal(preview.skipped, 2);
+  assert.equal(preview.invalidDates, 3);
+});
+
+test('an invalid event date cannot borrow the year from an unrelated experience', () => {
+  const preview = sheets.candidates('Title,Set date,Event year\nShow,2026-04-30,2026-15', 2026, 'event', false);
+  assert.deepEqual(preview.rows[0].placements, { experienced: 'unranked' });
+  assert.equal(preview.invalidDates, 1);
+});
+
 test('playlist track rows become distinct album candidates and track dates do not imply listening', () => {
   const data = '\uFEFFTrack Name,Album Name,Album URI,Artist Name(s),Release Date\r\n'
     + 'Track A,"Album, One",spotify:album:aaa,Artist,2026-01-01\r\n'

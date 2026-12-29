@@ -60,6 +60,17 @@ On any board, choose **Preview rows** when importing a sheet and check the cards
 
 A rating date, a backlog entry, and a playlist addition each describe different events. Leave missing dates and scores blank until you can confirm them. Match rows using the title, release year, creator, and source ID when available.
 
+The preview shows each destination list, source score when present, and tier
+or unranked status. **Select all** selects only new cards and additions to a
+second list. A successful import shows both available lists with filters reset.
+Switching boards also clears filters.
+
+Use a four-digit year, year and month, or a calendar date such as
+`2026-04-30` or `4/30/2026`. The preview counts rows with invalid dates.
+For example, a movie with a valid release date and an impossible watched date
+can still enter Released. The checkbox for blank dates applies only to empty
+experience fields.
+
 The spreadsheet preview labels new cards, cards that gain a placement, already ranked cards and conflicts. Include **Release year** for works with the same title and creator, and **Album URI** or **Album URL** when a Spotify album ID is available. A matching card keeps its title, notes, score, order and tiers. If more than one card matches or the proposed placement conflicts with an existing year, resolve it in the app before retrying. The result message counts skipped conflicts.
 
 The spreadsheet importer accepts the `Hip-Hop rubric total` and `EDM rubric total` columns as personal scores out of 10. Use an all-time board when those scores have no associated experience year.

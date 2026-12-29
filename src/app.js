@@ -273,7 +273,7 @@ function mergeBackup(file, text) {
 }
 
 function chooseBoard(board, scroll = false) {
-  selection = { ...selection, board, releaseFilter: undefined, unrankedOnly: false, view: 'both' };
+  selection = { year: selection.year, board, view: 'both' };
   render(board ? '.board-title' : '.overview-heading', scroll);
 }
 

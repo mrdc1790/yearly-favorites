@@ -1,13 +1,14 @@
 'use strict';
 
-function reviewChecklist(container, rows, labelOf) {
+function reviewChecklist(container, rows, labelOf, selectable = () => true) {
   const checks = [];
   const list = element('div', undefined, 'media-review');
   for (const row of rows) {
     const label = element('label');
     const check = input('checkbox', '');
     label.append(check, element('span', labelOf(row)));
-    checks.push({ row, check });
+    check.disabled = !selectable(row);
+    if (!check.disabled) checks.push({ row, check });
     list.append(label);
   }
   container.replaceChildren();
@@ -18,8 +19,9 @@ function reviewChecklist(container, rows, labelOf) {
         for (const { check } of checks) check.checked = state;
       }, 'small'));
     }
-    container.append(actions, list);
+    container.append(actions);
   }
+  if (rows.length) container.append(list);
   return () => checks.filter(({ check }) => check.checked).map(({ row }) => row);
 }
 
@@ -64,11 +66,13 @@ function sheetImportDialog(page, board) {
       if (!rows.length) throw new Error('Preview your file or pasted cells and select at least one pick.');
       const { added, linked, existing, conflict } = SheetImport.apply(board, page.year, rows);
       dialog.close();
+      if (added || linked) selection = { year: page, board, view: 'both' };
       changed(`${added} added · ${linked} added to another list · ${existing} already on list · ${conflict} conflicts skipped.`, '.board-title');
     });
   function clearPreview() {
     request++;
     selected = () => [];
+    submit.disabled = true;
     results.replaceChildren();
     summary.textContent = 'Preview these rows to choose what to add.';
   }
@@ -82,22 +86,31 @@ function sheetImportDialog(page, board) {
       if (version !== request || !dialog.contains(results) || !dialog.open) return;
       if (!text) throw new Error('Choose a file or paste spreadsheet cells.');
       if (text.length > 4_000_000) throw new Error('Paste up to 4 million characters at a time.');
-      const { rows, skipped, repeated } = SheetImport.candidates(text, page.year, board.kind, assume.checked);
+      const { rows, skipped, repeated, invalidDates } = SheetImport.candidates(text, page.year, board.kind, assume.checked);
       if (rows.length > 2000) throw new Error('Preview up to 2,000 candidates at a time. Split the source into smaller batches with headers.');
-      summary.textContent = `${rows.length} candidates · ${skipped} ineligible or incomplete · ${repeated} repeated.`;
+      const statuses = new Map(rows.map(row => [row, SheetImport.planPick(board, page.year, row).status]));
+      const selectable = row => ['added', 'linked'].includes(statuses.get(row));
+      submit.disabled = !rows.some(selectable);
+      summary.textContent = `${rows.filter(selectable).length} selectable of ${rows.length} candidates · ${skipped} ineligible or incomplete · ${repeated} repeated.`;
+      if (invalidDates) summary.textContent += ` Invalid dates ignored in ${invalidDates} ${invalidDates === 1 ? 'row' : 'rows'}. Check the destination lists.`;
       selected = reviewChecklist(results, rows, row => {
         const { pick, placements } = row;
         const lists = Object.keys(placements).map(lens => model.listHeading(board, lens, page.year));
         const status = {
           added: 'New card', linked: 'Add to another list', existing: 'Already on list', conflict: 'Conflict, skipped',
-        }[SheetImport.planPick(board, page.year, row).status];
-        return [pickDescription(pick), pick.originYear, status, lists.join(' / ')].filter(Boolean).join(' · ');
-      });
+        }[statuses.get(row)];
+        const rating = pick.rating == null ? '' : `Source score ${pick.rating}/10`;
+        const tier = Object.values(placements)[0];
+        const placement = tier === model.unranked ? 'Source unranked' : `Source tier ${tier}`;
+        return [pickDescription(pick), pick.originYear, status, lists.join(' / '), rating, placement].filter(Boolean).join(' · ');
+      }, selectable);
     } catch (error) {
       if (version === request) summary.textContent = error.message;
     }
   });
   for (const control of [file, paste, assume]) control.addEventListener('input', clearPreview);
+  const submit = panel.footer.querySelector('[type="submit"]');
+  submit.disabled = true;
   panel.body.append(field('CSV or TSV file', file), field('Or paste cells', paste));
   if (page.year !== null) {
     const label = element('label');
