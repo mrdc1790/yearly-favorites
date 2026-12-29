@@ -21,7 +21,7 @@ Face-off and shared ballots use ranked picks only. Markdown includes an Unranked
 ## Add cards from a trial or another backup
 
 1. Open your regular yearbook and choose **Merge cards**.
-2. Select the trial or backup JSON and review the counts. Matching cards keep the details already in your archive. New cards go after existing cards in the same list or tier. Boards with a conflicting list type are skipped.
+2. Select the trial or backup JSON. Choose the boards by year or All-time and review the counts. Use **Select all** for a complete merge. New pages carry over their title and introduction. **Download current backup** keeps a copy before you submit. Matching cards keep the details already in your archive. New cards go after existing cards in the same list or tier. Boards with a conflicting list type are skipped.
 3. Choose **Merge cards** in the preview, then **Download backup** to keep the combined archive. Use **Open backup** when you want to restore or replace the entire archive instead. A merge can fill in Spotify links on a matching card while keeping the card's ranking and edits.
 
 If **Skipped for review** appears, check the year, board and title shown for each

@@ -284,30 +284,70 @@ function attachFileInput(input, readFile) {
 
 function mergeBackup(file, text) {
   const incoming = model.readArchive(text);
-  const result = model.mergeArchive(archive, incoming);
-  const additions = `${result.added} new ${result.added === 1 ? 'card' : 'cards'}`;
-  const updates = `${result.linked} existing ${result.linked === 1 ? 'card' : 'cards'}`;
-  const summary = `${additions} · ${result.existing} already present · ${result.skipped} on incompatible boards.`;
-  const canMerge = result.added || result.linked;
-  const panel = makeDialog('Merge cards', file.name, canMerge ? 'Merge cards' : null, () => {
-    dialog.close();
-    leaveSample();
-    archive = result.archive;
-    selectNewestYear();
-    changed(`Merged ${additions} and updated links on ${updates}.`, 'h1');
-  });
-  panel.body.append(element('strong', summary), element('p', 'New cards keep their ranking or unranked status and follow existing cards in each group.'));
-  if (result.conflicts.length) {
-    const list = element('ul', undefined, 'backup-summary');
-    for (const { year, board, title, reason } of result.conflicts) {
-      list.append(element('li', `${year ?? 'All time'} · ${board} · ${title || 'Untitled pick'} — ${reason}`));
+  const review = element('div');
+  const choices = element('div');
+  const pages = [...incoming.years, incoming.allTime].filter(Boolean);
+  const rows = pages.flatMap(page => page.boards.filter(board => board.picks.length).map(board => ({ page, board })));
+  const chosen = reviewChecklist(choices, rows, ({ page, board }) =>
+    (page.year ?? 'All-time') + ' · ' + board.name + ' (' + board.picks.length + ')');
+  const summary = element('p', '', 'form-help');
+  summary.setAttribute('role', 'status');
+  let preview;
+  const panel = makeDialog('Merge cards', file.name + ' · Choose the boards to include. New cards follow existing cards in their group. New pages include their title and introduction.',
+    'Merge cards', () => {
+      if (!preview) throw new Error('Preview a selection with new cards or links first.');
+      dialog.close();
+      leaveSample();
+      archive = preview.archive;
+      selectNewestYear();
+      changed('Merged ' + preview.added + ' cards and updated links on ' + preview.linked + '.', 'h1');
+    });
+  const submit = panel.footer.querySelector('[type=submit]');
+  function refresh() {
+    preview = null;
+    submit.disabled = true;
+    review.replaceChildren();
+    panel.error.textContent = '';
+    const selected = new Set(chosen().map(row => row.board));
+    if (!selected.size) {
+      summary.textContent = rows.length ? 'Select boards to preview.' : 'This backup has no picks.';
+      return;
     }
-    panel.body.append(element('strong', `Skipped for review (${result.conflicts.length})`), list,
-      element('p', 'Check the matching cards in both backups before trying again.'));
+    const subset = page => ({ ...page, boards: page.boards.filter(board => selected.has(board)) });
+    const incomingPart = {
+      years: incoming.years.map(subset).filter(page => page.boards.length),
+      allTime: incoming.allTime && subset(incoming.allTime),
+    };
+    try {
+      const result = model.mergeArchive(archive, incomingPart);
+      summary.textContent = selected.size + (selected.size === 1 ? ' board selected · ' : ' boards selected · ') +
+        result.added + (result.added === 1 ? ' new card · ' : ' new cards · ') + result.linked +
+        ' new links · ' + result.existing + ' already present · ' + result.skipped + ' skipped.';
+      if (result.conflicts.length) {
+        const list = element('ul', undefined, 'backup-summary');
+        for (const { year, board, title, reason } of result.conflicts) {
+          list.append(element('li', (year ?? 'All-time') + ' · ' + board + ' · ' + (title || 'Untitled pick') + ' — ' + reason));
+        }
+        review.append(element('strong', 'Skipped for review (' + result.conflicts.length + ')'), list);
+      }
+      if (result.linked) review.append(element('p', 'Spotify links will be added to matching cards. Existing notes, genres and rankings stay in place.'));
+      if (result.added || result.linked) {
+        preview = result;
+        submit.disabled = false;
+      }
+    } catch (error) {
+      summary.textContent = '';
+      panel.error.textContent = error.message;
+    }
   }
-  if (result.linked) panel.body.append(element('p', `Spotify links will be added to ${updates}. Notes, genres, and rankings stay as they are.`));
-  if (!canMerge) panel.footer.append(button('Done', () => dialog.close()));
-  panel.open();
+  choices.addEventListener('change', refresh);
+  choices.addEventListener('click', event => {
+    if (event.target.closest('button')) refresh();
+  });
+  panel.body.append(choices, summary, review);
+  panel.footer.append(button('Download current backup', saveBackup, 'quiet'));
+  refresh();
+  panel.open(choices.querySelector('input') ?? panel.footer.querySelector('button:enabled'));
 }
 
 function chooseBoard(board, scroll = false) {

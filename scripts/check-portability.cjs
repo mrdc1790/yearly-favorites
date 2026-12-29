@@ -513,6 +513,37 @@ async function check() {
     assert.equal(await page.locator('dialog details').count(), 0);
     await tap('Cancel');
     assert.equal(await draft(), snapshotDraft);
+    const priorMerge = await draft();
+    const mergeFixture = model.emptyArchive();
+    mergeFixture.years.push(model.makeYear(2035));
+    mergeFixture.allTime = model.makeAllTime();
+    for (const board of mergeFixture.years[0].boards.slice(0, 2)) {
+      model.savePick(board, 2035, null, { title: 'Trial ' + board.name, note: '' }, { experienced: model.unranked });
+    }
+    model.savePick(mergeFixture.allTime.boards[0], null, null, { title: 'All-time trial', note: '' }, { experienced: 'S' });
+    const previewMerge = () => page.setInputFiles('#merge-file', {
+      name: 'combine.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(mergeFixture)),
+    });
+    await previewMerge();
+    const mergeAction = page.locator('dialog button[type=submit]');
+    assert.ok(await mergeAction.isDisabled());
+    await tap('Select all');
+    assert.match(await page.locator('dialog [role=status]').innerText(), /3 new cards/);
+    await tap('Clear selection');
+    assert.ok(await mergeAction.isDisabled());
+    await tap('Cancel');
+    assert.equal(await draft(), priorMerge);
+    await previewMerge();
+    await page.getByRole('checkbox', { name: /2035.*Movies/ }).check();
+    assert.match(await page.locator('dialog [role=status]').innerText(), /1 new card ·/);
+    await mergeAction.tap();
+    const partial = model.readArchive(await draft());
+    assert.deepEqual(partial.allTime, model.readArchive(priorMerge).allTime);
+    assert.deepEqual(partial.years.find(year => year.year === 2035).boards.map(board => board.name), ['Movies']);
+    await previewMerge();
+    await page.getByRole('checkbox', { name: /2035.*Movies/ }).check();
+    assert.ok(await mergeAction.isDisabled());
+    await tap('Cancel');
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
     console.log('Demo isolation, offline reorder, ratings, restore and selected ballot replay passed.');

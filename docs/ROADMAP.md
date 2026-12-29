@@ -167,3 +167,4 @@ Offline Chrome with a fictional archive verified touch reorder followed by Escap
 - [x] Filter IMDb Movie candidates by a director before explicit selection. Offline checks cover co-directors, repeated IDs, hidden selections, unranked placement and preserving edited credit.
 - [x] Show source record numbers and reasons for skipped, repeated or invalid-date spreadsheet records during review.
 - [x] Move a nested entry directly to a numbered position. Verified keyboard and touch movement, cancellation and source rating preservation on fictional cards.
+- [x] Select individual boards for merging and preview updated counts and conflicts before applying. Verified cancellation, one-board import, All-time isolation and idempotent replay.
