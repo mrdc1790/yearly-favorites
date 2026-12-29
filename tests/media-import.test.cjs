@@ -100,3 +100,18 @@ test('Letterboxd uses Watched Date and preserves half-star ratings through archi
   const restored = model.readArchive(JSON.stringify(archive));
   assert.match(model.yearMarkdown(restored.years[0]), /Letterboxd 3\.5\/5 · watched 2026-12-30/);
 });
+
+test('movie director review preserves joint credits and existing metadata on a second placement', () => {
+  const csv = movieCsv.replace('Release Date', 'Release Date,Directors') + ',"Aster Gray, Sunny Pine"';
+  const movie = media.candidates(csv, 'Movies', 2026).rows[0];
+  assert.equal(movie.credit, 'Aster Gray, Sunny Pine');
+  const board = model.makeYear(2026).boards[0];
+  model.addImportedMedia(board, 2026, [movie]);
+  board.picks[0].credit = 'My credit';
+  const other = media.candidates(csv, 'Movies', 2026, 'origin').rows;
+  model.addImportedMedia(board, 2026, other, 'origin');
+  assert.equal(board.picks[0].credit, 'My credit');
+  assert.equal(board.picks.length, 1);
+  assert.equal(model.addImportedMedia(board, 2026, other, 'origin').length, 0);
+  assert.throws(() => media.candidates(csv.replace('Directors', 'Directors,Directors'), 'Movies', 2026), /Duplicate/);
+});

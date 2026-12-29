@@ -386,8 +386,31 @@ async function check() {
       name: 'plans.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(plans)),
     });
     await tap('Replace archive');
-    const beforePlans = await draft();
+
     await page.locator('#board-nav').getByRole('button', { name: 'Movies', exact: true }).tap();
+    await page.getByRole('button', { name: /Add pick to Watched/ }).first().tap();
+    await tap('Import CSV');
+    const filmsCsv = [
+      'Const,Title,Title Type,Date Rated,Your Rating,Year,Directors',
+      'tt9000011,North Sky,Movie,2026-01-02,6,2021,"Aster Gray, Sunny Pine"',
+      'tt9000012,Blue Roof,Movie,2026-01-02,5,2020,Jamie Vale',
+      'tt9000011,North Sky,Movie,2026-05-12,8,2021,"Aster Gray, Sunny Pine"',
+    ].join('\n');
+    await page.locator('dialog input[type=file]').setInputFiles({
+      name: 'film.csv', mimeType: 'text/csv', buffer: Buffer.from(filmsCsv),
+    });
+    await page.getByRole('checkbox', { name: /Blue Roof/ }).check();
+    await page.getByLabel('Filter by director').selectOption({ label: 'Sunny Pine' });
+    assert.equal(await page.getByRole('checkbox', { name: /Blue Roof/ }).count(), 0);
+    assert.equal(await page.locator('dialog .media-review input:checked').count(), 0);
+    assert.equal(await page.getByRole('checkbox', { name: /North Sky/ }).count(), 1);
+    await page.getByRole('checkbox', { name: /North Sky/ }).check();
+    await tap('Add selected');
+    const picksAfter = model.readArchive(await draft()).years[0].boards[0];
+    assert.equal(picksAfter.picks.length, movies.picks.length + 1);
+    assert.equal(picksAfter.picks.at(-1).credit, 'Aster Gray, Sunny Pine');
+    assert.equal(picksAfter.lists.experienced.at(-1).tier, model.unranked);
+    const beforePlans = await draft();
     await tap('Double feature');
     const summary = page.locator('dialog [role=status]');
     assert.match(await summary.innerText(), /115 min/);

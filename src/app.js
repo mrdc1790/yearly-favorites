@@ -1339,6 +1339,22 @@ function mediaImportDialog(year, board) {
     ['origin', 'Released — IMDb listed release date']], 'experienced');
   const status = element('p', undefined, 'form-help');
   status.setAttribute('role', 'status');
+  const director = select([['', 'All directors']], '');
+  const directorField = field('Filter by director', director);
+  directorField.hidden = true;
+  function filterDirectors() {
+    let visible = 0;
+    for (const item of candidates) {
+      item.label.hidden = Boolean(director.value && !item.names.includes(director.value));
+      if (item.label.hidden) item.checkbox.checked = false;
+      else visible++;
+    }
+    if (director.value) count.textContent = visible + ' candidates for ' + director.selectedOptions[0].textContent + '.';
+    else count.textContent = '';
+  }
+  const count = element('p', '', 'form-help');
+  count.setAttribute('role', 'status');
+  director.addEventListener('change', filterDirectors);
   let candidates = [];
   const detail = board.name.trim().toLowerCase() === 'movies'
     ? 'Choose IMDb ratings or Letterboxd diary.csv. Letterboxd uses Watched Date. For IMDb, select titles you actually watched in ' + year.year + '.'
@@ -1360,6 +1376,9 @@ function mediaImportDialog(year, board) {
   async function previewFile() {
     const version = ++request;
     const selectedFile = file.files[0];
+    directorField.hidden = true;
+    director.replaceChildren(new Option('All directors', ''));
+    count.textContent = '';
     candidates = [];
     results.replaceChildren();
     status.textContent = selectedFile ? 'Reading CSV…' : 'Choose a CSV file.';
@@ -1375,14 +1394,21 @@ function mediaImportDialog(year, board) {
       status.textContent = available.length + ' candidates · ' + (plans.length - available.length - conflicts.length) +
         ' already on list · ' + conflicts.length + ' conflicts · ' + skipped + ' rows outside the selection (' +
         preview.missingDate + ' without a valid date)';
+      const credits = new Map();
       for (const { row, pick } of available) {
         const label = element('label');
         const checkbox = input('checkbox', '');
-        const title = pick ? `Add “${pick.title}” to ${model.lensLabel(board, lens.value)} · Keep saved ratings · CSV: ${row.title}` : row.title;
+        const title = pick ? `Add “${pick.title}” to ${model.lensLabel(board, lens.value)} · Keep saved ratings · CSV: ${row.title}` : [row.title, row.credit].filter(Boolean).join(' · ');
         label.append(checkbox, element('span', title + ' · ' + model.mediaOriginLabel(row.mediaOrigin)));
         results.append(label);
-        candidates.push({ row, checkbox });
+        const names = (row.credit ?? '').split(',').map(value => value.trim()).filter(Boolean);
+        for (const name of names) credits.set(model.key(name), name);
+        candidates.push({ row, checkbox, label, names: names.map(model.key) });
       }
+      for (const [key, value] of [...credits].sort((a, b) => a[1].localeCompare(b[1]))) {
+        director.add(new Option(value, key));
+      }
+      directorField.hidden = !credits.size;
       for (const { row } of conflicts) {
         results.append(element('p', `Skipped ${row.title} · Check duplicate IDs or conflicting years.`));
       }
@@ -1393,7 +1419,7 @@ function mediaImportDialog(year, board) {
   file.addEventListener('change', previewFile);
   lens.addEventListener('change', previewFile);
   if (movies) panel.body.append(field('Import into', lens));
-  panel.body.append(field(name + ' CSV file', file), status, results);
+  panel.body.append(field(name + ' CSV file', file), directorField, count, status, results);
   panel.open(file);
 }
 

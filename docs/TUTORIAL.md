@@ -184,3 +184,7 @@ Open a board and choose **Compare backup**. Choose a private archive JSON from t
 ### Save one list as a picture
 
 In **Print yearbook**, select one list with up to ten visible entries. Choose **Preview image**, check the rendered names and credits, then **Download PNG**. The local image is 1080 × 1350. Changing the selection clears the prior image. If a long title cannot fit, the app explains how to use the print view.
+
+## Review films by director
+
+From Movies, add a pick and choose **Import CSV**. Load your IMDb ratings export with a Directors column. Choose the intended watched or released list, then filter by director. Comma-separated collaborators each appear in the filter. Hidden selections are cleared when you change directors. Review the visible titles and dates before adding them. New films receive the full director credit and start unranked. Existing credits are preserved when adding another placement. The candidate pool is limited to eligible rows in this file.
