@@ -399,3 +399,23 @@ test('ballot agreement uses absolute positions or tier steps and preserves share
   assert.equal(ranking.agreement([{ yours: 1, theirs: 'S' }]), null);
   assert.equal(ranking.agreement([]), null);
 });
+
+test('group rankings average full positions, preserve ties and exclude uncertain or missing entries', () => {
+  function person(titles, tiers = []) {
+    return { year: 2026, lists: [{ board: 'Books', lens: 'experienced',
+      entries: titles.map((title, i) => ({ title, credit: '', context: '', tier: tiers[i] ?? null })) }] };
+  }
+  const first = person(['One', 'Two', 'Three', 'Four', 'Four']);
+  const next = person(['Two', 'One', 'Four', 'Only here']);
+  const last = person(['Three', 'One', 'Two', 'Four']);
+  const [result] = ranking.groupResults([first, next, last]);
+  assert.deepEqual(result.standings.map(entry => entry.votes), [[1, 2, 2], [2, 1, 3]]);
+  assert.equal(result.uncertain, 1);
+  assert.deepEqual(ranking.groupResults([first, next])[0].standings.map(entry => entry.rank), [1, 1]);
+  const tiered = person(['One', 'Two'], ['A', 'S']);
+  assert.equal(ranking.groupResults([tiered, first])[0].incompatible, true);
+  assert.equal(ranking.groupResults([tiered, person(['Two', 'One'], ['D', 'A'])])[0].standings[0].pick.title, 'One');
+  assert.throws(() => ranking.groupResults([first, { ...next, year: null }]), /same year/);
+  assert.throws(() => ranking.groupResults([first]), /at least two/);
+  assert.deepEqual(ranking.groupResults([first, { ...next, lists: [{ ...next.lists[0], lens: 'origin' }] }]), []);
+});

@@ -132,6 +132,46 @@ const Ranking = (() => {
     return { exact, unit: tiers ? 'tier' : 'position', gaps };
   }
 
+  function groupResults(ballots) {
+    if (ballots.length < 2 || ballots.some(ballot => ballot.year !== ballots[0].year)) {
+      throw new Error('Choose at least two ballots from the same year or all-time scope.');
+    }
+    const lists = ballots.map(ballot => new Map(ballot.lists.map(list => [listKey(list), list])));
+    const results = [];
+    for (const [key, first] of lists[0]) {
+      const common = lists.map(byName => byName.get(key));
+      if (common.some(list => !list)) continue;
+      const ranked = common.every(list => list.entries.every(item => item.tier === null));
+      const tiered = common.every(list => list.entries.every(item => item.tier !== null));
+      if (!ranked && !tiered) {
+        results.push({ first, incompatible: true });
+        continue;
+      }
+      const maps = common.map(ranksByEntry);
+      const standings = [];
+      let uncertain = 0;
+      for (const [identity, entry] of maps[0]) {
+        const matches = maps.map(map => map.get(identity));
+        if (matches.some(item => !item)) continue;
+        if (matches.some(item => item.repeated)) {
+          uncertain++;
+          continue;
+        }
+        const votes = matches.map(item => ranked ? item.index + 1 : item.pick.tier);
+        const sum = votes.reduce((total, vote) => total + (ranked ? vote : rankingModel.tiers.indexOf(vote)), 0);
+        standings.push({ pick: entry.pick, votes, sum });
+      }
+      standings.sort((a, b) => a.sum - b.sum);
+      let rank = 0;
+      for (const [index, item] of standings.entries()) {
+        if (!index || standings[index - 1].sum !== item.sum) rank = index + 1;
+        item.rank = rank;
+      }
+      results.push({ first, ranked, standings, uncertain });
+    }
+    return results;
+  }
+
   function compareYears(current, previous, lens) {
     function index(board) {
       const picks = new Map(board.picks.map(pick => [pick.id, pick]));
@@ -172,7 +212,7 @@ const Ranking = (() => {
     return result;
   }
 
-  return { agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
+  return { groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
 })();
 
 if (typeof module === 'object') module.exports = Ranking;

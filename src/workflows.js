@@ -295,6 +295,7 @@ function compareBallotDialog(page) {
   const summary = element('p', '', 'form-help');
   summary.setAttribute('role', 'status');
   const panel = makeDialog('Compare ballots', 'Choose a friend’s ballot to see your shared picks and each list’s favorites.');
+  panel.footer.append(button('Group ranking', () => groupBallotDialog(page), 'small'));
   const own = Ranking.ballot(page, 'You');
   panel.body.append(field('Friend’s ballot', file), summary, result);
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
@@ -735,4 +736,79 @@ function inboxDialog(page, inbox) {
   panel.body.append(choices);
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
   panel.open(choices.firstElementChild);
+}
+
+function groupBallotDialog(page) {
+  const files = input('file', '', { accept: '.json,application/json', multiple: true });
+  const include = input('checkbox', '', { checked: Boolean(page) });
+  include.disabled = !page;
+  const output = element('div', undefined, 'comparison');
+  const feedback = element('p', '', 'form-help');
+  feedback.setAttribute('role', 'status');
+  const panel = makeDialog('Group ranking', 'Choose up to ten ballot files from one year or All-time. Each person gets one vote. Only picks uniquely ranked by everyone qualify.');
+  panel.body.append(field('Ballot files', files), field('Include my current rankings', include), feedback, output);
+  panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
+  let version = 0;
+  async function refresh() {
+    const request = ++version;
+    const chosen = Array.from(files.files);
+    output.replaceChildren();
+    panel.error.textContent = '';
+    feedback.textContent = '';
+    if (!chosen.length) return;
+    try {
+      if (chosen.length > 10 || chosen.reduce((sum, source) => sum + source.size, 0) > Ranking.maxBallotBytes * 3) {
+        throw new Error('Select up to 10 ballots totaling at most 12 MB.');
+      }
+      const ballots = include.checked ? [Ranking.ballot(page, 'You')] : [];
+      const seen = new Set(ballots.map(ballot => JSON.stringify(ballot.lists)));
+      let repeated = false;
+      for (const source of chosen) {
+        if (source.size > Ranking.maxBallotBytes) throw new Error('Each file must be at most 4 MB.');
+        const data = await source.text();
+        if (request !== version || !dialog.contains(output)) return;
+        const ballot = Ranking.readBallot(data);
+        const signature = JSON.stringify(ballot.lists);
+        if (seen.has(signature)) repeated = true;
+        seen.add(signature);
+        ballots.push(ballot);
+      }
+      const results = Ranking.groupResults(ballots);
+      const names = ballots.map((item, i) => (i + 1) + '. ' + (item.name.trim() || 'Guest'));
+      feedback.textContent = (ballots[0].year ?? 'All-time') + ' · ' + ballots.length + ' voters · ' + results.length +
+        ' common lists. Votes appear in this order: ' + names.join(' · ');
+      if (repeated) feedback.textContent += ' Identical lists counted separately. Check for duplicate voters.';
+      if (!results.length) output.append(element('p', 'Choose ballots with a shared board and list.'));
+      for (const { first, ranked, standings, uncertain, incompatible } of results) {
+        const card = element('details', undefined, 'comparison-card');
+        const board = page?.boards.find(item => model.key(item.name) === model.key(first.board));
+        const lens = ballots[0].year === null ? 'All-time' : board ? model.lensLabel(board, first.lens) : first.lens;
+        card.append(element('summary', first.board + ' · ' + lens));
+        card.open = true;
+        output.append(card);
+        if (incompatible) {
+          card.append(element('p', 'Mixed tiers and positions. Choose lists with matching formats.'));
+          continue;
+        }
+        card.append(element('p', ranked ? 'Lower mean position wins. Equal sums tie.' :
+          'Lower mean tier distance wins. S = 0, A = 1, B = 2, C = 3, D = 4. Equal sums tie.'));
+        if (uncertain) card.append(element('p', 'Repeated matches excluded: ' + uncertain));
+        if (!standings.length) card.append(element('p', 'No unique picks shared by everyone.'));
+        const rows = element('ul');
+        for (const item of standings) {
+          rows.append(element('li', '#' + item.rank + ' · ' + pickDescription(item.pick) +
+            ' · Mean ' + (item.sum / ballots.length).toFixed(2) + ' · Votes ' + item.votes.join(' / ')));
+        }
+        card.append(rows);
+      }
+    } catch (error) {
+      if (request === version) {
+        output.replaceChildren();
+        feedback.textContent = '';
+        panel.error.textContent = error.message;
+      }
+    }
+  }
+  panel.body.addEventListener('change', refresh);
+  panel.open(files);
 }

@@ -84,6 +84,19 @@ async function checkBallot(page, tap, draft) {
   assert.match(await page.locator('.rank-gaps').innerText(), /1 position apart/);
   assert.match(await page.locator('dialog').innerText(), /0 of 2 shared picks have the same position/);
 
+  await tap('Group ranking');
+  const groupFiles = page.locator('dialog input[type=file]');
+  await groupFiles.setInputFiles([0, 1].map(i => ({
+    name: 'friend' + i + '.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(reverse)),
+  })));
+  await page.locator('.comparison-card li').first().waitFor();
+  assert.match(await page.locator('dialog').innerText(), /3 voters/);
+  assert.match(await page.locator('dialog').innerText(), /Identical lists counted separately/);
+  await page.getByLabel('Include my current rankings').uncheck();
+  await page.locator('dialog [role=status]').getByText(/2 voters/).waitFor();
+  await groupFiles.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await page.locator('dialog [role=alert]').getByText(/valid Yearly Favorites ballot/).waitFor();
+  assert.equal(await page.locator('.comparison-card').count(), 0);
   await tap('Done');
   assert.equal(await draft(), before);
 }

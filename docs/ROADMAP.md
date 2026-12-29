@@ -158,3 +158,4 @@ Offline Chrome with a fictional archive verified touch reorder followed by Escap
 - [x] Preview a single dated candidate CSV in All-time, preserve the original rank and scale for review and keep source details outside the archive. Mixed snapshots and repeated identifiers block import. Historical comparison across archived source files remains open.
 - [x] Show exact shared positions and tier matches with up to five largest differences. Keep ambiguous identities out of the calculation.
 - [x] Open pending rankings from a year-wide inbox with separate list counts and unranked filtering.
+- [x] Compare multiple local ballots using shared picks, explicit individual votes, equal weighting and duplicate warnings. Independent friend testing remains open.

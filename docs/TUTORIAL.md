@@ -158,3 +158,9 @@ Open **Compare ballots** and choose a ballot. Each matching list counts exact ma
 ## Review pending picks for a year
 
 Choose **Unranked inbox** on the year header or All-time page. Counts are per list. A title waiting on two lists appears in both counts. Choose a list to open its unranked view with other filters cleared. Rank the picks you want and reopen the inbox to see what remains.
+
+## Rank with a group
+
+Select **Compare ballots** then **Group ranking**. Choose up to ten ballot files together from the same year or All-time. The combined file limit is 12 MB, with 4 MB per ballot. Uncheck **Include my current rankings** if your own vote is already in the files. Check the voter order and any duplicate warning.
+
+The result uses lists present on every ballot. Picks must match uniquely by title, credit and context on every list. Share consistent detail fields. Each person contributes the original position, including positions taken by their individual favorites. Tiers use S through D as 0 through 4. Lower means win and equal sums tie. Mixed formats are skipped. Close the dialog to discard the comparison.
