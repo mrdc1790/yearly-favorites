@@ -114,7 +114,7 @@ individual chapters remain experimental.
 | --- | --- |
 | Quick capture and unranked inbox | Add candidates without deciding rank immediately; never silently rank imports. |
 | Card ranking improvements | Entry arrow buttons support pointer, touch, and keyboard input and preserve the parent card's placement. Evaluate drag reordering and optional scores per entry. See [PLAN.md](PLAN.md). |
-| Friend comparisons and social activities | Explore approachable ways to compare rankings and rank together, with explicit sharing and privacy controls. |
+| Friend comparisons and social activities | Share ballot supports individual lists and a matching preview. Duplicate matches are flagged. Observe whether two people can independently select, exchange and compare the intended lists. Field selection and group ranking remain exploratory. |
 | Ranking ergonomics | Select a rank number to move a pick directly to a position. With filters on, the move stays within matching slots. Evaluate search, filter improvements, bulk selection and undo. |
 | Import review | IMDb Movies can add an existing card to a second list after explicit selection. Replays preserve notes, scores and order. Check whether people can distinguish a second placement from a new card and resolve skipped rows. |
 | Year comparison | Compare rank changes, returning favorites and new entries with explicit year semantics. |

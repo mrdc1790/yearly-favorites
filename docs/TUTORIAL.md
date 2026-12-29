@@ -75,6 +75,18 @@ The spreadsheet preview labels new cards, cards that gain a placement, already r
 
 The spreadsheet importer accepts the `Hip-Hop rubric total` and `EDM rubric total` columns as personal scores out of 10. Use an all-time board when those scores have no associated experience year.
 
+## Share one list with a friend
+
+Open **Share ballot** on the year or all-time page. All ranked lists start
+selected each time you open the dialog. Choose **Clear selection** and
+check only the list you want, such as Movies · Watched. You can leave
+Released out even when the same movie appears on both lists.
+
+Expand the preview to review titles, credits and context. Check for personal
+details in those fields and in your optional display name. Choose **Download
+ballot** and send that file to your friend. They can open it in **Compare
+ballots**. If the file exceeds 4 MB, share smaller groups of lists.
+
 ## Rank and reuse a board
 
 - Use the arrow buttons or drag the rank tiles to reorder a list. On a ranked list, select a rank number to move the pick directly to a position. With filters on, the position is among matching picks and other picks keep their slots. **Face-off** asks you to choose between pairs and lets you review the new order before applying it. Use **Board settings** to switch to S–D tiers.

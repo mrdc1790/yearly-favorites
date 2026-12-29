@@ -4,6 +4,7 @@ const rankingModel = typeof module === 'object' ? require('./model.js') : BoardM
 
 const Ranking = (() => {
   const ballotKind = 'yearly-favorites-ballot';
+  const maxBallotBytes = 4_000_000;
 
   function faceOff(ids) {
     const ordered = ids.slice(0, 1);
@@ -52,6 +53,15 @@ const Ranking = (() => {
       }
     }
     return { kind: ballotKind, schemaVersion: 1, year: page?.year ?? null, name, lists };
+  }
+
+  function writeBallot(data) {
+    const text = JSON.stringify(data, null, 2) + '\n';
+    if (new TextEncoder().encode(text).length > maxBallotBytes) {
+      throw new Error('This ballot exceeds 4 MB. Choose fewer lists and try again.');
+    }
+    readBallot(text);
+    return text;
   }
 
   function readBallot(text) {
@@ -110,7 +120,7 @@ const Ranking = (() => {
     });
   }
 
-  return { faceOff, ballot, readBallot, compare };
+  return { faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
 })();
 
 if (typeof module === 'object') module.exports = Ranking;

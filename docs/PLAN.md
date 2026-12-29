@@ -41,6 +41,12 @@ Version 1 uses ordered `{ title, note }` entries under `categories`. Loading it 
 
 Browser storage holds a recovery draft for the HTML file when the browser supports it. A separate browser preference remembers the last year or all-time page, board, and selected list when reopening a draft. The preference stays in the browser. A stale tab avoids overwriting a changed draft and can still download a separate backup. A `.template.json` file contains a name and board settings for creating new years. A `.ballot.json` file contains a display name, scope, and ranked entries for comparison. Ballots are opened separately from backups and compare against the selected page.
 
+Ballot selection lasts for one dialog. The preview and download use the
+same checkboxes. Export validates the schema and the comparison reader's
+4 MB limit against the encoded JSON. Excluded lists stay in the full
+archive. Comparison uses only title, credit and context within each board
+and list, excluding ambiguous repeats from shared positions.
+
 ## Where card rankings can go next
 
 Each card can contain one named list of titles. Edit titles as text, or open the saved ranking from either placement and choose **Reorder entries** to move them with the arrow buttons. The backup and Markdown export include the saved order.

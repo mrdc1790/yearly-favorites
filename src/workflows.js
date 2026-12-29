@@ -199,29 +199,68 @@ function faceOffDialog(board, lens, placements) {
 function shareBallotDialog(page) {
   const name = input('text', '', { maxLength: 80, placeholder: 'Optional' });
   const ballot = Ranking.ballot(page, '');
+  const choicesByList = new Map();
   const panel = makeDialog('Share ballot',
-    'This file includes the selected year or all-time scope, board names, titles, credits, context, and ranks or tiers. Unranked picks are excluded. Check the preview for details such as names, venues, or destinations.',
+    'Choose ranked lists to share. The file includes the year or all-time scope, board names, titles, credits, context, and ranks or tiers. Check the preview for personal details.',
     'Download ballot', () => {
-      if (!ballot.lists.length) throw new Error('Rank at least one pick before sharing.');
-      const text = JSON.stringify({ ...ballot, name: name.value.trim() }, null, 2) + '\n';
-      Ranking.readBallot(text);
+      const lists = ballot.lists.filter(list => choicesByList.get(list).check.checked);
+      const text = Ranking.writeBallot({ ...ballot, name: name.value.trim(), lists });
       download(`favorites-${page.year ?? 'all-time'}.ballot.json`, text, 'application/json');
       dialog.close();
       status('Ballot download started.');
     });
   panel.body.append(field('Your display name', name));
+  const submit = panel.footer.querySelector('[type="submit"]');
   if (ballot.lists.length) {
+    const choices = element('fieldset', undefined, 'ballot-choices');
+    choices.append(element('legend', 'Lists to include'));
+    const feedback = element('p', '', 'form-help');
+    feedback.setAttribute('role', 'status');
     const preview = element('details', undefined, 'comparison-card ballot-preview');
     preview.append(element('summary', `Preview ${ballot.year ?? 'all-time'} ballot`));
+    function update() {
+      let count = 0;
+      for (const { check, section } of choicesByList.values()) {
+        section.hidden = !check.checked;
+        if (check.checked) count++;
+      }
+      panel.error.textContent = '';
+      submit.disabled = !count;
+      preview.hidden = !count;
+      feedback.textContent = count ? `${count} of ${ballot.lists.length} lists selected.` : 'Choose at least one list.';
+    }
+    const controls = element('div', undefined, 'actions');
+    if (ballot.lists.length > 1) {
+      for (const [label, checked] of [['Select all', true], ['Clear selection', false]]) {
+        controls.append(button(label, () => {
+          for (const { check } of choicesByList.values()) check.checked = checked;
+          update();
+        }, 'small'));
+      }
+      choices.append(controls);
+    }
     for (const list of ballot.lists) {
       const board = page.boards.find(item => item.name === list.board);
+      const heading = `${list.board} · ${model.listHeading(board, list.lens, page.year)}`;
+      const check = input('checkbox', '', { checked: true });
+      const label = element('label');
+      label.append(check, element('span', `${heading} (${list.entries.length})`));
+      choices.append(label);
+      const section = element('section');
       const entries = element('ul');
       for (const [index, pick] of list.entries.entries()) {
         entries.append(element('li', `${pick.tier ?? '#' + (index + 1)} · ${pickDescription(pick)}`));
       }
-      preview.append(element('h3', `${list.board} · ${model.listHeading(board, list.lens, page.year)}`), entries);
+      section.append(element('h3', heading), entries);
+      preview.append(section);
+      choicesByList.set(list, { check, section });
+      check.addEventListener('change', update);
     }
-    panel.body.append(preview);
+    panel.body.append(choices, feedback, preview);
+    update();
+  } else {
+    submit.disabled = true;
+    panel.body.append(element('p', 'Rank at least one pick before sharing.'));
   }
   panel.open(name);
 }
@@ -242,7 +281,7 @@ function compareBallotDialog(page) {
     const source = file.files[0];
     if (!source) return;
     try {
-      if (source.size > 4_000_000) throw new Error('Choose a ballot under 4 MB.');
+      if (source.size > Ranking.maxBallotBytes) throw new Error('Choose a ballot up to 4 MB.');
       const friend = Ranking.readBallot(await source.text());
       if (file.files[0] !== source || !dialog.contains(result)) return;
       const friendName = friend.name.trim() || 'Friend';

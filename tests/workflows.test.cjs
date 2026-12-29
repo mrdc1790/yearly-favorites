@@ -184,6 +184,17 @@ test('ballot comparison does not assign arbitrary ranks to repeated titles on ei
   assert.deepEqual(ranking.compare(repeated, ballot(['Hill']))[0].ambiguous, []);
 });
 
+test('ballot download checks the encoded file size against the comparison limit', () => {
+  const page = model.makeYear(2026);
+  model.savePick(page.boards[0], 2026, null, { title: 'Ferry', note: '' }, { experienced: 'S' });
+  const ballot = ranking.ballot(page, 'Reader');
+  assert.deepEqual(ranking.readBallot(ranking.writeBallot(ballot)), ballot);
+  const entry = { ...ballot.lists[0].entries[0], title: '海'.repeat(1800) };
+  ballot.lists[0].entries = Array(800).fill(entry);
+  assert.ok(JSON.stringify(ballot).length < ranking.maxBallotBytes);
+  assert.throws(() => ranking.writeBallot(ballot), /4 MB/);
+});
+
 test('trip dates use the departure year, span months, and keep companions in backups', () => {
   const archive = model.readArchive(JSON.stringify({
     schemaVersion: 3, years: [model.makeYear(2026)], allTime: model.makeAllTime(), templates: [],
