@@ -533,7 +533,21 @@ async function check(desktop) {
     const previewMerge = () => page.setInputFiles('#merge-file', {
       name: 'combine.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(mergeFixture)),
     });
+    // A slower Open must never supersede the more recent Merge review.
+    await page.evaluate(() => {
+      const read = File.prototype.text;
+      File.prototype.text = function () {
+        File.prototype.text = read;
+        return new Promise(resolve => { window.finishOpen = () => resolve(read.call(this)); });
+      };
+    });
+    await page.setInputFiles('#archive-file', {
+      name: 'late.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(mergeFixture)),
+    });
     await previewMerge();
+    await page.getByRole('checkbox', { name: /2035.*Movies/ }).waitFor();
+    await page.evaluate(() => window.finishOpen());
+    assert.match(await page.locator('dialog').innerText(), /combine.json/);
     const mergeAction = page.locator('dialog button[type=submit]');
     assert.ok(await mergeAction.isDisabled());
     await tap('Select all');

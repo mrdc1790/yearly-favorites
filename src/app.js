@@ -261,18 +261,19 @@ function openBackup(file, text) {
   panel.open();
 }
 
+// Open, Merge and template previews share a dialog. Only the newest request owns it.
+let latestFileRequest = 0;
 function attachFileInput(input, readFile) {
-  let latest = 0;
   input.addEventListener('change', async () => {
     const file = input.files[0];
     input.value = '';
     if (!file) return;
-    const request = ++latest;
+    const request = ++latestFileRequest;
     try {
       const text = await file.text();
-      if (request === latest) readFile(file, text);
+      if (request === latestFileRequest) readFile(file, text);
     } catch (error) {
-      if (request !== latest) return;
+      if (request !== latestFileRequest) return;
       status(`Could not open the file. ${error.message}`, 'error');
       if (dialog.open) {
         const errorNotice = dialog.querySelector('.form-error');

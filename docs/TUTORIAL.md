@@ -167,6 +167,8 @@ The result uses lists present on every ballot. Picks must match uniquely by titl
 
 ## Recover an unreadable browser draft
 
+If you choose a second backup, merge file or template while the first is still loading, only the latest file opens. Check the filename before confirming.
+
 If the draft is damaged or uses a newer format, **Download original draft** saves its text privately. Keep the original and try a compatible version of the app. Automatic saving pauses until you have opened or created a replacement archive. Check its contents and download a separate backup, then choose **Replace with current archive** and confirm. A change in another tab blocks replacement. Save the archive in your current tab before reloading.
 
 ## Review neighboring positions
