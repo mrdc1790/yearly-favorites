@@ -478,6 +478,15 @@ async function check(desktop) {
 
     await page.locator('#board-nav').getByRole('button', { name: 'Movies', exact: true }).tap();
     await page.getByRole('button', { name: /Add pick to Watched/ }).first().tap();
+    await tap('Paste a list');
+    const beforePaste = await draft();
+    await page.getByLabel('Titles', { exact: true }).fill('First trial\nSecond trial');
+    await tap('Add picks');
+    assert.notEqual(await draft(), beforePaste);
+    await tap('Undo import');
+    assert.equal(await draft(), beforePaste);
+    assert.equal(await page.getByRole('button', { name: 'Undo import' }).count(), 0);
+    await page.getByRole('button', { name: /Add pick to Watched/ }).first().tap();
     await tap('Import CSV');
     const filmsCsv = [
       'Const,Title,Title Type,Date Rated,Your Rating,Year,Directors',
@@ -499,6 +508,8 @@ async function check(desktop) {
     assert.equal(picksAfter.picks.length, movies.picks.length + 1);
     assert.equal(picksAfter.picks.at(-1).credit, 'Aster Gray, Sunny Pine');
     assert.equal(picksAfter.lists.experienced.at(-1).tier, model.unranked);
+    await tap('Undo import');
+    assert.equal(await draft(), beforePaste);
     const beforePlans = await draft();
     await tap('Double feature');
     const summary = page.locator('dialog [role=status]');
@@ -602,6 +613,8 @@ async function check(desktop) {
     assert.equal(await page.locator('dialog details').count(), 0);
     await tap('Cancel');
     assert.equal(await draft(), snapshotDraft);
+    await tap('Undo import');
+    assert.equal(await draft(), originalSnapshot);
     const priorMerge = await draft();
     const mergeFixture = model.emptyArchive();
     mergeFixture.years.push(model.makeYear(2035));

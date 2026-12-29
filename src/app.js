@@ -21,6 +21,18 @@ let needsBackup = false;
 let unprotectedChanges = false;
 let drag = null;
 let lastRankingChange;
+let lastImport;
+
+function stageImport(board, apply) {
+  // Provider links can change dates on existing cards. Isolate those edits too.
+  const staged = JSON.parse(JSON.stringify(board));
+  const result = apply(staged);
+  const undo = { board, picks: board.picks, lists: board.lists };
+  board.picks = staged.picks;
+  board.lists = staged.lists;
+  lastRankingChange = null;
+  return { result, undo };
+}
 
 function editRanking(board, lens, edit) {
   const before = board.lists[lens].map(item => ({ ...item }));
@@ -80,7 +92,8 @@ function draftArchive(message) {
   }
 }
 
-function changed(message, focus) {
+function changed(message, focus, imported = null) {
+  lastImport = imported;
   needsBackup = true;
   setBackupStatus('Download a backup to keep these changes.');
   draftArchive(message);
@@ -217,6 +230,8 @@ function openBackup(file, text) {
     dialog.close();
     leaveSample();
     archive = incoming;
+    lastImport = null;
+    lastRankingChange = null;
     if (target?.board && resume.checked) selection = target;
     else selectNewestYear();
     needsBackup = false;
@@ -521,6 +536,15 @@ function boardCanvas(year, board) {
   text.append(title, element('p', caption, 'board-caption'));
   bar.append(text);
   const tools = element('div', undefined, 'actions board-tools');
+  if (!sample && lastImport?.board === board) {
+    const prior = lastImport;
+    tools.append(button('Undo import', () => {
+      if (lastImport !== prior) return;
+      board.picks = prior.picks;
+      board.lists = prior.lists;
+      changed('Restored the board from before the import.', '.board-title');
+    }, 'small'));
+  }
   if (!sample) tools.append(button('Compare backup', () => backupComparisonDialog(year, board), 'small'));
   if (!sample && year.year !== null) {
     const alternatives = archive.years.filter(page => page !== year).map(page => ({
@@ -1438,13 +1462,13 @@ function mediaImportDialog(year, board) {
   const panel = makeDialog('Import ' + name, detail, 'Add selected', () => {
     const chosen = candidates.filter(item => item.checkbox.checked).map(item => item.row);
     if (!chosen.length) throw new Error('Select at least one title.');
-    const added = model.addImportedMedia(board, year.year, chosen, lens.value);
+    const { result: added, undo } = stageImport(board, copy => model.addImportedMedia(copy, year.year, chosen, lens.value));
     dialog.close();
     if (selection.view !== 'both') selection.view = lens.value;
     selection.genre = '';
     selection.newOnly = false;
     changed(`Added ${added.length} to ${model.listHeading(board, lens.value, year.year)} as unranked.`,
-      `.lane[data-lens="${lens.value}"] [data-pick-id="${added[0]}"] .pick-content`);
+      `.lane[data-lens="${lens.value}"] [data-pick-id="${added[0]}"] .pick-content`, undo);
   });
   let request = 0;
   async function previewFile() {
@@ -1507,15 +1531,13 @@ function pasteListDialog(year, board, lens) {
       const titles = list.value.split(/\r?\n/).map(title => title.trim()).filter(Boolean);
       if (!titles.length) throw new Error('Paste at least one title.');
       if (titles.length > 100) throw new Error('Paste up to 100 titles at a time.');
-      let first;
-      for (const title of titles) {
+      const { result: first, undo } = stageImport(board, copy => {
         const genres = model.genresFrom(selection.genre || (selection.albumSection === 'Untagged' ? '' : selection.albumSection) || '');
-        const id = model.savePick(board, year.year, null, { title, note: '', genres }, placement);
-        first ??= id;
-      }
+        return titles.map(title => model.savePick(copy, year.year, null, { title, note: '', genres }, placement))[0];
+      });
       dialog.close();
       changed(`Added ${titles.length} ${titles.length === 1 ? 'pick' : 'picks'}.`,
-        `.lane[data-lens="${lens}"] [data-pick-id="${first}"] .pick-content`);
+        `.lane[data-lens="${lens}"] [data-pick-id="${first}"] .pick-content`, undo);
     });
   panel.body.append(field('Titles', list));
   panel.body.append(element('p', 'Pasted picks start unranked.', 'form-help'));

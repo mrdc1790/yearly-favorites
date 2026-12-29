@@ -22,6 +22,10 @@ Choose **Unranked only** alongside genre or year filters. In a ranked list choos
 
 Face-off and shared ballots use ranked picks only. Markdown includes an Unranked section without position numbers. Older backups keep every existing S–D value. If a previous import used a placeholder, check its provenance before changing it. Use this updated HTML for version 7 files and keep a copy of the previous backup.
 
+## Undo an import
+
+After **Import**, **Import CSV** or **Paste a list**, choose **Undo import** on the same board to restore both lists and the earlier cards, including dates and ratings. Check the result before making another change. The next edit, opening another archive or reloading clears this one-step option. An exported backup is a separate file and stays unchanged. Keep a backup before merging archives. Undo import covers board imports only.
+
 ## Add cards from a trial or another backup
 
 1. Open your regular yearbook and choose **Merge cards**.

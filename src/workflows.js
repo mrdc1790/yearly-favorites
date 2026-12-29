@@ -64,10 +64,11 @@ function sheetImportDialog(page, board) {
     'Add selected', () => {
       const rows = selected();
       if (!rows.length) throw new Error('Preview your file or pasted cells and select at least one pick.');
-      const { added, linked, existing, conflict } = SheetImport.apply(board, page.year, rows);
+      const { result, undo } = stageImport(board, copy => SheetImport.apply(copy, page.year, rows));
+      const { added, linked, existing, conflict } = result;
       dialog.close();
       if (added || linked) selection = { year: page, board, view: 'both' };
-      changed(`${added} added · ${linked} added to another list · ${existing} already on list · ${conflict} conflicts skipped.`, '.board-title');
+      changed(`${added} added · ${linked} added to another list · ${existing} already on list · ${conflict} conflicts skipped.`, '.board-title', undo);
     });
   function clearPreview() {
     request++;
