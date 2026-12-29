@@ -6,6 +6,33 @@ const Ranking = (() => {
   const ballotKind = 'yearly-favorites-ballot';
   const maxBallotBytes = 4_000_000;
 
+  function neighborReview(ids, start = 0) {
+    if (!Number.isInteger(start) || start < 0 || start >= ids.length - 1) throw new Error('Choose a pair inside the list.');
+    const order = [...ids];
+    const swaps = [];
+    let position = start;
+    function swap() {
+      [order[position], order[position + 1]] = [order[position + 1], order[position]];
+    }
+    return {
+      get position() { return position; },
+      get pair() { return position + 1 < order.length ? order.slice(position, position + 2) : null; },
+      get canUndo() { return swaps.length > 0; },
+      decide(reverse) {
+        if (!this.pair) return;
+        if (reverse) swap();
+        swaps.push(reverse);
+        position++;
+      },
+      undo() {
+        if (!swaps.length) return;
+        position--;
+        if (swaps.pop()) swap();
+      },
+      result() { return [...order]; },
+    };
+  }
+
   function faceOff(ids) {
     const ordered = ids.slice(0, 1);
     const history = [];
@@ -212,7 +239,7 @@ const Ranking = (() => {
     return result;
   }
 
-  return { groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
+  return { neighborReview, groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
 })();
 
 if (typeof module === 'object') module.exports = Ranking;

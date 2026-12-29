@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-WSmFFO0CS3cFm89czjaHW9JI1wleHz4srDnEIJFkBcs=' 'sha256-+fT7SZ2Cpju8TGw/B4w9qLzg26vjf9tiW2qX8FK4XnE=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-fpPsHYbylMYJ+f1EATNKDdkIjajltahE3h4qPAWiFzE=' 'sha256-0Oq5eg864CUeBqmX7gRiv+sbvmrjlX4Xr0RNkG0i0Xw='; style-src 'sha256-HXyTCrlu8UzXqT6NV61g9FSWc8IB3kgOea1ttFise5U='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-WSmFFO0CS3cFm89czjaHW9JI1wleHz4srDnEIJFkBcs=' 'sha256-9CKlncxPZMeIo/F3QO7t7NVDtXYnmwDsQlaex7Ynfu4=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-bY4bADQj0+vj83A2HiiuNSNIRNHoaOlpe1C+KjD8Cac=' 'sha256-zWxq3E39oCNwutYj1VDTC8BKi0le0Ec331m7h8BpDdc='; style-src 'sha256-HXyTCrlu8UzXqT6NV61g9FSWc8IB3kgOea1ttFise5U='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -1521,6 +1521,33 @@ const Ranking = (() => {
   const ballotKind = 'yearly-favorites-ballot';
   const maxBallotBytes = 4_000_000;
 
+  function neighborReview(ids, start = 0) {
+    if (!Number.isInteger(start) || start < 0 || start >= ids.length - 1) throw new Error('Choose a pair inside the list.');
+    const order = [...ids];
+    const swaps = [];
+    let position = start;
+    function swap() {
+      [order[position], order[position + 1]] = [order[position + 1], order[position]];
+    }
+    return {
+      get position() { return position; },
+      get pair() { return position + 1 < order.length ? order.slice(position, position + 2) : null; },
+      get canUndo() { return swaps.length > 0; },
+      decide(reverse) {
+        if (!this.pair) return;
+        if (reverse) swap();
+        swaps.push(reverse);
+        position++;
+      },
+      undo() {
+        if (!swaps.length) return;
+        position--;
+        if (swaps.pop()) swap();
+      },
+      result() { return [...order]; },
+    };
+  }
+
   function faceOff(ids) {
     const ordered = ids.slice(0, 1);
     const history = [];
@@ -1727,7 +1754,7 @@ const Ranking = (() => {
     return result;
   }
 
-  return { groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
+  return { neighborReview, groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
 })();
 
 if (typeof module === 'object') module.exports = Ranking;
@@ -2595,6 +2622,8 @@ function laneCanvas(year, board, lens, picks) {
         tools.append(button('Double feature', () => movieNightDialog(ranked.map(item => picks.get(item.id))), 'small'));
       }
       tools.append(button('Countdown', () => countdownDialog(board, ranked, heading), 'small'));
+      tools.append(button('Review neighbors', () => neighborDialog(board, lens, ranked, heading, filtered),
+        'small', 'Review neighbors in ' + heading));
       tools.append(button('Face-off', () => faceOffDialog(board, lens, ranked), 'small', `Face-off for ${heading}`));
     }
     const noun = model.isTripBoard(board) ? 'trip' : 'pick';
@@ -4253,6 +4282,61 @@ function groupBallotDialog(page) {
   }
   panel.body.addEventListener('change', refresh);
   panel.open(files);
+}
+
+function neighborDialog(board, lens, ranked, heading, filtered) {
+  const ids = ranked.map(item => item.id);
+  const picks = new Map(board.picks.map(pick => [pick.id, pick]));
+  const start = input('number', '1', { min: 1, max: ids.length - 1, required: true });
+  const panel = makeDialog('Review neighbors', heading + ' · Choose which pick comes first, then compare the next pair.' +
+    (filtered ? ' Positions refer to matching picks. Hidden picks keep their slots.' : ''));
+  const progress = element('p', '', 'form-help');
+  progress.setAttribute('role', 'status');
+  const stage = element('div', undefined, 'faceoff');
+  const preview = element('details', undefined, 'comparison-card');
+  preview.append(element('summary', 'Preview changes'));
+  let game = Ranking.neighborReview(ids);
+  const undo = button('Undo choice', () => { game.undo(); draw(); }, 'quiet');
+  const skip = button('Skip pair', () => { game.decide(false); draw(); }, 'small');
+  const apply = button('Apply changes', () => {
+    editRanking(board, lens, () => model.reorderSubset(board, lens, ids, game.result()));
+    dialog.close();
+    changed('Neighbor review applied.', '.board-title');
+  }, 'primary');
+  function draw() {
+    stage.replaceChildren();
+    const pair = game.pair;
+    progress.textContent = pair ? 'Positions ' + (game.position + 1) + ' and ' + (game.position + 2) + ' of ' + ids.length :
+      'End of list. Review your changes before applying.';
+    if (pair) {
+      pair.forEach((id, index) => {
+        stage.append(button(pickDescription(picks.get(id)), () => {
+          game.decide(index === 1);
+          draw();
+        }, 'faceoff-choice'));
+      });
+    }
+    undo.disabled = !game.canUndo;
+    skip.disabled = !pair;
+    start.disabled = game.canUndo;
+    const updates = element('ul');
+    game.result().forEach((id, index) => {
+      if (id !== ids[index]) updates.append(element('li', '#' + (index + 1) + ' · ' + pickDescription(picks.get(id))));
+    });
+    preview.querySelector('ul')?.remove();
+    preview.append(updates);
+    preview.hidden = apply.disabled = !updates.childElementCount;
+    (stage.firstElementChild ?? (apply.disabled ? undo : apply)).focus();
+  }
+  start.addEventListener('change', () => {
+    if (!start.reportValidity()) return;
+    game = Ranking.neighborReview(ids, start.valueAsNumber - 1);
+    draw();
+  });
+  panel.body.append(field('Starting position', start), progress, stage, preview);
+  panel.footer.append(apply, undo, skip, button('Cancel', () => dialog.close(), 'quiet'));
+  draw();
+  panel.open(start);
 }
 </script>
 </body>

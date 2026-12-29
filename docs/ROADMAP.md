@@ -160,3 +160,4 @@ Offline Chrome with a fictional archive verified touch reorder followed by Escap
 - [x] Open pending rankings from a year-wide inbox with separate list counts and unranked filtering.
 - [x] Compare multiple local ballots using shared picks, explicit individual votes, equal weighting and duplicate warnings. Independent friend testing remains open.
 - [x] Protect unreadable drafts from automatic replacement. Original text download, cancellation, competing tabs and explicit recovery verified offline.
+- [x] Review neighboring positions starting anywhere in a ranked list, with skip, undo and preview before applying. Offline Chrome checked filtered slot preservation and exact undo.

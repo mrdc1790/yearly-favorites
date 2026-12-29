@@ -168,3 +168,7 @@ The result uses lists present on every ballot. Picks must match uniquely by titl
 ## Recover an unreadable browser draft
 
 If the draft is damaged or uses a newer format, **Download original draft** saves its text privately. Keep the original and try a compatible version of the app. Automatic saving pauses until you have opened or created a replacement archive. Check its contents and download a separate backup, then choose **Replace with current archive** and confirm. A change in another tab blocks replacement. Save the archive in your current tab before reloading.
+
+## Review neighboring positions
+
+Choose **Review neighbors** on a ranked list with two or more ranked picks. Start at the position you want to reconsider. Choose the pick that belongs higher, or skip the pair. The next comparison uses the lower pick and its next neighbor. Use **Undo choice** to go back. Expand **Preview changes** and apply when ready. Filtered review keeps hidden positions fixed. Cancel discards all choices.

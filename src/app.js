@@ -638,6 +638,8 @@ function laneCanvas(year, board, lens, picks) {
         tools.append(button('Double feature', () => movieNightDialog(ranked.map(item => picks.get(item.id))), 'small'));
       }
       tools.append(button('Countdown', () => countdownDialog(board, ranked, heading), 'small'));
+      tools.append(button('Review neighbors', () => neighborDialog(board, lens, ranked, heading, filtered),
+        'small', 'Review neighbors in ' + heading));
       tools.append(button('Face-off', () => faceOffDialog(board, lens, ranked), 'small', `Face-off for ${heading}`));
     }
     const noun = model.isTripBoard(board) ? 'trip' : 'pick';

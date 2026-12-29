@@ -812,3 +812,58 @@ function groupBallotDialog(page) {
   panel.body.addEventListener('change', refresh);
   panel.open(files);
 }
+
+function neighborDialog(board, lens, ranked, heading, filtered) {
+  const ids = ranked.map(item => item.id);
+  const picks = new Map(board.picks.map(pick => [pick.id, pick]));
+  const start = input('number', '1', { min: 1, max: ids.length - 1, required: true });
+  const panel = makeDialog('Review neighbors', heading + ' · Choose which pick comes first, then compare the next pair.' +
+    (filtered ? ' Positions refer to matching picks. Hidden picks keep their slots.' : ''));
+  const progress = element('p', '', 'form-help');
+  progress.setAttribute('role', 'status');
+  const stage = element('div', undefined, 'faceoff');
+  const preview = element('details', undefined, 'comparison-card');
+  preview.append(element('summary', 'Preview changes'));
+  let game = Ranking.neighborReview(ids);
+  const undo = button('Undo choice', () => { game.undo(); draw(); }, 'quiet');
+  const skip = button('Skip pair', () => { game.decide(false); draw(); }, 'small');
+  const apply = button('Apply changes', () => {
+    editRanking(board, lens, () => model.reorderSubset(board, lens, ids, game.result()));
+    dialog.close();
+    changed('Neighbor review applied.', '.board-title');
+  }, 'primary');
+  function draw() {
+    stage.replaceChildren();
+    const pair = game.pair;
+    progress.textContent = pair ? 'Positions ' + (game.position + 1) + ' and ' + (game.position + 2) + ' of ' + ids.length :
+      'End of list. Review your changes before applying.';
+    if (pair) {
+      pair.forEach((id, index) => {
+        stage.append(button(pickDescription(picks.get(id)), () => {
+          game.decide(index === 1);
+          draw();
+        }, 'faceoff-choice'));
+      });
+    }
+    undo.disabled = !game.canUndo;
+    skip.disabled = !pair;
+    start.disabled = game.canUndo;
+    const updates = element('ul');
+    game.result().forEach((id, index) => {
+      if (id !== ids[index]) updates.append(element('li', '#' + (index + 1) + ' · ' + pickDescription(picks.get(id))));
+    });
+    preview.querySelector('ul')?.remove();
+    preview.append(updates);
+    preview.hidden = apply.disabled = !updates.childElementCount;
+    (stage.firstElementChild ?? (apply.disabled ? undo : apply)).focus();
+  }
+  start.addEventListener('change', () => {
+    if (!start.reportValidity()) return;
+    game = Ranking.neighborReview(ids, start.valueAsNumber - 1);
+    draw();
+  });
+  panel.body.append(field('Starting position', start), progress, stage, preview);
+  panel.footer.append(apply, undo, skip, button('Cancel', () => dialog.close(), 'quiet'));
+  draw();
+  panel.open(start);
+}

@@ -419,3 +419,21 @@ test('group rankings average full positions, preserve ties and exclude uncertain
   assert.throws(() => ranking.groupResults([first]), /at least two/);
   assert.deepEqual(ranking.groupResults([first, { ...next, lists: [{ ...next.lists[0], lens: 'origin' }] }]), []);
 });
+
+test('neighbor review starts at a selected slot and rolls back skips and adjacent moves', () => {
+  const original = [1, 2, 3, 4];
+  const review = ranking.neighborReview(original, 1);
+  assert.deepEqual(review.pair, [2, 3]);
+  review.decide(true);
+  assert.deepEqual(review.pair, [2, 4]);
+  review.decide(false);
+  assert.equal(review.pair, null);
+  review.undo();
+  review.decide(true);
+  assert.deepEqual(review.result(), [1, 3, 4, 2]);
+  review.undo();
+  review.undo();
+  assert.deepEqual(review.result(), original);
+  assert.equal(review.canUndo, false);
+  assert.throws(() => ranking.neighborReview(original, 3), /pair/);
+});
