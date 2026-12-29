@@ -140,3 +140,7 @@ The comparison uses complete ranked lists even if the board is filtered. “Only
 ## Print a yearbook
 
 Open a year or All-time and select **Print yearbook**. Check the lists to include, choose five, ten or all ranked entries per list, and preview the result. Tiers use their displayed order. Credits are opt-in. Check titles for personal details and disable browser headers and footers to omit local paths. Choose **Print or save PDF** and select the destination in the system dialog.
+
+## Reuse an ordered list
+
+Add a pick and expand **Ranking inside this card**. Under **Reuse a ranking from this category**, select an existing list from a board with the same name and date type, then choose **Copy entries**. Edit the copied titles and ranking name before saving. Only the ranking name and ordered entries carry over. The new pick starts unranked. Future edits are independent.

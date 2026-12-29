@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-oG4a8Po2NMx007Lgwi20GoHw/iGygdgWDyW0qDzl+C8=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-RhGzTQ09Tsl8RWKeuSmE12bErSUngQoXaaK+2TYyrqE=' 'sha256-bfyJmaKVYVXsl6cA2qFEIMnXVH3HH5sO6sdhCO47YjI='; style-src 'sha256-HXyTCrlu8UzXqT6NV61g9FSWc8IB3kgOea1ttFise5U='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-oG4a8Po2NMx007Lgwi20GoHw/iGygdgWDyW0qDzl+C8=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-gTZgMQ/gmil/RG3tti4A57GnNpa8CLTyrWHJaWwTwDA=' 'sha256-bfyJmaKVYVXsl6cA2qFEIMnXVH3HH5sO6sdhCO47YjI='; style-src 'sha256-HXyTCrlu8UzXqT6NV61g9FSWc8IB3kgOea1ttFise5U='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -2995,6 +2995,33 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
   ranking.append(element('summary', 'Ranking inside this card'), field('Ranking name', rankingName),
     field('Entries, one per line from first to last', rankingEntries));
   const allTime = year.year === null;
+  if (!pick) {
+    const sources = [];
+    for (const page of [...archive.years, archive.allTime].filter(Boolean)) {
+      for (const source of page.boards) {
+        if (source.kind !== board.kind || model.key(source.name) !== model.key(board.name)) continue;
+        for (const item of source.picks) {
+          if (item.ranking) sources.push([page.year ?? 'All-time', item]);
+        }
+      }
+    }
+    if (sources.length) {
+      const choices = sources.map(([scope, item], i) => [String(i), scope + ' · ' + pickDescription(item) +
+        ' · ' + item.ranking.name + ' (' + item.ranking.entries.length + ')']);
+      const sourceList = select([['', 'Choose a saved ranking'], ...choices], '');
+      const copy = button('Copy entries', () => {
+        const saved = sources[sourceList.selectedIndex - 1][1].ranking;
+        if ((rankingEntries.value.trim() || rankingName.value.trim()) &&
+            !confirm('Replace the ranking name and entries in this draft?')) return;
+        rankingName.value = saved.name;
+        rankingEntries.value = saved.entries.join('\n');
+        rankingEntries.focus();
+      }, 'small');
+      copy.disabled = true;
+      sourceList.addEventListener('change', () => { copy.disabled = !sourceList.value; });
+      ranking.append(field('Reuse a ranking from this category', sourceList), copy);
+    }
+  }
   const hasTvScore = pick?.tvScores || ['tv', 'tv show', 'tv shows', 'television'].includes(model.key(board.name));
   const rating = hasTvScore ? tvScoreEditor(pick) : null;
   const experienced = dateInput(pick?.experiencedYear ?? (!pick && (fromLens === 'experienced' || selection.newOnly) ? year.year : null), year.year);

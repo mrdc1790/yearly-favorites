@@ -1135,6 +1135,33 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
   ranking.append(element('summary', 'Ranking inside this card'), field('Ranking name', rankingName),
     field('Entries, one per line from first to last', rankingEntries));
   const allTime = year.year === null;
+  if (!pick) {
+    const sources = [];
+    for (const page of [...archive.years, archive.allTime].filter(Boolean)) {
+      for (const source of page.boards) {
+        if (source.kind !== board.kind || model.key(source.name) !== model.key(board.name)) continue;
+        for (const item of source.picks) {
+          if (item.ranking) sources.push([page.year ?? 'All-time', item]);
+        }
+      }
+    }
+    if (sources.length) {
+      const choices = sources.map(([scope, item], i) => [String(i), scope + ' · ' + pickDescription(item) +
+        ' · ' + item.ranking.name + ' (' + item.ranking.entries.length + ')']);
+      const sourceList = select([['', 'Choose a saved ranking'], ...choices], '');
+      const copy = button('Copy entries', () => {
+        const saved = sources[sourceList.selectedIndex - 1][1].ranking;
+        if ((rankingEntries.value.trim() || rankingName.value.trim()) &&
+            !confirm('Replace the ranking name and entries in this draft?')) return;
+        rankingName.value = saved.name;
+        rankingEntries.value = saved.entries.join('\n');
+        rankingEntries.focus();
+      }, 'small');
+      copy.disabled = true;
+      sourceList.addEventListener('change', () => { copy.disabled = !sourceList.value; });
+      ranking.append(field('Reuse a ranking from this category', sourceList), copy);
+    }
+  }
   const hasTvScore = pick?.tvScores || ['tv', 'tv show', 'tv shows', 'television'].includes(model.key(board.name));
   const rating = hasTvScore ? tvScoreEditor(pick) : null;
   const experienced = dateInput(pick?.experiencedYear ?? (!pick && (fromLens === 'experienced' || selection.newOnly) ? year.year : null), year.year);

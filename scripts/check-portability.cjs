@@ -188,6 +188,34 @@ async function check() {
     assert.match(await page.locator('.lane-header p').first().innerText(), /0 of 14/);
     await search.fill('');
     const baseline = await draft();
+    await page.getByRole('button', { name: /Add pick to Read/ }).first().tap();
+    await page.locator('.card-ranking-editor summary').tap();
+    await page.getByLabel('Reuse a ranking from this category').selectOption('0');
+    await tap('Copy entries');
+    assert.equal(await page.getByLabel('Ranking name').inputValue(), 'Chapters');
+    const nested = page.getByLabel('Entries, one per line from first to last');
+    assert.equal(await nested.inputValue(), 'Two\nOne\nThree');
+    await nested.fill('Only copy');
+    await tap('Cancel');
+    await page.getByRole('button', { name: /Add pick to Read/ }).first().tap();
+    await page.getByLabel('Pick title').fill('Fictional sequel');
+    await page.locator('.card-ranking-editor summary').tap();
+    await page.getByLabel('Reuse a ranking from this category').selectOption('0');
+    await tap('Copy entries');
+    await nested.fill('Three\nTwo');
+    await tap('Save pick');
+    const copied = model.readArchive(await draft()).years[0].boards[0];
+    assert.deepEqual(copied.picks[1], list.picks[1]);
+    assert.deepEqual(copied.picks.at(-1).ranking.entries, ['Three', 'Two']);
+    assert.equal(copied.picks.at(-1).rating, undefined);
+    assert.equal(copied.picks.at(-1).mediaOrigin, undefined);
+    assert.equal(copied.lists.experienced.at(-1).tier, model.unranked);
+    await page.setInputFiles('#archive-file', {
+      name: 'restore.json', mimeType: 'application/json', buffer: Buffer.from(baseline),
+    });
+    await tap('Replace archive');
+    await page.locator('#board-nav').getByRole('button', { name: 'Books', exact: true }).tap();
+    assert.equal(await draft(), baseline);
     await tap('Rank several');
     await tap('Select all');
     await tap('Cancel');
