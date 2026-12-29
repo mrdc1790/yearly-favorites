@@ -546,11 +546,12 @@ const BoardModel = (() => {
     return pick.runtimeMinutes < 30 ? 'ep' : 'album';
   }
 
-  function filteredList(board, lens, { unrankedOnly = false, releaseFilter = '', genre = '', albumSection = '', companion = '', newOnly = false, year } = {}) {
+  function filteredList(board, lens, { search = '', unrankedOnly = false, releaseFilter = '', genre = '', albumSection = '', companion = '', newOnly = false, year } = {}) {
     const picks = new Map(board.picks.map(pick => [pick.id, pick]));
     return orderedList(board, lens).filter(({ id, tier }) => {
       if (unrankedOnly && tier !== unranked) return false;
       const pick = picks.get(id);
+      if (search && ![pick.title, pick.credit, pick.context].some(value => value && key(value).includes(key(search)))) return false;
       return (!genre || pick.genres?.some(tag => key(tag) === genre)) &&
         (!releaseFilter || releaseKind(pick) === releaseFilter) &&
         albumMatches(pick, albumSection) &&

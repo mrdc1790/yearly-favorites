@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-bQwRC2OTLxTOHP3yHBwIxZGZcs+++ezDvRTN/bTMnU4=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-oG4a8Po2NMx007Lgwi20GoHw/iGygdgWDyW0qDzl+C8=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-C7ebWrtpkLyrSeAA77I2dIaviK2lNkdD9DUBRCkT7p0=' 'sha256-zTWSLU776TcgRgb+IJNGAd9rZfCPCY3Pg3dAfpqDCQk='; style-src 'sha256-S1BHpLgUnxZ/snD7HoanVmBg8eX7x93YBnTRJP/QXzw='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-oG4a8Po2NMx007Lgwi20GoHw/iGygdgWDyW0qDzl+C8=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-Y7+zxk8LZA0nIir8/ww8k/Zculq57FTH6luT4cxbBOc=' 'sha256-vRdtkv83n7FOCilDrb+zSngIh1FlIcyAouQKGwd/H80='; style-src 'sha256-S1BHpLgUnxZ/snD7HoanVmBg8eX7x93YBnTRJP/QXzw='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -1184,11 +1184,12 @@ const BoardModel = (() => {
     return pick.runtimeMinutes < 30 ? 'ep' : 'album';
   }
 
-  function filteredList(board, lens, { unrankedOnly = false, releaseFilter = '', genre = '', albumSection = '', companion = '', newOnly = false, year } = {}) {
+  function filteredList(board, lens, { search = '', unrankedOnly = false, releaseFilter = '', genre = '', albumSection = '', companion = '', newOnly = false, year } = {}) {
     const picks = new Map(board.picks.map(pick => [pick.id, pick]));
     return orderedList(board, lens).filter(({ id, tier }) => {
       if (unrankedOnly && tier !== unranked) return false;
       const pick = picks.get(id);
+      if (search && ![pick.title, pick.credit, pick.context].some(value => value && key(value).includes(key(search)))) return false;
       return (!genre || pick.genres?.some(tag => key(tag) === genre)) &&
         (!releaseFilter || releaseKind(pick) === releaseFilter) &&
         albumMatches(pick, albumSection) &&
@@ -2390,6 +2391,16 @@ function boardCanvas(year, board) {
     }, 'small');
     toggle.id = 'unranked-only';
     toggle.setAttribute('aria-pressed', String(Boolean(selection.unrankedOnly)));
+    const search = input('search', selection.search ?? '', { placeholder: 'Title, credit or context' });
+    const count = element('span', '', 'form-help');
+    count.setAttribute('role', 'status');
+    function updateMatches() {
+      selection.search = model.key(search.value);
+      lanes.replaceChildren(...shown.map(lens => laneCanvas(year, board, lens, picks)));
+      count.textContent = selection.search ? [...lanes.querySelectorAll('.lane-header p')].map(node => node.textContent).join(' · ') : '';
+    }
+    search.addEventListener('input', updateMatches);
+    filters.append(field('Search picks', search), count);
     filters.append(toggle);
   }
   const shown = activeLenses.filter(lens => selection.view === 'both' || selection.view === lens);
@@ -2413,7 +2424,7 @@ function laneCanvas(year, board, lens, picks) {
   lane.setAttribute('aria-label', heading);
   const bar = element('div', undefined, 'lane-header');
   const labels = element('div');
-  const filtered = Boolean(selection.unrankedOnly || selection.releaseFilter || selection.genre || selection.newOnly || selection.albumSection || selection.companion);
+  const filtered = Boolean(selection.search || selection.unrankedOnly || selection.releaseFilter || selection.genre || selection.newOnly || selection.albumSection || selection.companion);
   const placements = filtered ? model.filteredList(board, lens, { ...selection, year: year.year }) : board.lists[lens];
   const ranked = placements.filter(item => item.tier !== model.unranked);
   const pending = placements.filter(item => item.tier === model.unranked);
@@ -3455,11 +3466,16 @@ function faceOffDialog(board, lens, placements) {
 function shareBallotDialog(page) {
   const name = input('text', '', { maxLength: 80, placeholder: 'Optional' });
   const ballot = Ranking.ballot(page, '');
+  const includeCredit = input('checkbox', '', { checked: true });
+  const includeContext = input('checkbox', '', { checked: false });
+  function sharedEntry(pick) {
+    return { ...pick, credit: includeCredit.checked ? pick.credit : '', context: includeContext.checked ? pick.context : '' };
+  }
   const choicesByList = new Map();
   const panel = makeDialog('Share ballot',
-    'Choose ranked lists to share. The file includes the year or all-time scope, board names, titles, credits, context, and ranks or tiers. Check the preview for personal details.',
+    'Choose ranked lists to share. The file includes the year or all-time scope, board names, titles, ranks or tiers and selected details. Hidden details can affect matching. Check the preview for personal details.',
     'Download ballot', () => {
-      const lists = ballot.lists.filter(list => choicesByList.get(list).check.checked);
+      const lists = ballot.lists.filter(list => choicesByList.get(list).check.checked).map(list => ({ ...list, entries: list.entries.map(sharedEntry) }));
       const text = Ranking.writeBallot({ ...ballot, name: name.value.trim(), lists });
       download(`favorites-${page.year ?? 'all-time'}.ballot.json`, text, 'application/json');
       dialog.close();
@@ -3503,16 +3519,25 @@ function shareBallotDialog(page) {
       label.append(check, element('span', `${heading} (${list.entries.length})`));
       choices.append(label);
       const section = element('section');
-      const entries = element('ul');
-      for (const [index, pick] of list.entries.entries()) {
-        entries.append(element('li', `${pick.tier ?? '#' + (index + 1)} · ${pickDescription(pick)}`));
-      }
-      section.append(element('h3', heading), entries);
+      section.append(element('h3', heading), element('ul'));
       preview.append(section);
       choicesByList.set(list, { check, section });
       check.addEventListener('change', update);
     }
-    panel.body.append(choices, feedback, preview);
+    const detailOptions = element('fieldset', undefined, 'ballot-choices');
+    detailOptions.append(element('legend', 'Details to share'), field('Include credits', includeCredit), field('Include context', includeContext));
+    function refreshPreview() {
+      for (const [list, { section }] of choicesByList) {
+        const entries = element('ul');
+        for (const [index, pick] of list.entries.entries()) {
+          entries.append(element('li', (pick.tier ?? '#' + (index + 1)) + ' · ' + pickDescription(sharedEntry(pick))));
+        }
+        section.querySelector('ul').replaceWith(entries);
+      }
+    }
+    detailOptions.addEventListener('change', refreshPreview);
+    panel.body.append(choices, detailOptions, feedback, preview);
+    refreshPreview();
     update();
   } else {
     submit.disabled = true;

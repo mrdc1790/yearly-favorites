@@ -199,11 +199,16 @@ function faceOffDialog(board, lens, placements) {
 function shareBallotDialog(page) {
   const name = input('text', '', { maxLength: 80, placeholder: 'Optional' });
   const ballot = Ranking.ballot(page, '');
+  const includeCredit = input('checkbox', '', { checked: true });
+  const includeContext = input('checkbox', '', { checked: false });
+  function sharedEntry(pick) {
+    return { ...pick, credit: includeCredit.checked ? pick.credit : '', context: includeContext.checked ? pick.context : '' };
+  }
   const choicesByList = new Map();
   const panel = makeDialog('Share ballot',
-    'Choose ranked lists to share. The file includes the year or all-time scope, board names, titles, credits, context, and ranks or tiers. Check the preview for personal details.',
+    'Choose ranked lists to share. The file includes the year or all-time scope, board names, titles, ranks or tiers and selected details. Hidden details can affect matching. Check the preview for personal details.',
     'Download ballot', () => {
-      const lists = ballot.lists.filter(list => choicesByList.get(list).check.checked);
+      const lists = ballot.lists.filter(list => choicesByList.get(list).check.checked).map(list => ({ ...list, entries: list.entries.map(sharedEntry) }));
       const text = Ranking.writeBallot({ ...ballot, name: name.value.trim(), lists });
       download(`favorites-${page.year ?? 'all-time'}.ballot.json`, text, 'application/json');
       dialog.close();
@@ -247,16 +252,25 @@ function shareBallotDialog(page) {
       label.append(check, element('span', `${heading} (${list.entries.length})`));
       choices.append(label);
       const section = element('section');
-      const entries = element('ul');
-      for (const [index, pick] of list.entries.entries()) {
-        entries.append(element('li', `${pick.tier ?? '#' + (index + 1)} · ${pickDescription(pick)}`));
-      }
-      section.append(element('h3', heading), entries);
+      section.append(element('h3', heading), element('ul'));
       preview.append(section);
       choicesByList.set(list, { check, section });
       check.addEventListener('change', update);
     }
-    panel.body.append(choices, feedback, preview);
+    const detailOptions = element('fieldset', undefined, 'ballot-choices');
+    detailOptions.append(element('legend', 'Details to share'), field('Include credits', includeCredit), field('Include context', includeContext));
+    function refreshPreview() {
+      for (const [list, { section }] of choicesByList) {
+        const entries = element('ul');
+        for (const [index, pick] of list.entries.entries()) {
+          entries.append(element('li', (pick.tier ?? '#' + (index + 1)) + ' · ' + pickDescription(sharedEntry(pick))));
+        }
+        section.querySelector('ul').replaceWith(entries);
+      }
+    }
+    detailOptions.addEventListener('change', refreshPreview);
+    panel.body.append(choices, detailOptions, feedback, preview);
+    refreshPreview();
     update();
   } else {
     submit.disabled = true;

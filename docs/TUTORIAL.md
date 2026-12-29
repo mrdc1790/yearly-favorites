@@ -82,12 +82,14 @@ selected each time you open the dialog. Choose **Clear selection** and
 check only the list you want, such as Movies · Watched. You can leave
 Released out even when the same movie appears on both lists.
 
-Expand the preview to review titles, credits and context. Check for personal
+Credits start selected and context starts hidden. Match the same sharing choices with your friend because matching uses title, credit and context. Expand the preview to inspect selected details. Check for personal
 details in those fields and in your optional display name. Choose **Download
 ballot** and send that file to your friend. They can open it in **Compare
 ballots**. If the file exceeds 4 MB, share smaller groups of lists.
 
 ## Rank and reuse a board
+
+Search picks by title, credit or context. Search combines with Unranked only and other filters. Clear the search box to restore the full filtered view.
 
 - Use the arrow buttons or drag the rank tiles to reorder a list. On a ranked list, select a rank number to move the pick directly to a position. With filters on, the position is among matching picks and other picks keep their slots. **Face-off** asks you to choose between pairs and lets you review the new order before applying it. Use **Board settings** to switch to S–D tiers.
 - On a pick, expand **Ranking inside this card** to add a named list such as Seasons or Tracks. Open the saved list and choose **Reorder entries** to move titles with the arrow buttons. Choose **Save order** to apply the changes. The card keeps its place in the main ranking.
@@ -102,7 +104,7 @@ Use Letterboxd's diary date first for movie watch years. The watched and ratings
 | --- | --- |
 | **Download backup** | A complete, restorable copy of your years, all-time rankings, notes, and templates. The app shows when you make changes or start a download. Check your downloads and keep a dated copy somewhere private. |
 | **Open backup** | Restore the JSON archive on a new device or browser. Check that the year and a few cards appear after opening it. |
-| **Share ballot** | Send friends the current page's display name (optional), year or all-time scope, board names, titles, ranks or tiers, credits, and context. The preview shows the lists that will be included. Notes, scores, source IDs and links, and structured trip dates and companions are omitted. Text typed into a shared field can still identify a person, venue, or destination. |
+| **Share ballot** | Send friends the current page's display name (optional), year or all-time scope, board names, titles, ranks or tiers, and optional credits and context. The preview shows the lists that will be included. Notes, scores, source IDs and links, and structured trip dates and companions are omitted. Text typed into a shared field can still identify a person, venue, or destination. |
 | **Compare ballots** | Compare your selected page with a friend's ballot. Shared picks match on board, list, title, credit and context. Repeated matches appear separately so you can distinguish editions or visits. The preview shows the first ten from each side and compares the full lists. |
 | **Export Markdown** | A readable copy of the current page, including notes and trip details. Review it before sharing. |
 | **Save as template** | Reuse board names and settings for next year. A template download includes the template name and board names. Review both for personal details. |

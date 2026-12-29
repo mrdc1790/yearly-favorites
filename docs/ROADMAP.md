@@ -152,3 +152,4 @@ Use fictional public fixtures, preserve backward-compatible archives, require ex
 ### Nested ranking validation
 
 Offline Chrome with a fictional archive verified touch reorder followed by Escape, unchanged draft, keyboard reorder, live position text and exact backup restoration including ratings. Narrow layouts wrap long entries and stack controls. Physical phone and screen reader checks remain open.
+- [x] Search visible picks by title, credit or context and select credit and context independently in ballot previews and downloads. Independent exchange observation remains open.

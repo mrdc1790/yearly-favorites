@@ -26,15 +26,32 @@ async function checkBallot(page, tap, draft) {
   const preview = await page.locator('.ballot-preview').innerText();
   assert.match(preview, /Fictional Harbor/);
   assert.doesNotMatch(preview, /Fictional Hills/);
+  assert.match(preview, /Fictional writer/);
+  assert.doesNotMatch(preview, /Private location/);
+  await page.getByLabel('Include context').check();
+  assert.match(await page.locator('.ballot-preview').innerText(), /Private location/);
+  await page.getByLabel('Include credits').uncheck();
+  assert.doesNotMatch(await page.locator('.ballot-preview').innerText(), /Fictional writer/);
+  await page.getByLabel('Include credits').check();
+  await page.getByLabel('Include context').uncheck();
   const path = await downloaded(page, () => download.tap());
   const ballot = ranking.readBallot(await readFile(path, 'utf8'));
   assert.deepEqual(ballot.lists.map(list => list.lens), ['origin']);
   assert.deepEqual(ballot.lists[0].entries.map(pick => pick.title), ['Fictional Harbor']);
+  assert.equal(ballot.lists[0].entries[0].context, '');
+  assert.equal(ballot.lists[0].entries[0].credit, 'Fictional writer');
   await tap('Compare ballots');
   const file = page.locator('dialog input[type=file]');
   await file.setInputFiles(path);
-  await page.locator('.shared-picks li').waitFor();
-  assert.match(await page.locator('dialog [role=status]').innerText(), /1 of 2/);
+  await page.locator('dialog [role=status]').getByText(/0 of 2/).waitFor();
+  await tap('Done');
+  await tap('Share ballot');
+  await page.getByLabel('Include context').check();
+  const full = await downloaded(page, () => download.tap());
+  await tap('Compare ballots');
+  await file.setInputFiles(full);
+  await page.locator('.shared-picks').first().waitFor();
+  assert.match(await page.locator('dialog [role=status]').innerText(), /2 of 2/);
   assert.ok(await file.evaluate(input => input === document.activeElement));
   await tap('Done');
   assert.equal(await draft(), before);
@@ -120,6 +137,8 @@ async function check() {
     assert.deepEqual(model.readArchive(await draft()), updated);
 
     // Give one book a second placement to check the list boundary on export.
+    books.picks[0].credit = 'Fictional writer';
+    books.picks[0].context = 'Private location';
     books.picks[0].originYear = 2026;
     books.lists.origin.push({ id: books.picks[0].id, tier: 'S' });
     await page.setInputFiles('#archive-file', {
@@ -138,6 +157,13 @@ async function check() {
     });
     await tap('Replace archive');
     await page.locator('#board-nav').getByRole('button', { name: 'Books', exact: true }).tap();
+    const search = page.getByLabel('Search picks');
+    await search.fill('  NOVEL 13 ');
+    assert.equal(await page.getByRole('button', { name: 'Rank several' }).count(), 0);
+    assert.match(await page.locator('.lane-header p').first().innerText(), /1 of 14/);
+    await search.fill('Private detail');
+    assert.match(await page.locator('.lane-header p').first().innerText(), /0 of 14/);
+    await search.fill('');
     const baseline = await draft();
     await tap('Rank several');
     await tap('Select all');

@@ -544,6 +544,16 @@ function boardCanvas(year, board) {
     }, 'small');
     toggle.id = 'unranked-only';
     toggle.setAttribute('aria-pressed', String(Boolean(selection.unrankedOnly)));
+    const search = input('search', selection.search ?? '', { placeholder: 'Title, credit or context' });
+    const count = element('span', '', 'form-help');
+    count.setAttribute('role', 'status');
+    function updateMatches() {
+      selection.search = model.key(search.value);
+      lanes.replaceChildren(...shown.map(lens => laneCanvas(year, board, lens, picks)));
+      count.textContent = selection.search ? [...lanes.querySelectorAll('.lane-header p')].map(node => node.textContent).join(' · ') : '';
+    }
+    search.addEventListener('input', updateMatches);
+    filters.append(field('Search picks', search), count);
     filters.append(toggle);
   }
   const shown = activeLenses.filter(lens => selection.view === 'both' || selection.view === lens);
@@ -567,7 +577,7 @@ function laneCanvas(year, board, lens, picks) {
   lane.setAttribute('aria-label', heading);
   const bar = element('div', undefined, 'lane-header');
   const labels = element('div');
-  const filtered = Boolean(selection.unrankedOnly || selection.releaseFilter || selection.genre || selection.newOnly || selection.albumSection || selection.companion);
+  const filtered = Boolean(selection.search || selection.unrankedOnly || selection.releaseFilter || selection.genre || selection.newOnly || selection.albumSection || selection.companion);
   const placements = filtered ? model.filteredList(board, lens, { ...selection, year: year.year }) : board.lists[lens];
   const ranked = placements.filter(item => item.tier !== model.unranked);
   const pending = placements.filter(item => item.tier === model.unranked);
