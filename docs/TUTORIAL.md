@@ -108,3 +108,9 @@ Use Letterboxd's diary date first for movie watch years. The watched and ratings
 | **Save as template** | Reuse board names and settings for next year. A template download includes the template name and board names. Review both for personal details. |
 
 Backups and other downloads are ordinary files. The browser draft is also unencrypted, so use a private browser profile on a shared device. To remove a draft, first keep a backup, then clear the relevant browser storage and close other open copies of the app. Copies of exported files stay wherever you downloaded, synced, or shared them. When you choose a Spotify link, it opens Spotify in a new tab.
+
+## Finish and present a ranked list
+
+Clear filters to use **Review Top 10** with at least ten ranked picks and a challenger. Choose #8–10 and compare with #11–12 or nominate up to two unranked picks. Check the preview before swapping. An unranked challenger sends the displaced pick to Unranked. Cancel discards the preview.
+
+Choose **Countdown** on a ranked list with at least two visible ranked picks. Filters narrow the countdown. Choose a length and start before handing over the screen. **Guess the podium** lets a friend choose three distinct titles from the shuffled selection first. Tap Reveal or press Right Arrow to advance. Finish returns to your private board. Guesses last only for this round.

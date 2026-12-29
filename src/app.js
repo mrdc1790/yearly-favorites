@@ -555,6 +555,10 @@ function laneCanvas(year, board, lens, picks) {
       tools.append(button('From my years', () => allTimeCandidatesDialog(board), 'small'));
     }
     if (board.format === 'ranked' && ranked.length > 1) {
+      if (!filtered && ranked.length >= 10 && (ranked.length > 10 || pending.length)) {
+        tools.append(button('Review Top 10', () => cutoffDialog(board, lens, ranked, pending), 'small'));
+      }
+      tools.append(button('Countdown', () => countdownDialog(board, ranked, heading), 'small'));
       tools.append(button('Face-off', () => faceOffDialog(board, lens, ranked), 'small', `Face-off for ${heading}`));
     }
     const noun = model.isTripBoard(board) ? 'trip' : 'pick';

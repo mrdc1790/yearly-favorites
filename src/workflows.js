@@ -337,3 +337,127 @@ function compareBallotDialog(page) {
   });
   panel.open(file);
 }
+
+function titleLabels(board) {
+  return new Map(board.picks.map(pick => [
+    pick.id, [pick.title || 'Untitled', pick.originYear].filter(Boolean).join(' · '),
+  ]));
+}
+
+function cutoffDialog(board, lens, ranked, pending) {
+  const labels = titleLabels(board);
+  const seats = ranked.slice(7, 10);
+  const outsiders = ranked.slice(10, 12);
+  const seat = select(seats.map(({ id }, i) => [id, '#' + (8 + i) + ' ' + labels.get(id)]), seats[2].id);
+  const challengers = outsiders.map(({ id }, i) => [id, '#' + (11 + i) + ' ' + labels.get(id)]);
+  const choices = pending.map(({ id }) => [id, labels.get(id)]);
+  const extras = choices.slice(0, 2).map(() => select([['', 'Choose an unranked pick'], ...choices], ''));
+  const contender = select([], '');
+  const preview = element('p');
+  preview.setAttribute('role', 'status');
+  const panel = makeDialog('Review Top 10', 'Compare the last three places with the next two picks or nominate unranked challengers.', 'Swap picks', () => {
+    const target = seats.find(item => item.id === Number(seat.value));
+    const rival = [...outsiders, ...pending].find(item => item.id === Number(contender.value));
+    if (!contender.value || !rival) throw new Error('Choose a challenger.');
+    if (rival.tier === model.unranked) {
+      // Exchange the two slots, including their ranked and waiting status.
+      [target.id, rival.id] = [rival.id, target.id];
+    } else {
+      model.reorderSubset(board, lens, [target.id, rival.id], [rival.id, target.id]);
+    }
+    dialog.close();
+    changed('Top 10 updated.', '.board-title');
+  });
+  function refresh() {
+    const previous = contender.value;
+    const options = new Map(challengers.map(([id, label]) => [String(id), label]));
+    for (const extra of extras) {
+      if (extra.value) options.set(extra.value, 'Unranked · ' + labels.get(Number(extra.value)));
+    }
+    contender.replaceChildren();
+    for (const [id, label] of options) contender.add(new Option(label, id));
+    if (options.has(previous)) contender.value = previous;
+    const destination = outsiders.findIndex(item => item.id === Number(contender.value));
+    preview.textContent = contender.value
+      ? labels.get(Number(contender.value)) + ' takes #' + (8 + seat.selectedIndex) + '. ' +
+        labels.get(Number(seat.value)) + ' moves to ' + (destination < 0 ? 'Unranked' : '#' + (11 + destination)) + '.'
+      : 'Nominate a challenger to preview the swap.';
+  }
+  panel.body.append(field('Defending pick', seat));
+  extras.forEach((control, i) => panel.body.append(field('Nominee ' + (i + 1), control)));
+  panel.body.append(field('Challenger', contender), preview);
+  panel.body.addEventListener('change', refresh);
+  refresh();
+  panel.open(seat);
+}
+
+function countdownDialog(board, ranked, heading) {
+  const labels = titleLabels(board);
+  const length = input('number', String(Math.min(10, ranked.length)));
+  length.min = '1';
+  length.max = String(ranked.length);
+  length.required = true;
+  const setup = makeDialog('Countdown', heading + ' · Only titles and release years will appear. Start before handing over the screen.');
+  setup.body.append(field('How many to reveal?', length));
+  setup.footer.append(button('Start countdown', () => start(false), 'primary'));
+  if (ranked.length >= 3) setup.footer.append(button('Guess the podium', () => start(true)));
+  setup.open(length);
+
+  function start(guess) {
+    length.min = guess ? '3' : '1';
+    if (!length.reportValidity()) return;
+    const order = ranked.slice(0, length.valueAsNumber).map(item => item.id);
+    const predictions = [];
+    dialog.classList.add('presenting');
+    dialog.addEventListener('close', () => {
+      dialog.classList.remove('presenting');
+      if (!dialog.open) dialog.replaceChildren();
+    }, { once: true });
+    if (!guess) return reveal(order, predictions);
+    const options = order.slice();
+    for (let i = options.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [options[i], options[j]] = [options[j], options[i]];
+    }
+    const controls = [1, 2, 3].map(() => select([['', 'Choose a pick'], ...options.map(id => [id, labels.get(id)])], ''));
+    const ballot = makeDialog('Guess the podium', 'Predict the top three in order.', 'Lock in guesses', () => {
+      const values = controls.map(control => control.value);
+      if (values.includes('') || new Set(values).size !== 3) throw new Error('Choose three different picks.');
+      predictions.push(...values.map(Number));
+      reveal(order, predictions);
+    });
+    controls.forEach((control, i) => ballot.body.append(field('Your #' + (i + 1), control)));
+    ballot.open(controls[0]);
+  }
+
+  function reveal(order, predictions) {
+    const panel = makeDialog('Countdown', 'Tap Reveal or press the right arrow.');
+    const result = element('div', undefined, 'reveal-result');
+    result.setAttribute('role', 'status');
+    result.setAttribute('aria-atomic', 'true');
+    let remaining = order.length;
+    const next = button('Reveal #' + remaining, advance, 'primary');
+    function advance() {
+      if (!remaining) return;
+      const id = order[--remaining];
+      result.replaceChildren(element('p', '#' + (remaining + 1)), element('h2', labels.get(id)));
+      if (remaining < 3 && predictions.length) {
+        const predicted = predictions.indexOf(id);
+        result.append(element('p', predicted === remaining ? 'Exact match!' :
+          predicted < 0 ? 'Outside your guesses' : 'On your podium at #' + (predicted + 1)));
+      }
+      if (remaining) next.textContent = 'Reveal #' + remaining;
+      else {
+        const done = button('Finish', () => dialog.close(), 'primary');
+        next.replaceWith(done);
+        done.focus();
+      }
+    }
+    panel.body.append(result);
+    panel.footer.append(next);
+    panel.body.parentElement.addEventListener('keydown', event => {
+      if (event.key === 'ArrowRight' && !event.repeat) advance();
+    });
+    panel.open(next);
+  }
+}

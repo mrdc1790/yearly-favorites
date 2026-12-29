@@ -397,3 +397,7 @@ legend { padding: 0 .2rem; color: var(--muted); font-size: .81rem; }
   gap: 8px;
   padding: 6px;
 }
+
+dialog.presenting::backdrop { background: #13111c; }
+.reveal-result { text-align: center; padding: 1rem; overflow-wrap: anywhere; }
+.reveal-result h2 { font-size: clamp(1.5rem, 6vw, 3rem); }

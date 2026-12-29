@@ -121,6 +121,44 @@ async function check() {
     });
     await tap('Replace archive');
     await checkBallot(page, tap, draft);
+    const large = structuredClone(updated);
+    const list = large.years[0].boards[0];
+    for (let id = 3; id <= 14; id++) {
+      list.picks.push({ id, title: 'Novel ' + id, note: 'Private detail', experiencedYear: 2026, originYear: null });
+      list.lists.experienced.push({ id, tier: id > 12 ? model.unranked : 'A' });
+    }
+    await page.setInputFiles('#archive-file', {
+      name: 'large.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(large)),
+    });
+    await tap('Replace archive');
+    await page.locator('#board-nav').getByRole('button', { name: 'Books', exact: true }).tap();
+    const baseline = await draft();
+    await tap('Review Top 10');
+    await tap('Cancel');
+    assert.equal(await draft(), baseline);
+    await tap('Review Top 10');
+    await page.getByLabel('Nominee 1').selectOption('14');
+    await page.getByLabel('Challenger').selectOption('14');
+    await tap('Swap picks');
+    const swapped = await draft();
+    const saved = model.readArchive(swapped).years[0].boards[0];
+    assert.equal(saved.lists.experienced[9].id, 14);
+    assert.deepEqual(saved.lists.experienced[13], { id: 10, tier: model.unranked });
+    assert.deepEqual(saved.lists.origin, list.lists.origin);
+    await tap('Countdown');
+    await page.getByLabel('How many to reveal?').fill('3');
+    await tap('Guess the podium');
+    for (const [i, item] of saved.lists.experienced.slice(0, 3).entries()) {
+      await page.getByLabel('Your #' + (i + 1)).selectOption(String(item.id));
+    }
+    await tap('Lock in guesses');
+    assert.doesNotMatch(await page.locator('dialog').innerText(), /Novel|Fictional|Private detail/);
+    await page.keyboard.press('ArrowRight');
+    await tap('Reveal #2');
+    await tap('Reveal #1');
+    assert.match(await page.locator('dialog').innerText(), /Exact match/);
+    await tap('Finish');
+    assert.equal(await draft(), swapped);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
     console.log('Demo isolation, offline reorder, ratings, restore and selected ballot replay passed.');
