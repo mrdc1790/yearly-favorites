@@ -16,17 +16,24 @@ async function downloaded(page, trigger) {
 }
 
 async function checkBallot(page, tap, draft) {
+  async function verifyFocus() {
+    assert.ok(await page.locator('dialog').evaluate(node => node.contains(document.activeElement)));
+    assert.ok(await page.locator('dialog').evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+  }
   const before = await draft();
   await tap('Print yearbook');
+  await verifyFocus();
   const printButton = page.getByRole('button', { name: 'Print or save PDF' });
   assert.ok(await printButton.isDisabled());
   await page.getByRole('checkbox', { name: /Books.*Released/ }).check();
   assert.doesNotMatch(await page.locator('.yearbook').innerText(), /Private location|Fictional Hills|Fictional writer/);
   await tap('Preview image');
+  await verifyFocus();
   assert.equal(await page.locator('.yearbook-image').count(), 1);
   await page.getByLabel('Print credits').check();
   assert.equal(await page.locator('.yearbook-image').count(), 0);
   await tap('Preview image');
+  await verifyFocus();
   const imagePath = await downloaded(page, () => tap('Download PNG'));
   const bytes = await readFile(imagePath);
   assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
@@ -96,6 +103,7 @@ async function checkBallot(page, tap, draft) {
   assert.match(await page.locator('dialog').innerText(), /0 of 2 shared picks have the same position/);
 
   await tap('Group ranking');
+  await verifyFocus();
   const groupFiles = page.locator('dialog input[type=file]');
   await groupFiles.setInputFiles([0, 1].map(i => ({
     name: 'friend' + i + '.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(reverse)),
@@ -112,11 +120,12 @@ async function checkBallot(page, tap, draft) {
   assert.equal(await draft(), before);
 }
 
-async function check() {
+async function check(desktop) {
   const browser = await chromium.launch({ executablePath: process.env.PW_CHROME });
   try {
     const context = await browser.newContext({
-      viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true,
+      viewport: desktop ? { width: 1366, height: 768 } : { width: 320, height: 568 },
+      hasTouch: true, isMobile: !desktop,
       serviceWorkers: 'block', acceptDownloads: true,
     });
     const page = await context.newPage();
@@ -546,13 +555,13 @@ async function check() {
     await tap('Cancel');
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
-    console.log('Demo isolation, offline reorder, ratings, restore and selected ballot replay passed.');
+    console.log((desktop ? '1366 × 768' : '320 × 568') + ' offline workflows passed.');
   } finally {
     await browser.close();
   }
 }
 
-check().catch(error => {
+check(false).then(() => check(true)).catch(error => {
   console.error(error);
   process.exitCode = 1;
 });

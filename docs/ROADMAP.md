@@ -42,7 +42,7 @@ Repeat with `node scripts/check-portability.cjs` after the normal build and
 test. This optional check uses Playwright Core and an existing Chromium
 executable. Set `PW_CORE` to the absolute package directory if it is outside
 the Node module search path and `PW_CHROME` to the browser executable.
-It serves the bundle from memory in the test context. No server is published.
+The check runs at 320 × 568 and 1366 × 768 with touch enabled. It checks focus containment on opening the yearbook and group ranking, and horizontal fit after previewing the PNG. It serves the bundle from memory in the test context. No server is published.
 The offline phase now reorders Chapters, downloads and reopens the result,
 checks the entire archive including both ratings, and compares a Released-only
 ballot while verifying that the full browser draft remains intact.
