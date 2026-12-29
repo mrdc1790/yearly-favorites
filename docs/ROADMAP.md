@@ -163,3 +163,4 @@ Offline Chrome with a fictional archive verified touch reorder followed by Escap
 - [x] Review neighboring positions starting anywhere in a ranked list, with skip, undo and preview before applying. Offline Chrome checked filtered slot preservation and exact undo.
 - [x] Support subsets of boards when saving a reusable template or starting a year. Confirmed layout switching, empty-selection validation and private metadata exclusion.
 - [x] Inspect earlier archive snapshots on the same board and year without replacing the active draft. Verified offline with alternate order, list switching and an absent year.
+- [x] Download a single selected yearbook list as a PNG after reviewing the rendered image. Verified the downloaded image matches the preview in offline Chrome.

@@ -22,7 +22,18 @@ async function checkBallot(page, tap, draft) {
   assert.ok(await printButton.isDisabled());
   await page.getByRole('checkbox', { name: /Books.*Released/ }).check();
   assert.doesNotMatch(await page.locator('.yearbook').innerText(), /Private location|Fictional Hills|Fictional writer/);
+  await tap('Preview image');
+  assert.equal(await page.locator('.yearbook-image').count(), 1);
   await page.getByLabel('Print credits').check();
+  assert.equal(await page.locator('.yearbook-image').count(), 0);
+  await tap('Preview image');
+  const imagePath = await downloaded(page, () => tap('Download PNG'));
+  const bytes = await readFile(imagePath);
+  assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
+  assert.equal(bytes.readUInt32BE(16), 1080);
+  assert.equal(bytes.readUInt32BE(20), 1350);
+  assert.ok(bytes.length > 10000);
+  assert.equal(await page.locator('.yearbook-image').evaluate(canvas => canvas.toDataURL().split(',')[1]), bytes.toString('base64'));
   await page.emulateMedia({ media: 'print' });
   await page.evaluate(() => {
     const original = window.print;

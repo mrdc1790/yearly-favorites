@@ -421,3 +421,5 @@ dialog.presenting::backdrop { background: #13111c; }
   body:has(.print-yearbook) dialog::backdrop { background: transparent; }
   .print-yearbook { display: block; background: white; padding: 0; }
 }
+
+.yearbook-image { display: block; width: 100%; height: auto; margin: 0 auto .65rem; border-radius: .5rem; }

@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-WSmFFO0CS3cFm89czjaHW9JI1wleHz4srDnEIJFkBcs=' 'sha256-9CKlncxPZMeIo/F3QO7t7NVDtXYnmwDsQlaex7Ynfu4=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-vD47jRQS4mbnWTgVPXJTcEBeJmlSpt1vsS+jK+M4ZOI=' 'sha256-TkQAzRVz9Dp4W2PC5ADXtiJHAdmitED1CLCv7HNQSfM='; style-src 'sha256-HXyTCrlu8UzXqT6NV61g9FSWc8IB3kgOea1ttFise5U='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-WSmFFO0CS3cFm89czjaHW9JI1wleHz4srDnEIJFkBcs=' 'sha256-9CKlncxPZMeIo/F3QO7t7NVDtXYnmwDsQlaex7Ynfu4=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-vD47jRQS4mbnWTgVPXJTcEBeJmlSpt1vsS+jK+M4ZOI=' 'sha256-bESvF0xjok0Lf0OGKe35AnpNHsMw2degB6T2q7aRAQo='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -455,6 +455,8 @@ dialog.presenting::backdrop { background: #13111c; }
   body:has(.print-yearbook) dialog::backdrop { background: transparent; }
   .print-yearbook { display: block; background: white; padding: 0; }
 }
+
+.yearbook-image { display: block; width: 100%; height: auto; margin: 0 auto .65rem; border-radius: .5rem; }
 </style>
 </head>
 <body>
@@ -4135,6 +4137,60 @@ function yearComparisonDialog(page, board, alternatives) {
   panel.open(years);
 }
 
+function yearbookImage(preview) {
+  const canvas = element('canvas');
+  canvas.width = 1080;
+  canvas.height = 1350;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', 'Image of the selected favorites shown in the text preview');
+  canvas.className = 'yearbook-image';
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Image rendering is unavailable in this browser.');
+  const rows = [...preview.querySelectorAll('.yearbook-row')];
+  const paper = '#fffaf0';
+  const ink = '#211d35';
+  const accent = '#c4b0ff';
+  ctx.fillStyle = ink;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = accent;
+  ctx.fillRect(58, 62, 96, 10);
+  ctx.font = 'bold 78px Georgia, serif';
+  ctx.fillStyle = paper;
+  ctx.fillText(preview.querySelector('h2').textContent, 58, 167);
+  function linesFor(text, width, maximum, minimum) {
+    for (let size = maximum; size >= minimum; size -= 2) {
+      ctx.font = '600 ' + size + 'px system-ui, sans-serif';
+      if (ctx.measureText(text).width <= width) return { lines: [text], size };
+      const words = text.split(/\s+/);
+      let line = '';
+      for (let i = 0; i < words.length - 1; i++) {
+        line = line ? line + ' ' + words[i] : words[i];
+        if (ctx.measureText(line).width > width) break;
+        const rest = words.slice(i + 1).join(' ');
+        if (ctx.measureText(rest).width <= width) return { lines: [line, rest], size };
+      }
+    }
+    throw new Error('A title or heading is too long for this image. Try hiding credits or printing the list.');
+  }
+  ctx.fillStyle = accent;
+  const heading = linesFor(preview.querySelector('h3').textContent, 956, 42, 26);
+  heading.lines.forEach((line, index) => ctx.fillText(line, 60, 231 + index * 46));
+  const spacing = Math.min(170, Math.floor(1000 / rows.length));
+  for (const [index, row] of rows.entries()) {
+    const y = 307 + index * spacing;
+    ctx.fillStyle = '#504960';
+    ctx.fillRect(60, y, 960, 2);
+    ctx.fillStyle = accent;
+    ctx.font = 'bold 40px Georgia, serif';
+    ctx.fillText(row.querySelector('strong').textContent, 60, y + spacing / 2 + 13);
+    ctx.fillStyle = paper;
+    const { lines, size: height } = linesFor(row.querySelector('span').textContent, 850, rows.length > 5 ? 38 : 48, 24);
+    const center = y + spacing / 2 + height * .32;
+    lines.forEach((line, i) => ctx.fillText(line, 164, center + (i - (lines.length - 1) / 2) * (height + 4)));
+  }
+  return canvas;
+}
+
 function yearbookDialog(page) {
   const lists = Ranking.ballot(page, '').lists;
   const options = element('fieldset', undefined, 'ballot-choices');
@@ -4168,8 +4224,27 @@ function yearbookDialog(page) {
       panel.error.textContent = error.message;
     }
   }, 'primary');
+  const imagePreview = element('div');
+  const image = button('Preview image', () => {
+    try {
+      const canvas = yearbookImage(preview);
+      const save = button('Download PNG', () => {
+        canvas.toBlob(blob => {
+          if (!dialog.contains(canvas)) return;
+          if (blob) download('favorites-' + (page.year ?? 'all-time') + '.png', blob, 'image/png');
+          else panel.error.textContent = 'Image unavailable. Try printing this list.';
+        }, 'image/png');
+      }, 'primary');
+      imagePreview.replaceChildren(canvas, save);
+      save.focus();
+    } catch (error) {
+      panel.error.textContent = error.message;
+    }
+  }, 'small');
   function refresh() {
     const chosen = choices.filter(item => item.check.checked);
+    panel.error.textContent = '';
+    imagePreview.replaceChildren();
     print.disabled = !chosen.length;
     preview.hidden = !chosen.length;
     preview.replaceChildren(element('h2', (page.year ?? 'All-time') + ' Favorites'));
@@ -4187,10 +4262,11 @@ function yearbookDialog(page) {
       count += entries.length;
       preview.append(section);
     }
+    image.disabled = chosen.length !== 1 || count > 10;
     feedback.textContent = chosen.length ? chosen.length + ' selected · ' + count + ' entries' : 'Select a list to preview.';
   }
   if (choices.length) {
-    panel.body.append(options, field('Show per list', limit), field('Print credits', includeCredits), feedback, preview);
+    panel.body.append(options, field('Show per list', limit), field('Print credits', includeCredits), feedback, preview, element('p', 'For a PNG, choose one list of up to ten picks.', 'form-help'), image, imagePreview);
     panel.body.addEventListener('change', refresh);
     panel.footer.append(print);
     refresh();
