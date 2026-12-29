@@ -13,6 +13,8 @@ These priorities describe desired outcomes, not release commitments. The Now / N
 
 ## Now — validate v1.0
 
+- [x] [Keep the v7 archive baseline](PLAN.md#migration-verification) and verify v1–v7 input compatibility. Preserve the original v6 download for use with the published v1.0.0 app.
+
 - [ ] During the real-year walkthrough, locate imported trips and festivals from the annual page. Check that users can tell an empty default board from a populated custom history board and distinguish recorded attendance from a deliberate favorite. See [history walkthrough](TUTORIAL.md#find-imported-history-and-choose-favorites).
 - [x] Add explicit Unranked placements, an Unranked only filter and per-list ranking controls. Preserve personal tiers and independent ratings on archive reload.
 

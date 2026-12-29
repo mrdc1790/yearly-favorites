@@ -19,7 +19,9 @@ test('old backups migrate in order and preserve unknown source years and draft n
   assert.equal(archive.schemaVersion, 7);
   assert.deepEqual(archive.templates, []);
   assert.deepEqual([year.title, year.intro], ['My year', 'A note for later']);
-  assert.deepEqual(movies.lists.experienced.map(item => item.id), [1, 2]);
+  assert.deepEqual(movies.lists, {
+    experienced: [{ id: 1, tier: 'A' }, { id: 2, tier: 'A' }], origin: [],
+  });
   assert.deepEqual(movies.picks.map(pick => [pick.title, pick.note, pick.originYear]),
     [['First', 'Remember this.', null], ['', 'Unfinished draft', null]]);
   assert.equal(movies.kind, 'release');

@@ -4,6 +4,25 @@ Each year has an overview and a collection of category boards. The default layou
 
 ## Migration verification
 
+Keep **schema 7** as the development baseline. The app release number and
+archive format are independent. Reusing 1 would route modern boards through
+the legacy category reader. Even an empty archive could lose its templates
+and all-time page when mislabeled. Use a new schema number for a future
+incompatible change and retain the older readers.
+
+The [v1.0.0 release](https://github.com/mrdc1790/yearly-favorites-studio/releases/tag/v1.0.0)
+ships HTML and checksums. Its reader accepts schemas 1–6 and its writer emits
+6. Keep the original backup before opening it in a newer build. The released
+reader rejects a v7 download even if every card is ranked.
+
+On December 28 the published HTML matched its SHA-256 file. A fictional
+archive made with the tagged v1.0.0 model retained independent list order,
+ratings and nested rankings through v7 save and reopen. The released model
+rejected the v7 copy. Run `node --test tests/model.test.cjs tests/archive-compatibility.test.cjs`
+to check the legacy category conversion and synthetic v2–v7 inputs against
+the current reader. These fixtures exercise supported fields, without
+claiming to reproduce every historical writer.
+
 All 30 tests passed for the v7 change. Offline Chromium checks covered filtering, ranking, unranking and downloading backups. Both v6 and v7 backups passed the archive parser. Reversing only the schema bump and verified placeholder changes reproduced the complete original archive. Keep the v6 copy for rollback with older builds. See the roadmap for unresolved legacy A placements.
 
 ## How the lists work
