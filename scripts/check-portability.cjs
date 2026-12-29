@@ -41,6 +41,19 @@ async function checkBallot(page, tap, draft) {
   assert.equal(bytes.readUInt32BE(20), 1350);
   assert.ok(bytes.length > 10000);
   assert.equal(await page.locator('.yearbook-image').evaluate(canvas => canvas.toDataURL().split(',')[1]), bytes.toString('base64'));
+  const readList = page.getByRole('checkbox', { name: /Books.*Read / });
+  await readList.check();
+  await tap('Preview image');
+  await verifyFocus();
+  assert.match(await page.locator('dialog').innerText(), /1 of 2 · Books/);
+  await tap('Next image');
+  await verifyFocus();
+  assert.match(await page.locator('dialog').innerText(), /2 of 2 · Books/);
+  assert.equal(await page.locator('.yearbook-image').evaluate(canvas => canvas.toDataURL().split(',')[1]), bytes.toString('base64'));
+  await tap('Previous image');
+  assert.notEqual(await page.locator('.yearbook-image').evaluate(canvas => canvas.toDataURL().split(',')[1]), bytes.toString('base64'));
+  await readList.uncheck();
+  assert.equal(await page.locator('.yearbook-image').count(), 0);
   await page.emulateMedia({ media: 'print' });
   await page.evaluate(() => {
     const original = window.print;

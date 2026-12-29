@@ -650,7 +650,7 @@ function yearComparisonDialog(page, board, alternatives) {
   panel.open(years);
 }
 
-function yearbookImage(preview) {
+function yearbookImage(preview, section) {
   const canvas = element('canvas');
   canvas.width = 1080;
   canvas.height = 1350;
@@ -659,7 +659,7 @@ function yearbookImage(preview) {
   canvas.className = 'yearbook-image';
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Image rendering is unavailable in this browser.');
-  const rows = [...preview.querySelectorAll('.yearbook-row')];
+  const rows = [...section.querySelectorAll('.yearbook-row')];
   const paper = '#fffaf0';
   const ink = '#211d35';
   const accent = '#c4b0ff';
@@ -686,7 +686,7 @@ function yearbookImage(preview) {
     throw new Error('A title or heading is too long for this image. Try hiding credits or printing the list.');
   }
   ctx.fillStyle = accent;
-  const heading = linesFor(preview.querySelector('h3').textContent, 956, 42, 26);
+  const heading = linesFor(section.querySelector('h3').textContent, 956, 42, 26);
   heading.lines.forEach((line, index) => ctx.fillText(line, 60, 231 + index * 46));
   const spacing = Math.min(170, Math.floor(1000 / rows.length));
   for (const [index, row] of rows.entries()) {
@@ -738,22 +738,38 @@ function yearbookDialog(page) {
     }
   }, 'primary');
   const imagePreview = element('div');
-  const image = button('Preview image', () => {
+  const image = button('Preview image', () => showImage(0), 'small');
+  function showImage(index) {
+    const sections = preview.querySelectorAll('section');
+    const section = sections[index];
+    const number = sections.length > 1 ? '-' + (index + 1) : '';
+    imagePreview.replaceChildren();
+    panel.error.textContent = '';
+    if (sections.length > 1) {
+      const previous = button('Previous image', () => showImage(index - 1), 'small');
+      const next = button('Next image', () => showImage(index + 1), 'small');
+      previous.disabled = index === 0;
+      next.disabled = index === sections.length - 1;
+      const caption = element('p', (index + 1) + ' of ' + sections.length + ' · ' + section.querySelector('h3').textContent);
+      caption.setAttribute('role', 'status');
+      imagePreview.append(caption, previous, next);
+    }
     try {
-      const canvas = yearbookImage(preview);
+      const canvas = yearbookImage(preview, section);
       const save = button('Download PNG', () => {
         canvas.toBlob(blob => {
           if (!dialog.contains(canvas)) return;
-          if (blob) download('favorites-' + (page.year ?? 'all-time') + '.png', blob, 'image/png');
+          if (blob) download('favorites-' + (page.year ?? 'all-time') + number + '.png', blob, 'image/png');
           else panel.error.textContent = 'Image unavailable. Try printing this list.';
         }, 'image/png');
       }, 'primary');
-      imagePreview.replaceChildren(canvas, save);
+      imagePreview.append(canvas, save);
       save.focus();
     } catch (error) {
       panel.error.textContent = error.message;
+      (imagePreview.querySelector('button:enabled') || image).focus();
     }
-  }, 'small');
+  }
   function refresh() {
     const chosen = choices.filter(item => item.check.checked);
     panel.error.textContent = '';
@@ -775,11 +791,11 @@ function yearbookDialog(page) {
       count += entries.length;
       preview.append(section);
     }
-    image.disabled = chosen.length !== 1 || count > 10;
+    image.disabled = !chosen.length || (limit.value === 'all' && chosen.some(item => item.list.entries.length > 10));
     feedback.textContent = chosen.length ? chosen.length + ' selected · ' + count + ' entries' : 'Select a list to preview.';
   }
   if (choices.length) {
-    panel.body.append(options, field('Show per list', limit), field('Print credits', includeCredits), feedback, preview, element('p', 'For a PNG, choose one list of up to ten picks.', 'form-help'), image, imagePreview);
+    panel.body.append(options, field('Show per list', limit), field('Print credits', includeCredits), feedback, preview, element('p', 'Preview one PNG per selected list. Choose Top 10 or Top 5 if any list exceeds ten picks.', 'form-help'), image, imagePreview);
     panel.body.addEventListener('change', refresh);
     panel.footer.append(print);
     refresh();

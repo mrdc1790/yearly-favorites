@@ -29,7 +29,7 @@ The v1.1.0 build supports schema 7, unranked history and selective ballots. The 
 
 - Find unfinished lists in the [unranked inbox](docs/TUTORIAL.md#review-pending-picks-for-a-year). Check close calls with [neighbor review](docs/TUTORIAL.md#review-neighboring-positions).
 - Check what changed against an [earlier backup](docs/TUTORIAL.md#compare-an-earlier-backup-without-restoring-it). If the browser cannot open your draft, [keep the original before replacing it](docs/TUTORIAL.md#recover-an-unreadable-browser-draft).
-- [Compare group votes](docs/TUTORIAL.md#rank-with-a-group) or [preview a yearbook](docs/TUTORIAL.md#print-a-yearbook) to save a single list as an image.
+- [Compare group votes](docs/TUTORIAL.md#rank-with-a-group) or [preview a yearbook](docs/TUTORIAL.md#print-a-yearbook) to save one picture per selected list.
 
 ### Rank items inside a card
 

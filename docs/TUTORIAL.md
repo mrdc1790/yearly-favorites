@@ -183,9 +183,9 @@ Choose **Save as template** on a year. Clear the selection, check the boards to 
 
 Open a board and choose **Compare backup**. Choose a private archive JSON from the same year or All-time scope. The board name and date type must match. Select the list to inspect. Read the arrow from the saved file to your current archive. Only ranked picks appear. A missing match may mean the title, credit, context, date or rank status changed. A tier and a numbered rank use different scales. Close the preview to return to the current board.
 
-### Save one list as a picture
+### Save lists as pictures
 
-In **Print yearbook**, select one list with up to ten visible entries. Choose **Preview image**, check the rendered names and credits, then **Download PNG**. The local image is 1080 × 1350. Changing the selection clears the prior image. If a long title cannot fit, the app explains how to use the print view.
+In **Print yearbook**, select lists with up to ten visible entries each. Use **Next image** and **Previous image** to review each list separately after previewing. Download each picture you want to keep. The number in the filename follows preview order. Choose **Preview image**, check the rendered names and credits, then **Download PNG**. The local image is 1080 × 1350. Changing the selection clears the prior image. If a long title cannot fit, the app explains how to use the print view.
 
 ## Review films by director
 
