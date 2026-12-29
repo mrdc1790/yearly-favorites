@@ -1193,7 +1193,7 @@ function mediaImportDialog(year, board) {
   const [provider, name] = MediaImport.configuration(board.name);
   const file = input('file', '', { accept: '.csv,text/csv' });
   const results = element('div', undefined, 'media-review');
-  const movies = model.key(board.name) === 'movies';
+  const movies = model.key(board.name) === 'movies' && board.kind === 'release';
   const lens = select([['experienced', 'Watched — Letterboxd diary or IMDb review'],
     ['origin', 'Released — IMDb listed release date']], 'experienced');
   const status = element('p', undefined, 'form-help');
@@ -1209,7 +1209,11 @@ function mediaImportDialog(year, board) {
     if (!chosen.length) throw new Error('Select at least one title.');
     const added = model.addImportedMedia(board, year.year, chosen, lens.value);
     dialog.close();
-    changed(added.length + ' picks added. ' + (chosen.length - added.length) + ' already in this board.', '.board-title');
+    if (selection.view !== 'both') selection.view = lens.value;
+    selection.genre = '';
+    selection.newOnly = false;
+    changed(`Added ${added.length} to ${model.listHeading(board, lens.value, year.year)} as unranked.`,
+      `.lane[data-lens="${lens.value}"] [data-pick-id="${added[0]}"] .pick-content`);
   });
   let request = 0;
   async function previewFile() {
@@ -1223,18 +1227,23 @@ function mediaImportDialog(year, board) {
       const text = await selectedFile.text();
       if (version !== request || !dialog.contains(results)) return;
       const preview = MediaImport.candidates(text, board.name, year.year, lens.value);
-      const known = new Set(board.picks.map(pick => pick.mediaOrigin).filter(Boolean)
-        .map(source => source.provider + ':' + source.id));
-      const available = preview.rows.filter(row => !known.has(row.mediaOrigin.provider + ':' + row.mediaOrigin.id));
+      const plans = model.planImportedMedia(board, year.year, preview.rows, lens.value);
+      const available = plans.filter(plan => plan.status === 'new' || plan.status === 'link');
+      const conflicts = plans.filter(plan => plan.status === 'conflict');
       const skipped = preview.missingDate + preview.outsideYear + preview.wrongType + preview.invalid + preview.repeated;
-      status.textContent = available.length + ' candidates · ' + (preview.rows.length - available.length) +
-        ' in this board · ' + skipped + ' rows outside the selection (' + preview.missingDate + ' without a valid date)';
-      for (const row of available) {
+      status.textContent = available.length + ' candidates · ' + (plans.length - available.length - conflicts.length) +
+        ' already on list · ' + conflicts.length + ' conflicts · ' + skipped + ' rows outside the selection (' +
+        preview.missingDate + ' without a valid date)';
+      for (const { row, pick } of available) {
         const label = element('label');
         const checkbox = input('checkbox', '');
-        label.append(checkbox, element('span', row.title + ' · ' + model.mediaOriginLabel(row.mediaOrigin)));
+        const title = pick ? `Add “${pick.title}” to ${model.lensLabel(board, lens.value)} · Keep saved ratings · CSV: ${row.title}` : row.title;
+        label.append(checkbox, element('span', title + ' · ' + model.mediaOriginLabel(row.mediaOrigin)));
         results.append(label);
         candidates.push({ row, checkbox });
+      }
+      for (const { row } of conflicts) {
+        results.append(element('p', `Skipped ${row.title} · Check duplicate IDs or conflicting years.`));
       }
     } catch (error) {
       if (version === request) status.textContent = error.message;

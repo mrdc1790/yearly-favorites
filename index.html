@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-Zpf7/fpf85oA446AtRbDVFS3mw8xWxlB/vlRnc2gZ04=' 'sha256-G9ZxSOdp+HgniMZrtZbPHzcECIphpCEp2YcNL36im+g=' 'sha256-NG5lRytUWTEyljxpB9qE6hDv6abXCdLg3uzSv05bt2c=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-7IJAzTdoeDkPdSz1yp90SleMB15p1xgu1BwwYht4lxQ=' 'sha256-fhwN+Hnc0Usth3o+thqqFn5EMZ78WBzNFgoqUu2HEr0='; style-src 'sha256-D5GmT5nyh3EjmAssHhZ9g1p/x8lSwvN96PFpz5UFrb0='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-bQwRC2OTLxTOHP3yHBwIxZGZcs+++ezDvRTN/bTMnU4=' 'sha256-G9ZxSOdp+HgniMZrtZbPHzcECIphpCEp2YcNL36im+g=' 'sha256-NG5lRytUWTEyljxpB9qE6hDv6abXCdLg3uzSv05bt2c=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-JBjhJAFHiRv/sMxZ7FiTOpa5sMJysMDHidhQMYjIIW0=' 'sha256-fhwN+Hnc0Usth3o+thqqFn5EMZ78WBzNFgoqUu2HEr0='; style-src 'sha256-D5GmT5nyh3EjmAssHhZ9g1p/x8lSwvN96PFpz5UFrb0='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -1103,16 +1103,43 @@ const BoardModel = (() => {
     return pick.id;
   }
 
-  function addImportedMedia(board, year, rows, lens = 'experienced') {
+  function planImportedMedia(board, year, rows, lens) {
+    requireValue(lenses(board, year).includes(lens), 'Choose an available list for this board.');
     const sourceKey = source => source.provider + ':' + source.id;
-    const existing = new Set(board.picks.filter(pick => pick.mediaOrigin).map(pick => sourceKey(pick.mediaOrigin)));
+    const existing = new Map();
+    for (const pick of board.picks) {
+      if (!pick.mediaOrigin) continue;
+      const id = sourceKey(pick.mediaOrigin);
+      existing.set(id, existing.has(id) ? null : pick);
+    }
+    const placed = new Set(board.lists[lens].map(item => item.id));
+    const seen = new Set();
+    const dateField = lens === 'origin' ? 'originYear' : 'experiencedYear';
+    return rows.map(row => {
+      const id = sourceKey(row.mediaOrigin);
+      if (seen.has(id)) return { row, status: 'existing' };
+      seen.add(id);
+      const pick = existing.get(id);
+      if (pick === undefined) return { row, status: 'new' };
+      if (pick === null) return { row, status: 'conflict' };
+      if (placed.has(pick.id)) return { row, status: 'existing' };
+      if (row.mediaOrigin.provider !== 'imdb' || key(board.name) !== 'movies' ||
+          (pick[dateField] !== null && pick[dateField] !== year) ||
+          (lens === 'origin' && row.originYear !== year)) return { row, status: 'conflict' };
+      return { row, status: 'link', pick, dateField };
+    });
+  }
+
+  function addImportedMedia(board, year, rows, lens = 'experienced') {
     const added = [];
-    for (const row of rows) {
-      const key = sourceKey(row.mediaOrigin);
-      if (existing.has(key)) continue;
-      const id = savePick(board, year, null, { ...row, note: '' }, { [lens]: unranked });
-      added.push(id);
-      existing.add(key);
+    for (const plan of planImportedMedia(board, year, rows, lens)) {
+      if (plan.status === 'new') {
+        added.push(savePick(board, year, null, { ...plan.row, note: '' }, { [lens]: unranked }));
+      } else if (plan.status === 'link') {
+        plan.pick[plan.dateField] = year;
+        board.lists[lens].push({ id: plan.pick.id, tier: unranked });
+        added.push(plan.pick.id);
+      }
     }
     return added;
   }
@@ -1263,7 +1290,7 @@ const BoardModel = (() => {
   return {
     colors, tiers, unranked, emptyArchive, defaultTemplate, validYear, key, parseLayout, makeBoard, makeYear, lenses, lensLabel,
     readArchive, readTemplate, writeTemplate, templateFromYear, savePick, removePick, orderedList, changeFormat,
-    movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, addImportedMedia, mediaOriginLabel,
+    movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, planImportedMedia, addImportedMedia, mediaOriginLabel,
     listHeading, makeAllTime, genresFrom, pickKey, filteredList, reorderSubset,
     isTripBoard, albumSections, albumMatches, tripDetails, tripsOn, mergeArchive,
   };
@@ -2932,7 +2959,7 @@ function mediaImportDialog(year, board) {
   const [provider, name] = MediaImport.configuration(board.name);
   const file = input('file', '', { accept: '.csv,text/csv' });
   const results = element('div', undefined, 'media-review');
-  const movies = model.key(board.name) === 'movies';
+  const movies = model.key(board.name) === 'movies' && board.kind === 'release';
   const lens = select([['experienced', 'Watched — Letterboxd diary or IMDb review'],
     ['origin', 'Released — IMDb listed release date']], 'experienced');
   const status = element('p', undefined, 'form-help');
@@ -2948,7 +2975,11 @@ function mediaImportDialog(year, board) {
     if (!chosen.length) throw new Error('Select at least one title.');
     const added = model.addImportedMedia(board, year.year, chosen, lens.value);
     dialog.close();
-    changed(added.length + ' picks added. ' + (chosen.length - added.length) + ' already in this board.', '.board-title');
+    if (selection.view !== 'both') selection.view = lens.value;
+    selection.genre = '';
+    selection.newOnly = false;
+    changed(`Added ${added.length} to ${model.listHeading(board, lens.value, year.year)} as unranked.`,
+      `.lane[data-lens="${lens.value}"] [data-pick-id="${added[0]}"] .pick-content`);
   });
   let request = 0;
   async function previewFile() {
@@ -2962,18 +2993,23 @@ function mediaImportDialog(year, board) {
       const text = await selectedFile.text();
       if (version !== request || !dialog.contains(results)) return;
       const preview = MediaImport.candidates(text, board.name, year.year, lens.value);
-      const known = new Set(board.picks.map(pick => pick.mediaOrigin).filter(Boolean)
-        .map(source => source.provider + ':' + source.id));
-      const available = preview.rows.filter(row => !known.has(row.mediaOrigin.provider + ':' + row.mediaOrigin.id));
+      const plans = model.planImportedMedia(board, year.year, preview.rows, lens.value);
+      const available = plans.filter(plan => plan.status === 'new' || plan.status === 'link');
+      const conflicts = plans.filter(plan => plan.status === 'conflict');
       const skipped = preview.missingDate + preview.outsideYear + preview.wrongType + preview.invalid + preview.repeated;
-      status.textContent = available.length + ' candidates · ' + (preview.rows.length - available.length) +
-        ' in this board · ' + skipped + ' rows outside the selection (' + preview.missingDate + ' without a valid date)';
-      for (const row of available) {
+      status.textContent = available.length + ' candidates · ' + (plans.length - available.length - conflicts.length) +
+        ' already on list · ' + conflicts.length + ' conflicts · ' + skipped + ' rows outside the selection (' +
+        preview.missingDate + ' without a valid date)';
+      for (const { row, pick } of available) {
         const label = element('label');
         const checkbox = input('checkbox', '');
-        label.append(checkbox, element('span', row.title + ' · ' + model.mediaOriginLabel(row.mediaOrigin)));
+        const title = pick ? `Add “${pick.title}” to ${model.lensLabel(board, lens.value)} · Keep saved ratings · CSV: ${row.title}` : row.title;
+        label.append(checkbox, element('span', title + ' · ' + model.mediaOriginLabel(row.mediaOrigin)));
         results.append(label);
         candidates.push({ row, checkbox });
+      }
+      for (const { row } of conflicts) {
+        results.append(element('p', `Skipped ${row.title} · Check duplicate IDs or conflicting years.`));
       }
     } catch (error) {
       if (version === request) status.textContent = error.message;

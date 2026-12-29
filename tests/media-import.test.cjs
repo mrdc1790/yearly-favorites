@@ -3,6 +3,43 @@ const test = require('node:test');
 const media = require('../src/media-import.js');
 const model = require('../src/model.js');
 
+const movieCsv = 'Const,Title,Title Type,Date Rated,Your Rating,Year,Release Date\n' +
+  'tt1234567,Winter Ferry,Movie,2026-12-11,7,2026,2026-02-04';
+
+for (const [first, second] of [['origin', 'experienced'], ['experienced', 'origin']]) {
+  test(`IMDb ${first} then ${second} adds one unranked placement without changing the first`, () => {
+    const page = model.makeYear(2026);
+    const board = page.boards[0];
+    const rows = lens => media.candidates(movieCsv, 'Movies', 2026, lens).rows;
+    model.addImportedMedia(board, 2026, rows(first), first);
+    board.lists[first][0].tier = 'S';
+    Object.assign(board.picks[0], { note: 'Keep', rating: 9.5, title: 'My title' });
+    const before = structuredClone(board.picks[0]);
+    const incoming = rows(second);
+    incoming[0].mediaOrigin.rating = 3;
+    assert.deepEqual(model.addImportedMedia(board, 2026, incoming, second), [1]);
+    assert.deepEqual(board.picks, [{ ...before, experiencedYear: 2026 }]);
+    assert.deepEqual(board.lists[first], [{ id: 1, tier: 'S' }]);
+    assert.deepEqual(board.lists[second], [{ id: 1, tier: 'unranked' }]);
+    assert.deepEqual(model.addImportedMedia(board, 2026, incoming, second), []);
+    const archive = { ...model.emptyArchive(), years: [page] };
+    assert.deepEqual(model.readArchive(JSON.stringify(archive)), archive);
+  });
+}
+
+test('conflicting years and duplicate IDs cannot add an IMDb placement', () => {
+  const board = model.makeYear(2026).boards[0];
+  const rows = media.candidates(movieCsv, 'Movies', 2026, 'origin').rows;
+  model.addImportedMedia(board, 2026, rows, 'origin');
+  board.picks[0].experiencedYear = 2025;
+  assert.deepEqual(model.addImportedMedia(board, 2026, rows), []);
+  board.picks[0].experiencedYear = null;
+  board.picks.push({ ...board.picks[0], id: 2 });
+  board.lists.origin.push({ id: 2, tier: 'B' });
+  assert.deepEqual(model.addImportedMedia(board, 2026, rows), []);
+  assert.deepEqual(board.lists.experienced, []);
+});
+
 test('IMDb keeps rating dates as evidence and filters type, year, and duplicates', () => {
   const csv = '\uFEFFConst,Title,Title Type,Date Rated,Your Rating,Year\r\n' +
     'tt1000001,"Movie, part two",Movie,2026-11-03,8,2024\r\n' +

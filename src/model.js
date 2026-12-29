@@ -479,16 +479,43 @@ const BoardModel = (() => {
     return pick.id;
   }
 
-  function addImportedMedia(board, year, rows, lens = 'experienced') {
+  function planImportedMedia(board, year, rows, lens) {
+    requireValue(lenses(board, year).includes(lens), 'Choose an available list for this board.');
     const sourceKey = source => source.provider + ':' + source.id;
-    const existing = new Set(board.picks.filter(pick => pick.mediaOrigin).map(pick => sourceKey(pick.mediaOrigin)));
+    const existing = new Map();
+    for (const pick of board.picks) {
+      if (!pick.mediaOrigin) continue;
+      const id = sourceKey(pick.mediaOrigin);
+      existing.set(id, existing.has(id) ? null : pick);
+    }
+    const placed = new Set(board.lists[lens].map(item => item.id));
+    const seen = new Set();
+    const dateField = lens === 'origin' ? 'originYear' : 'experiencedYear';
+    return rows.map(row => {
+      const id = sourceKey(row.mediaOrigin);
+      if (seen.has(id)) return { row, status: 'existing' };
+      seen.add(id);
+      const pick = existing.get(id);
+      if (pick === undefined) return { row, status: 'new' };
+      if (pick === null) return { row, status: 'conflict' };
+      if (placed.has(pick.id)) return { row, status: 'existing' };
+      if (row.mediaOrigin.provider !== 'imdb' || key(board.name) !== 'movies' ||
+          (pick[dateField] !== null && pick[dateField] !== year) ||
+          (lens === 'origin' && row.originYear !== year)) return { row, status: 'conflict' };
+      return { row, status: 'link', pick, dateField };
+    });
+  }
+
+  function addImportedMedia(board, year, rows, lens = 'experienced') {
     const added = [];
-    for (const row of rows) {
-      const key = sourceKey(row.mediaOrigin);
-      if (existing.has(key)) continue;
-      const id = savePick(board, year, null, { ...row, note: '' }, { [lens]: unranked });
-      added.push(id);
-      existing.add(key);
+    for (const plan of planImportedMedia(board, year, rows, lens)) {
+      if (plan.status === 'new') {
+        added.push(savePick(board, year, null, { ...plan.row, note: '' }, { [lens]: unranked }));
+      } else if (plan.status === 'link') {
+        plan.pick[plan.dateField] = year;
+        board.lists[lens].push({ id: plan.pick.id, tier: unranked });
+        added.push(plan.pick.id);
+      }
     }
     return added;
   }
@@ -639,7 +666,7 @@ const BoardModel = (() => {
   return {
     colors, tiers, unranked, emptyArchive, defaultTemplate, validYear, key, parseLayout, makeBoard, makeYear, lenses, lensLabel,
     readArchive, readTemplate, writeTemplate, templateFromYear, savePick, removePick, orderedList, changeFormat,
-    movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, addImportedMedia, mediaOriginLabel,
+    movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, planImportedMedia, addImportedMedia, mediaOriginLabel,
     listHeading, makeAllTime, genresFrom, pickKey, filteredList, reorderSubset,
     isTripBoard, albumSections, albumMatches, tripDetails, tripsOn, mergeArchive,
   };

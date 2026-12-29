@@ -48,6 +48,14 @@ Drive stores the files. The app loads the downloaded HTML and JSON locally and u
 | Goodreads | Select the library CSV in the same importer on Books | **Date Read**. Undated books can be added by hand if you remember when you read them. |
 | Ranking sheet | On the corresponding board, choose **Import**, then paste a header and selected rows or upload that tab as CSV | Use watch, finish, play, or listening evidence where recorded. Select the checkbox for undated rows only after confirming that you experienced them that year. |
 
+For an IMDb movie you watched in its release year, you can import the
+two lists in either order. Choose the other list and check the matching
+card in the preview. Only select **Watched** if you can confirm the watch
+year. The second placement starts unranked and shares the existing card's
+notes and ratings. A different saved year or duplicate IMDb IDs require
+review. After import, the app shows the destination list and clears genre
+and same-year filters so the selected cards are visible.
+
 On any board, choose **Preview rows** when importing a sheet and check the cards you want. To practice, create a blank 2026 year and choose **Movies → Import**. Paste or select the [fictional movie CSV](../examples/movies-2026.csv), then preview the rows. One movie belongs in Watched, one in Released, and one in both.
 
 A rating date, a backlog entry, and a playlist addition each describe different events. Leave missing dates and scores blank until you can confirm them. Match rows using the title, release year, creator, and source ID when available.
