@@ -50,3 +50,20 @@ test('fictional examples exercise the placement and sharing paths without source
   assert.deepEqual(preview.rows.map(row => row.placements),
     [{ experienced: 'unranked' }, { experienced: 'unranked', origin: 'unranked' }, { origin: 'unranked' }]);
 });
+
+test('the first-use files produce two opposite watches and no shared notes or releases', () => {
+  const year = model.makeYear(2026);
+  const movies = year.boards.find(board => board.name === 'Movies');
+  const { rows } = sheets.candidates(read('examples/movies-2026.csv'), 2026, movies.kind, false);
+  assert.equal(sheets.apply(movies, 2026, rows).added, 3);
+  for (const { id } of [...movies.lists.experienced]) model.movePick(movies, 'experienced', id, null, 'A');
+  const mine = ranking.ballot(year, '');
+  assert.equal(mine.lists.length, 1);
+  assert.equal(mine.lists[0].lens, 'experienced');
+  assert.ok(mine.lists[0].entries.every(entry => !('note' in entry)));
+  const guest = ranking.readBallot(read('examples/movies-friend.ballot.json'));
+  assert.equal(guest.year, year.year);
+  const comparisons = ranking.compare(mine, guest);
+  assert.equal(comparisons.length, 1);
+  assert.deepEqual(comparisons[0].overlap.map(item => [item.yours, item.theirs]), [[1, 2], [2, 1]]);
+});

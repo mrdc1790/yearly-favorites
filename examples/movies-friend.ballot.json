@@ -1,0 +1,16 @@
+{
+  "kind": "yearly-favorites-ballot",
+  "schemaVersion": 1,
+  "year": 2026,
+  "name": "Fictional guest",
+  "lists": [
+    {
+      "board": "Movies",
+      "lens": "experienced",
+      "entries": [
+        { "title": "The Quiet Floor", "credit": "", "context": "", "tier": null },
+        { "title": "Signals from Brindle Pier", "credit": "", "context": "", "tier": null }
+      ]
+    }
+  ]
+}
