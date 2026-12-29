@@ -137,7 +137,7 @@ When at least two unranked picks are visible on a ranked list, use **Rank severa
 
 ## Compare two years
 
-Open an annual board with a matching name and kind in another year. Choose **Compare years**, then the other year and list. The arrow reads from the selected comparison year to the open year. Numbers are ranks and letters are tiers.
+Open an annual board with a matching name and kind in another year. Choose **Compare years**, then the other year and list. The arrow reads from the selected comparison year to the open year. Numbers are ranks and letters are tiers. Both **Compare years** and **Compare backup** count shared picks that moved up, moved down or stayed put. Choose **Show changes only, largest moves first** to sort changed matches by distance. Distances use full list positions or tier steps. A new entry can move another pick down even if your preferences stayed the same. Comparisons across formats show both values without calculating movement.
 
 The comparison uses complete ranked lists even if the board is filtered. “Only ranked” describes list membership. A pick may still be unranked in the other year. Titles, credits, contexts and trip start dates must match after trimming and ignoring case. Repeated matches, differences in release or event year, and conflicting IDs from the same provider are set aside. A changed title or credit can appear separately in both years. This view stays local.
 

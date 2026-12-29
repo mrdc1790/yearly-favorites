@@ -366,12 +366,18 @@ test('Album filters handle the cutoff, overrides and missing runtimes', () => {
 test('annual comparison respects lenses, tiers, missing rankings and uncertain identities', () => {
   const current = structuredClone(require('../examples/reorder.json').years[0].boards[0]);
   const prior = structuredClone(current);
-  prior.format = 'tiers';
+  assert.deepEqual(ranking.compareYears(current, prior, 'experienced').shared.map(row => row.movement), [0, 0]);
   prior.lists.experienced.reverse();
+  assert.deepEqual(ranking.compareYears(current, prior, 'experienced').shared.map(row => row.movement), [1, -1]);
+  prior.format = 'tiers';
+  const tiered = structuredClone(prior);
+  tiered.lists.experienced[0].tier = 'D';
+  assert.deepEqual(ranking.compareYears(tiered, prior, 'experienced').shared.map(row => row.movement), [0, -3]);
   current.lists.experienced[1].tier = model.unranked;
   const diff = ranking.compareYears(current, prior, 'experienced');
   assert.equal(diff.shared[0].current, '#1');
   assert.equal(diff.shared[0].previous, 'S');
+  assert.equal(diff.shared[0].movement, null);
   assert.equal(diff.previousOnly.length, 1);
   assert.equal(ranking.compareYears(current, prior, 'origin').shared.length, 0);
   prior.picks[0].originYear = 2001;

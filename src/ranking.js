@@ -235,7 +235,11 @@ const Ranking = (() => {
         if (sourceConflict || albumConflict || a.originYear !== b.originYear) {
           result.uncertain.push(a);
         } else {
-          result.shared.push({ pick: a, current: left[0].rank, previous: right[0].rank });
+          const currentRank = left[0].rank;
+          const previousRank = right[0].rank;
+          const position = rank => current.format === 'tiers' ? rankingModel.tiers.indexOf(rank) : Number(rank.slice(1));
+          const movement = current.format === previous.format ? position(previousRank) - position(currentRank) : null;
+          result.shared.push({ pick: a, current: currentRank, previous: previousRank, movement });
         }
       }
     }

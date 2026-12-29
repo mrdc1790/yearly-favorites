@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-jKIoOy+SwBNuGAJJVBYovkBwVRkCRQSbdgs9Lae0cqo=' 'sha256-OM6Lcu6d0+H14IVgE8PYf0eckcue3Xn7gRC4GcwQAR8=' 'sha256-DBLzeqvDCn7p2aImWfWh38+O0xhxTZAz+rFQyuIQb3o=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-w05CdRjBxqF6BWWO6E9IX4INENXYVrhbQo18r/LdqLI=' 'sha256-HJVYThsmH2u0Vs3R449/UYsWKixQ14UcRdyytRfU6Iw='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-jKIoOy+SwBNuGAJJVBYovkBwVRkCRQSbdgs9Lae0cqo=' 'sha256-OM6Lcu6d0+H14IVgE8PYf0eckcue3Xn7gRC4GcwQAR8=' 'sha256-qz1pd94NepKbSDfmeZMsc6GB0+dJk6l3Rll+y15DAoM=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-w05CdRjBxqF6BWWO6E9IX4INENXYVrhbQo18r/LdqLI=' 'sha256-VgKyahg35fXy6rzaHKrMuJiXh0ggu007h3KF8PDya6k='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -1786,7 +1786,11 @@ const Ranking = (() => {
         if (sourceConflict || albumConflict || a.originYear !== b.originYear) {
           result.uncertain.push(a);
         } else {
-          result.shared.push({ pick: a, current: left[0].rank, previous: right[0].rank });
+          const currentRank = left[0].rank;
+          const previousRank = right[0].rank;
+          const position = rank => current.format === 'tiers' ? rankingModel.tiers.indexOf(rank) : Number(rank.slice(1));
+          const movement = current.format === previous.format ? position(previousRank) - position(currentRank) : null;
+          result.shared.push({ pick: a, current: currentRank, previous: previousRank, movement });
         }
       }
     }
@@ -4339,7 +4343,8 @@ function yearComparisonDialog(page, board, alternatives) {
     showRankingChanges(board, other.board, lens.value, other.year, page.year, summary, details);
   }
   panel.body.append(field('Compare ' + page.year + ' with', years), field('List', lens), summary, details);
-  panel.body.addEventListener('change', update);
+  years.addEventListener('change', update);
+  lens.addEventListener('change', update);
   update();
   panel.open(years);
 }
@@ -4664,7 +4669,29 @@ function showRankingChanges(board, previous, lens, from, to, summary, details) {
     details.append(section);
   }
   const describe = row => row.rank + ' · ' + pickDescription(row.pick);
-  group('Shared picks', result.shared, row => row.previous + ' → ' + row.current + ' · ' + pickDescription(row.pick), true);
+  const describeChange = row => {
+    const change = row.movement === null ? '' : row.movement === 0 ? ' · unchanged' :
+      ' · ' + (row.movement > 0 ? 'up ' : 'down ') + Math.abs(row.movement);
+    return row.previous + ' → ' + row.current + change + ' · ' + pickDescription(row.pick);
+  };
+  const moved = result.shared.filter(row => row.movement);
+  if (result.shared.length && board.format === previous.format) {
+    const up = moved.filter(row => row.movement > 0).length;
+    summary.textContent += ' · ' + up + ' up · ' + (moved.length - up) + ' down · ' +
+      (result.shared.length - moved.length) + ' unchanged';
+  }
+  group('Shared picks', result.shared, describeChange, true);
+  if (moved.length) {
+    const section = details.lastElementChild;
+    const biggest = input('checkbox', '');
+    const list = section.querySelector('ul');
+    const sorted = moved.sort((a, b) => Math.abs(b.movement) - Math.abs(a.movement));
+    biggest.addEventListener('change', () => {
+      const rows = biggest.checked ? sorted : result.shared;
+      list.replaceChildren(...rows.map(row => element('li', describeChange(row))));
+    });
+    list.before(field('Show changes only, largest moves first', biggest));
+  }
   group('Only ranked in ' + to, result.currentOnly, describe);
   group('Only ranked in ' + from, result.previousOnly, describe);
   group('Repeated titles or conflicting details', result.uncertain, pickDescription);

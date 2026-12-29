@@ -528,6 +528,9 @@ async function check(desktop) {
     prior.years[0].boards[0].lists.experienced.reverse();
     await compareFile(prior);
     await page.locator('dialog [role=status]').getByText(/2 shared/).waitFor();
+    assert.match(await page.locator('dialog [role=status]').innerText(), /1 up · 1 down · 0 unchanged/);
+    await page.getByLabel(/Show changes only/).check();
+    assert.match(await page.locator('dialog').innerText(), /#1 → #2 · down 1/);
     assert.match(await page.locator('dialog').innerText(), /#2 → #1/);
     await page.locator('dialog select').last().selectOption('origin');
     assert.match(await page.locator('dialog').innerText(), /0 shared/);

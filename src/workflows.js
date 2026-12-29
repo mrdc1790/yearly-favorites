@@ -645,7 +645,8 @@ function yearComparisonDialog(page, board, alternatives) {
     showRankingChanges(board, other.board, lens.value, other.year, page.year, summary, details);
   }
   panel.body.append(field('Compare ' + page.year + ' with', years), field('List', lens), summary, details);
-  panel.body.addEventListener('change', update);
+  years.addEventListener('change', update);
+  lens.addEventListener('change', update);
   update();
   panel.open(years);
 }
@@ -970,7 +971,29 @@ function showRankingChanges(board, previous, lens, from, to, summary, details) {
     details.append(section);
   }
   const describe = row => row.rank + ' · ' + pickDescription(row.pick);
-  group('Shared picks', result.shared, row => row.previous + ' → ' + row.current + ' · ' + pickDescription(row.pick), true);
+  const describeChange = row => {
+    const change = row.movement === null ? '' : row.movement === 0 ? ' · unchanged' :
+      ' · ' + (row.movement > 0 ? 'up ' : 'down ') + Math.abs(row.movement);
+    return row.previous + ' → ' + row.current + change + ' · ' + pickDescription(row.pick);
+  };
+  const moved = result.shared.filter(row => row.movement);
+  if (result.shared.length && board.format === previous.format) {
+    const up = moved.filter(row => row.movement > 0).length;
+    summary.textContent += ' · ' + up + ' up · ' + (moved.length - up) + ' down · ' +
+      (result.shared.length - moved.length) + ' unchanged';
+  }
+  group('Shared picks', result.shared, describeChange, true);
+  if (moved.length) {
+    const section = details.lastElementChild;
+    const biggest = input('checkbox', '');
+    const list = section.querySelector('ul');
+    const sorted = moved.sort((a, b) => Math.abs(b.movement) - Math.abs(a.movement));
+    biggest.addEventListener('change', () => {
+      const rows = biggest.checked ? sorted : result.shared;
+      list.replaceChildren(...rows.map(row => element('li', describeChange(row))));
+    });
+    list.before(field('Show changes only, largest moves first', biggest));
+  }
   group('Only ranked in ' + to, result.currentOnly, describe);
   group('Only ranked in ' + from, result.previousOnly, describe);
   group('Repeated titles or conflicting details', result.uncertain, pickDescription);
