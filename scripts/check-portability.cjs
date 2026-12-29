@@ -75,7 +75,15 @@ async function checkBallot(page, tap, draft) {
   await file.setInputFiles(full);
   await page.locator('.shared-picks').first().waitFor();
   assert.match(await page.locator('dialog [role=status]').innerText(), /2 of 2/);
+  assert.match(await page.locator('dialog').innerText(), /2 of 2 shared picks have the same position/);
   assert.ok(await file.evaluate(input => input === document.activeElement));
+  const reverse = JSON.parse(await readFile(full, 'utf8'));
+  reverse.lists.find(list => list.lens === 'experienced').entries.reverse();
+  await file.setInputFiles({ name: 'opposite.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(reverse)) });
+  await page.locator('.rank-gaps summary').tap();
+  assert.match(await page.locator('.rank-gaps').innerText(), /1 position apart/);
+  assert.match(await page.locator('dialog').innerText(), /0 of 2 shared picks have the same position/);
+
   await tap('Done');
   assert.equal(await draft(), before);
 }

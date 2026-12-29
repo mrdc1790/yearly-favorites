@@ -120,6 +120,18 @@ const Ranking = (() => {
     });
   }
 
+  function agreement(overlap) {
+    if (!overlap.length) return null;
+    const ranked = overlap.every(item => Number.isInteger(item.yours) && Number.isInteger(item.theirs));
+    const tiers = overlap.every(item => typeof item.yours === 'string' && typeof item.theirs === 'string');
+    if (!ranked && !tiers) return null;
+    const value = rank => tiers ? rankingModel.tiers.indexOf(rank) : rank;
+    const gaps = overlap.map(item => ({ ...item, gap: Math.abs(value(item.yours) - value(item.theirs)) }));
+    const exact = gaps.filter(item => item.gap === 0).length;
+    gaps.sort((a, b) => b.gap - a.gap);
+    return { exact, unit: tiers ? 'tier' : 'position', gaps };
+  }
+
   function compareYears(current, previous, lens) {
     function index(board) {
       const picks = new Map(board.picks.map(pick => [pick.id, pick]));
@@ -160,7 +172,7 @@ const Ranking = (() => {
     return result;
   }
 
-  return { compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
+  return { agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
 })();
 
 if (typeof module === 'object') module.exports = Ranking;

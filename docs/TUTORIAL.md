@@ -150,3 +150,7 @@ Add a pick and expand **Ranking inside this card**. Under **Reuse a ranking from
 Keep the original private source and the candidate CSV from review_snapshot.py together. Open a separate trial archive, select **All-time favorites**, open the corresponding board and choose **Import**. Preview the CSV. Compare the category, source, day, row identifiers, ties, gaps and original scores with the source. Cancel if the category or identity is wrong.
 
 Only selected titles and credits enter the archive as unranked candidates. Source dates describe the snapshot. Evidence stays in the CSV. Replaying the same file should show the existing picks. Check the downloaded backup before returning to your regular archive.
+
+### Read agreement between friends
+
+Open **Compare ballots** and choose a ballot. Each matching list counts exact matches among uniquely shared picks. Expand **Largest differences** for up to five gaps. Positions use each full ranked list, including picks unique to one person. Tiers count steps from S through D. Mixed formats show their original labels side by side.

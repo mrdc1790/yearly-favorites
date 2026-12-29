@@ -332,6 +332,24 @@ function compareBallotDialog(page) {
             matches.append(element('li', `${pickDescription(pick)} — You ${yours} / ${friendName} ${theirs}`));
           }
           card.append(matches);
+          const stats = Ranking.agreement(overlap);
+          if (stats) {
+            const sentence = stats.exact + ' of ' + overlap.length + ' shared picks have the same ' + stats.unit + '.';
+            card.append(element('p', sentence, 'form-help'));
+            if (stats.gaps[0].gap) {
+              const biggest = element('details', undefined, 'rank-gaps');
+              biggest.append(element('summary', 'Largest differences'));
+              const differences = element('ul');
+              for (const entry of stats.gaps.filter(item => item.gap).slice(0, 5)) {
+                differences.append(element('li', pickDescription(entry.pick) + ' · ' + entry.gap + ' ' +
+                  stats.unit + (entry.gap === 1 ? '' : 's') + ' apart · You ' + entry.yours + ' / ' + friendName + ' ' + entry.theirs));
+              }
+              biggest.append(differences);
+              card.append(biggest);
+            }
+          } else {
+            card.append(element('p', 'Different ranking formats. Compare the labels side by side.', 'form-help'));
+          }
         }
         if (ambiguous.length) {
           card.append(element('p', 'These entries repeat on at least one ballot. Add a credit or context to distinguish them.'));

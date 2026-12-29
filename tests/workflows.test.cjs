@@ -384,3 +384,18 @@ test('annual comparison respects lenses, tiers, missing rankings and uncertain i
   prior.lists.experienced.push({ id: 3, tier: 'A' });
   assert.equal(ranking.compareYears(current, prior, 'experienced').shared.length, 0);
 });
+
+test('ballot agreement uses absolute positions or tier steps and preserves shared order', () => {
+  const matches = [{ yours: 2, theirs: 2 }, { yours: 1, theirs: 12 }, { yours: 6, theirs: 3 }];
+  const original = structuredClone(matches);
+  const analysis = ranking.agreement(matches);
+  assert.equal(analysis.exact, 1);
+  assert.deepEqual(analysis.gaps.map(item => item.gap), [11, 3, 0]);
+  assert.deepEqual(matches, original);
+  const tiers = ranking.agreement([{ yours: 'S', theirs: 'D' }, { yours: 'A', theirs: 'A' }]);
+  assert.equal(tiers.unit, 'tier');
+  assert.equal(tiers.exact, 1);
+  assert.equal(tiers.gaps[0].gap, 4);
+  assert.equal(ranking.agreement([{ yours: 1, theirs: 'S' }]), null);
+  assert.equal(ranking.agreement([]), null);
+});
