@@ -376,6 +376,19 @@ function yearHeader(year) {
     save.disabled = !year.boards.length;
     actions.append(button('Year settings', () => yearSettingsDialog(year), 'small'), save);
   }
+  if (!sample) {
+    const inbox = [];
+    for (const board of year.boards) {
+      for (const lens of model.lenses(board, year.year)) {
+        const count = board.lists[lens].filter(item => item.tier === model.unranked).length;
+        if (count) inbox.push({ board, lens, count });
+      }
+    }
+    if (inbox.length) {
+      const total = inbox.reduce((sum, item) => sum + item.count, 0);
+      actions.append(button('Unranked inbox (' + total + ')', () => inboxDialog(year, inbox), 'small'));
+    }
+  }
   if (year.boards.some(board => board.picks.length)) actions.append(button('Print yearbook', () => yearbookDialog(year), 'small'));
   actions.append(button('Share ballot', () => shareBallotDialog(year), 'small'), button('Export Markdown', () => {
     const panel = makeDialog('Export Markdown',

@@ -188,6 +188,14 @@ async function check() {
     });
     await tap('Replace archive');
     await page.locator('#board-nav').getByRole('button', { name: 'Books', exact: true }).tap();
+    const inboxBaseline = await draft();
+    await tap('Unranked inbox (2)');
+    await page.locator('dialog button').filter({ hasText: /Books.*Read.*\(2\)/ }).tap();
+    assert.equal(await page.locator('.lane').count(), 1);
+    assert.equal(await page.locator('.lane').getAttribute('data-lens'), 'experienced');
+    assert.equal(await page.locator('#unranked-only').getAttribute('aria-pressed'), 'true');
+    assert.equal(await draft(), inboxBaseline);
+    await tap('Unranked only');
     const search = page.getByLabel('Search picks');
     await search.fill('  NOVEL 13 ');
     assert.equal(await page.getByRole('button', { name: 'Rank several' }).count(), 0);

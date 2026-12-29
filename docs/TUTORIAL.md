@@ -154,3 +154,7 @@ Only selected titles and credits enter the archive as unranked candidates. Sourc
 ### Read agreement between friends
 
 Open **Compare ballots** and choose a ballot. Each matching list counts exact matches among uniquely shared picks. Expand **Largest differences** for up to five gaps. Positions use each full ranked list, including picks unique to one person. Tiers count steps from S through D. Mixed formats show their original labels side by side.
+
+## Review pending picks for a year
+
+Choose **Unranked inbox** on the year header or All-time page. Counts are per list. A title waiting on two lists appears in both counts. Choose a list to open its unranked view with other filters cleared. Rank the picks you want and reopen the inbox to see what remains.

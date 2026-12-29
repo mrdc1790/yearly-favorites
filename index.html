@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-WSmFFO0CS3cFm89czjaHW9JI1wleHz4srDnEIJFkBcs=' 'sha256-DfPodwICjG4qkng5bRUmWoWmdxf2SWl9b5sICD22P0w=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-gTZgMQ/gmil/RG3tti4A57GnNpa8CLTyrWHJaWwTwDA=' 'sha256-tRy8M2L+fcT7D89UzxL0WVVdP722YqUKn4O4VHbUShc='; style-src 'sha256-HXyTCrlu8UzXqT6NV61g9FSWc8IB3kgOea1ttFise5U='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-WSmFFO0CS3cFm89czjaHW9JI1wleHz4srDnEIJFkBcs=' 'sha256-DfPodwICjG4qkng5bRUmWoWmdxf2SWl9b5sICD22P0w=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-ASpY5UR+y2MnGq/X27U+gGP1mCKZl3cUu8v/5XMWnMo=' 'sha256-nhSH+9pVRnh8kUvAzIee7YPVS6VDD14teWBDCk/lMUo='; style-src 'sha256-HXyTCrlu8UzXqT6NV61g9FSWc8IB3kgOea1ttFise5U='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -2288,6 +2288,19 @@ function yearHeader(year) {
     save.disabled = !year.boards.length;
     actions.append(button('Year settings', () => yearSettingsDialog(year), 'small'), save);
   }
+  if (!sample) {
+    const inbox = [];
+    for (const board of year.boards) {
+      for (const lens of model.lenses(board, year.year)) {
+        const count = board.lists[lens].filter(item => item.tier === model.unranked).length;
+        if (count) inbox.push({ board, lens, count });
+      }
+    }
+    if (inbox.length) {
+      const total = inbox.reduce((sum, item) => sum + item.count, 0);
+      actions.append(button('Unranked inbox (' + total + ')', () => inboxDialog(year, inbox), 'small'));
+    }
+  }
   if (year.boards.some(board => board.picks.length)) actions.append(button('Print yearbook', () => yearbookDialog(year), 'small'));
   actions.append(button('Share ballot', () => shareBallotDialog(year), 'small'), button('Export Markdown', () => {
     const panel = makeDialog('Export Markdown',
@@ -4077,6 +4090,24 @@ function yearbookDialog(page) {
   } else panel.body.append(element('p', 'Rank a pick to start your yearbook.'));
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
   panel.open();
+}
+
+function inboxDialog(page, inbox) {
+  const panel = makeDialog('Unranked inbox',
+    (page.year ?? 'All-time') + ' · A pick on two lists counts once on each. Open a list to review its unranked picks.');
+  const choices = element('div', undefined, 'media-review');
+  for (const { board, lens, count } of inbox) {
+    const heading = board.name + ' · ' + model.listHeading(board, lens, page.year);
+    const open = button(heading + ' (' + count + ')', () => {
+      dialog.close();
+      selection = { year: page, board, view: lens, unrankedOnly: true };
+      render('#unranked-only', true);
+    }, 'small');
+    choices.append(open);
+  }
+  panel.body.append(choices);
+  panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
+  panel.open(choices.firstElementChild);
 }
 </script>
 </body>

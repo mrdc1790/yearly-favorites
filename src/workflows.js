@@ -718,3 +718,21 @@ function yearbookDialog(page) {
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
   panel.open();
 }
+
+function inboxDialog(page, inbox) {
+  const panel = makeDialog('Unranked inbox',
+    (page.year ?? 'All-time') + ' · A pick on two lists counts once on each. Open a list to review its unranked picks.');
+  const choices = element('div', undefined, 'media-review');
+  for (const { board, lens, count } of inbox) {
+    const heading = board.name + ' · ' + model.listHeading(board, lens, page.year);
+    const open = button(heading + ' (' + count + ')', () => {
+      dialog.close();
+      selection = { year: page, board, view: lens, unrankedOnly: true };
+      render('#unranked-only', true);
+    }, 'small');
+    choices.append(open);
+  }
+  panel.body.append(choices);
+  panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
+  panel.open(choices.firstElementChild);
+}
