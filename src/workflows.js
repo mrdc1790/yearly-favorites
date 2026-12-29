@@ -810,11 +810,13 @@ function groupBallotDialog(page) {
   const files = input('file', '', { accept: '.json,application/json', multiple: true });
   const include = input('checkbox', '', { checked: Boolean(page) });
   include.disabled = !page;
+  const partial = input('checkbox', '');
   const output = element('div', undefined, 'comparison');
   const feedback = element('p', '', 'form-help');
   feedback.setAttribute('role', 'status');
-  const panel = makeDialog('Group ranking', 'Choose up to ten ballot files from one year or All-time. Each person gets one vote. Only picks uniquely ranked by everyone qualify.');
-  panel.body.append(field('Ballot files', files), field('Include my current rankings', include), feedback, output);
+  const panel = makeDialog('Group ranking', 'Choose up to ten ballot files from one year or All-time. Each person gets one vote. By default everyone must rank a pick. Missing votes (—) never affect the mean.');
+  panel.body.append(field('Ballot files', files), field('Include my current rankings', include),
+    field('Include picks with at least two votes on shared lists', partial), feedback, output);
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
   let version = 0;
   async function refresh() {
@@ -841,7 +843,7 @@ function groupBallotDialog(page) {
         seen.add(signature);
         ballots.push(ballot);
       }
-      const results = Ranking.groupResults(ballots);
+      const results = Ranking.groupResults(ballots, partial.checked);
       const names = ballots.map((item, i) => (i + 1) + '. ' + (item.name.trim() || 'Guest'));
       feedback.textContent = (ballots[0].year ?? 'All-time') + ' · ' + ballots.length + ' voters · ' + results.length +
         ' common lists. Votes appear in this order: ' + names.join(' · ');
@@ -858,14 +860,15 @@ function groupBallotDialog(page) {
           card.append(element('p', 'Mixed tiers and positions. Choose lists with matching formats.'));
           continue;
         }
-        card.append(element('p', ranked ? 'Lower mean position wins. Equal sums tie.' :
-          'Lower mean tier distance wins. S = 0, A = 1, B = 2, C = 3, D = 4. Equal sums tie.'));
+        card.append(element('p', ranked ? 'Lower mean position wins. Equal means tie.' :
+          'Lower mean tier distance wins. S = 0, A = 1, B = 2, C = 3, D = 4. Equal means tie.'));
         if (uncertain) card.append(element('p', 'Repeated matches excluded: ' + uncertain));
-        if (!standings.length) card.append(element('p', 'No unique picks shared by everyone.'));
+        if (!standings.length) card.append(element('p', partial.checked ? 'No unique picks with two votes.' : 'No unique picks shared by everyone.'));
         const rows = element('ul');
         for (const item of standings) {
           rows.append(element('li', '#' + item.rank + ' · ' + pickDescription(item.pick) +
-            ' · Mean ' + (item.sum / ballots.length).toFixed(2) + ' · Votes ' + item.votes.join(' / ')));
+            ' · Mean ' + (item.sum / item.count).toFixed(2) + ' · Votes ' + item.count + ' of ' +
+            ballots.length + ': ' + item.votes.map(vote => vote ?? '—').join(' / ')));
         }
         card.append(rows);
       }

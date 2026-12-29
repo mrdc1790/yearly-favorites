@@ -111,6 +111,8 @@ async function checkBallot(page, tap, draft) {
   await page.locator('.comparison-card li').first().waitFor();
   assert.match(await page.locator('dialog').innerText(), /3 voters/);
   assert.match(await page.locator('dialog').innerText(), /Identical lists counted separately/);
+  await page.getByLabel(/Include picks with at least/).check();
+  await page.locator('.comparison-card').getByText(/Votes 3 of 3/).first().waitFor();
   await page.getByLabel('Include my current rankings').uncheck();
   await page.locator('dialog [role=status]').getByText(/2 voters/).waitFor();
   await groupFiles.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{}') });

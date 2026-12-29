@@ -159,7 +159,7 @@ const Ranking = (() => {
     return { exact, unit: tiers ? 'tier' : 'position', gaps };
   }
 
-  function groupResults(ballots) {
+  function groupResults(ballots, allowPartial = false) {
     if (ballots.length < 2 || ballots.some(ballot => ballot.year !== ballots[0].year)) {
       throw new Error('Choose at least two ballots from the same year or all-time scope.');
     }
@@ -177,21 +177,24 @@ const Ranking = (() => {
       const maps = common.map(ranksByEntry);
       const standings = [];
       let uncertain = 0;
-      for (const [identity, entry] of maps[0]) {
+      const candidates = allowPartial ? new Map(maps.flatMap(map => [...map])) : maps[0];
+      for (const [identity, entry] of candidates) {
         const matches = maps.map(map => map.get(identity));
-        if (matches.some(item => !item)) continue;
-        if (matches.some(item => item.repeated)) {
+        const count = matches.filter(Boolean).length;
+        if (count < (allowPartial ? 2 : ballots.length)) continue;
+        if (matches.some(item => item?.repeated)) {
           uncertain++;
           continue;
         }
-        const votes = matches.map(item => ranked ? item.index + 1 : item.pick.tier);
-        const sum = votes.reduce((total, vote) => total + (ranked ? vote : rankingModel.tiers.indexOf(vote)), 0);
-        standings.push({ pick: entry.pick, votes, sum });
+        const votes = matches.map(item => !item ? null : ranked ? item.index + 1 : item.pick.tier);
+        const sum = votes.filter(vote => vote !== null).reduce((total, vote) => total + (ranked ? vote : rankingModel.tiers.indexOf(vote)), 0);
+        standings.push({ pick: entry.pick, votes, sum, count });
       }
-      standings.sort((a, b) => a.sum - b.sum);
+      const byMean = (a, b) => a.sum * b.count - b.sum * a.count;
+      standings.sort(byMean);
       let rank = 0;
       for (const [index, item] of standings.entries()) {
-        if (!index || standings[index - 1].sum !== item.sum) rank = index + 1;
+        if (!index || byMean(standings[index - 1], item) !== 0) rank = index + 1;
         item.rank = rank;
       }
       results.push({ first, ranked, standings, uncertain });

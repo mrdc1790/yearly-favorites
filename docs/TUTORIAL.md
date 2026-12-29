@@ -163,7 +163,7 @@ Choose **Unranked inbox** on the year header or All-time page. Counts are per li
 
 Select **Compare ballots** then **Group ranking**. Choose up to ten ballot files together from the same year or All-time. The combined file limit is 12 MB, with 4 MB per ballot. Uncheck **Include my current rankings** if your own vote is already in the files. Check the voter order and any duplicate warning.
 
-The result uses lists present on every ballot. Picks must match uniquely by title, credit and context on every list. Share consistent detail fields. Each person contributes the original position, including positions taken by their individual favorites. Tiers use S through D as 0 through 4. Lower means win and equal sums tie. Mixed formats are skipped. Close the dialog to discard the comparison.
+The result uses lists present on every ballot. By default, picks must match uniquely by title, credit and context on every list. **Include picks with at least two votes** also shows partial matches. Check vote counts before comparing two votes with ten. A dash marks an absent vote and contributes nothing to the mean. Repeated matches stay excluded. Share consistent detail fields. Each person contributes the original position, including positions taken by their individual favorites. Tiers use S through D as 0 through 4. Lower means win and equal means tie. Mixed formats are skipped. Close the dialog to discard the comparison.
 
 ## Recover an unreadable browser draft
 

@@ -411,6 +411,13 @@ test('group rankings average full positions, preserve ties and exclude uncertain
   const [result] = ranking.groupResults([first, next, last]);
   assert.deepEqual(result.standings.map(entry => entry.votes), [[1, 2, 2], [2, 1, 3]]);
   assert.equal(result.uncertain, 1);
+  const [partial] = ranking.groupResults([first, next, last], true);
+  assert.deepEqual(partial.standings.map(item => [item.rank, item.count, item.votes]), [
+    [1, 3, [1, 2, 2]], [2, 3, [2, 1, 3]], [2, 2, [3, null, 1]],
+  ]);
+  assert.equal(partial.uncertain, 1);
+  const [tiers] = ranking.groupResults([person(['X'], ['D']), person(['Y'], ['S']), person(['Y'], ['B'])], true);
+  assert.deepEqual(tiers.standings.map(item => [item.sum, item.votes]), [[2, [null, 'S', 'B']]]);
   assert.deepEqual(ranking.groupResults([first, next])[0].standings.map(entry => entry.rank), [1, 1]);
   const tiered = person(['One', 'Two'], ['A', 'S']);
   assert.equal(ranking.groupResults([tiered, first])[0].incompatible, true);
