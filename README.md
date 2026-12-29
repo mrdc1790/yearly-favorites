@@ -16,7 +16,7 @@ A single film card can rank differently in **Watched in 2026** and **Released in
 2. Choose **Explore a sample**. Compare the Movies lists or open **TV shows → Second Ferry → Seasons**.
 3. Choose **Back to my archive → Start a year**. Add a few picks and use **Download backup** to keep a separate copy. Start on desktop if your phone previews downloaded HTML without running it.
 
-The [v1.0.0 release](https://github.com/mrdc1790/yearly-favorites-studio/releases/tag/v1.0.0) reads backups through schema 6. Use the current main build for schema 7, unranked history and selective ballots. Keep your original backup for older builds.
+The v1.1.0 build supports schema 7, unranked history and selective ballots. The v1.0.0 release reads backups through schema 6. Keep your original backup for older builds.
 
 ## Curate and compare
 
