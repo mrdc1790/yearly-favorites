@@ -24,6 +24,12 @@ Face-off and shared ballots use ranked picks only. Markdown includes an Unranked
 2. Select the trial or backup JSON and review the counts. Matching cards keep the details already in your archive. New cards go after existing cards in the same list or tier. Boards with a conflicting list type are skipped.
 3. Choose **Merge cards** in the preview, then **Download backup** to keep the combined archive. Use **Open backup** when you want to restore or replace the entire archive instead. A merge can fill in Spotify links on a matching card while keeping the card's ranking and edits.
 
+If **Skipped for review** appears, check the year, board and title shown for each
+card. A single source ID with conflicting years or several possible matches
+needs review. You can merge the other cards now and return to the original
+backup later. Two different album IDs or two different IDs from the same
+media provider keep editions separate even when their titles match.
+
 ## Move between devices with Google Drive
 
 1. Make a private Google Drive folder for the yearbook. Keep a copy of `yearly-favorites.html` there and designate one JSON file as your current backup. Keep older dated snapshots for recovery.

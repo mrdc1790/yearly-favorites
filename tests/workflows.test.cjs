@@ -207,6 +207,72 @@ test('archive merge keeps existing cards, appends in each source order, and is r
   assert.equal(model.mergeArchive(merged.archive, incoming).added, 0);
 });
 
+function albumArchive(ids) {
+  const archive = model.emptyArchive();
+  const year = model.makeYear(2026);
+  archive.years.push(year);
+  const board = year.boards.find(item => item.name === 'Albums');
+  for (const album of ids) {
+    const spotify = album ? { album, playlists: [] } : undefined;
+    model.savePick(board, 2026, null, { title: 'Shared', credit: 'Artist', note: '', rating: 8, spotify },
+      { experienced: 'A' });
+  }
+  return archive;
+}
+
+test('merge keeps distinct album editions and links only the exact edition on replay', () => {
+  const first = 'a'.repeat(22);
+  const second = 'b'.repeat(22);
+  const current = albumArchive([first]);
+  const incoming = albumArchive([second]);
+  const albums = archive => archive.years[0].boards.find(item => item.name === 'Albums');
+  const result = model.mergeArchive(current, incoming);
+  assert.equal(result.added, 1);
+  assert.deepEqual(albums(result.archive).picks.map(pick => pick.spotify.album), [first, second]);
+  const playlist = { id: 'c'.repeat(22), name: 'Favorites' };
+  albums(incoming).picks[0].spotify.playlists.push(playlist);
+  const replay = model.mergeArchive(result.archive, incoming);
+  assert.equal(replay.linked, 1);
+  assert.deepEqual(albums(replay.archive).picks.map(pick => pick.spotify.playlists), [[], [playlist]]);
+  assert.deepEqual(model.mergeArchive(replay.archive, incoming).archive, replay.archive);
+});
+
+test('ambiguous merge targets are reported separately from existing cards', () => {
+  const current = albumArchive(['a'.repeat(22), 'b'.repeat(22)]);
+  const result = model.mergeArchive(current, albumArchive([null]));
+  assert.deepEqual(result.archive, current);
+  assert.equal(result.existing, 0);
+  assert.deepEqual(result.conflicts, [{ year: 2026, board: 'Albums', title: 'Shared', reason: 'Multiple matching cards' }]);
+});
+
+test('two editions cannot claim the same unlinked card in either input order', () => {
+  const current = albumArchive([null]);
+  const ids = ['a'.repeat(22), 'b'.repeat(22)];
+  for (const order of [ids, [...ids].reverse()]) {
+    const result = model.mergeArchive(current, albumArchive(order));
+    assert.equal(result.conflicts.length, 2);
+    assert.equal(result.linked, 0);
+    assert.deepEqual(result.archive, current);
+  }
+});
+
+test('provider IDs distinguish editions and a contradictory year requires review', () => {
+  const book = (id, originYear) => {
+    const archive = model.emptyArchive();
+    const year = model.makeYear(2026);
+    archive.years.push(year);
+    const board = year.boards.find(item => item.name === 'Books');
+    const mediaOrigin = { provider: 'goodreads', id, date: '2026-01-01', rating: 4 };
+    model.savePick(board, 2026, null, { title: 'Pier', note: '', originYear, mediaOrigin }, { experienced: 'B' });
+    return archive;
+  };
+  const current = book('1', 2020);
+  assert.equal(model.mergeArchive(current, book('2', 2020)).added, 1);
+  const conflict = model.mergeArchive(current, book('1', 2021));
+  assert.equal(conflict.conflicts.length, 1);
+  assert.deepEqual(conflict.archive, current);
+});
+
 test('Spotify links from a matching card enrich the archive without moving or retagging picks', () => {
   const current = model.emptyArchive();
   const incoming = model.emptyArchive();

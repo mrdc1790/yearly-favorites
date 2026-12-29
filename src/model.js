@@ -198,9 +198,35 @@ const BoardModel = (() => {
     return JSON.stringify([pick.title, pick.credit ?? '', pick.context ?? '', pick.trip?.start ?? ''].map(key));
   }
 
+  function mergeTarget(existing, pick, allowTitleMatch) {
+    const exact = [];
+    const fallback = [];
+    const identity = pickKey(pick);
+    const album = pick.spotify?.album;
+    const source = pick.mediaOrigin;
+    for (const other of existing) {
+      const otherAlbum = other.spotify?.album;
+      const sameProvider = source && source.provider === other.mediaOrigin?.provider;
+      const sameAlbum = album && album === otherAlbum;
+      const sameSource = sameProvider && source.id === other.mediaOrigin.id;
+      const differentYear = pick.originYear && other.originYear && pick.originYear !== other.originYear;
+      const differentId = (album && otherAlbum && !sameAlbum) || (sameProvider && !sameSource);
+      if (sameAlbum || sameSource) {
+        if (differentId || differentYear) return { reason: 'Conflicting source IDs or years' };
+        exact.push(other);
+      } else if (!differentId && !differentYear && (identity === pickKey(other) ||
+        (allowTitleMatch && key(pick.title) === key(other.title) &&
+          (!pick.credit || !other.credit) && !pick.context && !other.context))) {
+        fallback.push(other);
+      }
+    }
+    const matches = exact.length ? exact : fallback;
+    return matches.length > 1 ? { reason: 'Multiple matching cards' } : { duplicate: matches[0] };
+  }
+
   function mergeArchive(current, incoming) {
     const archive = readArchive(JSON.stringify(current));
-    const counts = { added: 0, linked: 0, existing: 0, skipped: 0 };
+    const counts = { added: 0, linked: 0, existing: 0, skipped: 0, conflicts: [] };
     for (const sourcePage of [...incoming.years, incoming.allTime].filter(Boolean)) {
       let targetPage = sourcePage.year === null ? archive.allTime : archive.years.find(page => page.year === sourcePage.year);
       if (!targetPage) {
@@ -223,19 +249,24 @@ const BoardModel = (() => {
         const ids = new Map();
         const incomingTitles = new Map();
         for (const pick of source.picks) incomingTitles.set(key(pick.title), (incomingTitles.get(key(pick.title)) ?? 0) + 1);
-        const existing = [...target.picks];
-        let id = existing.reduce((max, pick) => Math.max(max, pick.id), 0);
-        for (const pick of source.picks) {
-          const sourceId = pick.mediaOrigin;
-          const matches = existing.filter(other => pickKey(pick) === pickKey(other) ||
-            (pick.spotify?.album && pick.spotify.album === other.spotify?.album) ||
-            (sourceId && sourceId.provider === other.mediaOrigin?.provider && sourceId.id === other.mediaOrigin.id) ||
-            (source.kind === 'release' && incomingTitles.get(key(pick.title)) === 1 && key(pick.title) === key(other.title) &&
-              (!pick.credit || !other.credit) && !pick.context && !other.context &&
-              (!pick.originYear || !other.originYear || pick.originYear === other.originYear)));
-          const duplicate = matches.find(other => !pick.originYear || !other.originYear || pick.originYear === other.originYear);
+        // Resolve every candidate before adding links. Otherwise input order
+        // decides which of two editions claims an unlinked card.
+        const claims = new Map();
+        const plans = source.picks.map(pick => {
+          const allowTitleMatch = source.kind === 'release' && incomingTitles.get(key(pick.title)) === 1;
+          const match = mergeTarget(target.picks, pick, allowTitleMatch);
+          if (match.duplicate) claims.set(match.duplicate, (claims.get(match.duplicate) ?? 0) + 1);
+          return { pick, ...match };
+        });
+        let id = target.picks.reduce((max, pick) => Math.max(max, pick.id), 0);
+        for (const { pick, duplicate, reason } of plans) {
+          if (reason || claims.get(duplicate) > 1) {
+            counts.conflicts.push({ year: sourcePage.year, board: source.name, title: pick.title,
+              reason: reason ?? 'Multiple incoming cards match one card' });
+            continue;
+          }
           if (duplicate) {
-            if (pick.spotify && matches.length === 1) {
+            if (pick.spotify) {
               const merged = pickMetadata({ ...duplicate, spotify: {
                 album: duplicate.spotify?.album || pick.spotify.album,
                 playlists: [...pick.spotify.playlists, ...(duplicate.spotify?.playlists ?? [])],

@@ -247,17 +247,27 @@ function attachFileInput(input, readFile) {
 function mergeBackup(file, text) {
   const incoming = model.readArchive(text);
   const result = model.mergeArchive(archive, incoming);
-  const summary = `${result.added} new cards · ${result.existing} already present · ${result.skipped} on incompatible boards.`;
+  const additions = `${result.added} new ${result.added === 1 ? 'card' : 'cards'}`;
+  const updates = `${result.linked} existing ${result.linked === 1 ? 'card' : 'cards'}`;
+  const summary = `${additions} · ${result.existing} already present · ${result.skipped} on incompatible boards.`;
   const canMerge = result.added || result.linked;
   const panel = makeDialog('Merge cards', file.name, canMerge ? 'Merge cards' : null, () => {
     dialog.close();
     leaveSample();
     archive = result.archive;
     selectNewestYear();
-    changed(`Merged ${result.added} new cards and updated links on ${result.linked} existing cards.`, 'h1');
+    changed(`Merged ${additions} and updated links on ${updates}.`, 'h1');
   });
   panel.body.append(element('strong', summary), element('p', 'New cards keep their ranking or unranked status and follow existing cards in each group.'));
-  if (result.linked) panel.body.append(element('p', `${result.linked} existing cards will receive Spotify links. Their notes, genres, and rankings stay as they are.`));
+  if (result.conflicts.length) {
+    const list = element('ul', undefined, 'backup-summary');
+    for (const { year, board, title, reason } of result.conflicts) {
+      list.append(element('li', `${year ?? 'All time'} · ${board} · ${title || 'Untitled pick'} — ${reason}`));
+    }
+    panel.body.append(element('strong', `Skipped for review (${result.conflicts.length})`), list,
+      element('p', 'Check the matching cards in both backups before trying again.'));
+  }
+  if (result.linked) panel.body.append(element('p', `Spotify links will be added to ${updates}. Notes, genres, and rankings stay as they are.`));
   if (!canMerge) panel.footer.append(button('Done', () => dialog.close()));
   panel.open();
 }

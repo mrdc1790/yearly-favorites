@@ -112,7 +112,7 @@ individual chapters remain experimental.
 | Import review | Show additions, duplicates, ambiguous identities and skipped rows; replay preserves notes, scores and order. |
 | Year comparison | Compare rank changes, returning favorites and new entries with explicit year semantics. |
 | Historical snapshots | Import dated rankings with provenance and uncertainty without overwriting current boards. |
-| Backup UX | Restore previews now show years, pick counts and templates, with an option to download the current archive before replacing it. The app shows when to keep a fresh backup and when a download starts. Evaluate whether users need a last-backup date and more detail in merge previews. |
+| Backup UX | Restore previews show years, pick counts and templates, with an option to download the current archive before replacement. Merge previews identify skipped ambiguous cards by year, board, title and reason. Check whether users can resolve them and whether they need a last-backup date. |
 | Shareable yearbook | Evaluate polished printable or image exports with explicit field selection and privacy preview. |
 | Board templates | Improve reusable category layouts based on actual use; avoid mandatory uniform scoring. |
 | Ranking confidence | Explore pairwise review of uncertain neighbors rather than forcing full reranking. |

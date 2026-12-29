@@ -68,7 +68,7 @@ button.danger { color: #ffb6ba; }
 #backup-status { flex-basis: 100%; text-align: end; }
 .resume-board { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; overflow-wrap: anywhere; }
 .resume-board input { flex: none; }
-.backup-summary { margin: 0; padding-inline-start: 1.4rem; }
+.backup-summary { margin: 0; padding-inline-start: 1.4rem; overflow-wrap: anywhere; }
 
 .app-shell { display: grid; grid-template-columns: minmax(12rem, 15.5rem) minmax(0, 1fr); min-height: calc(100dvh - 4.6rem); }
 .sidebar { padding: 1.2rem clamp(.75rem, 2.5vw, 1.5rem); border-right: 1px solid var(--border); background: #171620; }
