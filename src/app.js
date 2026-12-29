@@ -62,7 +62,7 @@ function changed(message, focus) {
   needsBackup = true;
   setBackupStatus('Download a backup to keep these changes.');
   draftArchive(message);
-  render(focus);
+  render(focus, true);
 }
 
 function restoreDraft() {

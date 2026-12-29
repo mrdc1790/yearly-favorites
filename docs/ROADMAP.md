@@ -92,6 +92,13 @@ to the end and back using Enter. Check focus stays visible above the sticky
 buttons, the status announces the position, and Escape returns focus to
 Chapters. Offline desktop Chromium passed all 30 moves at 320 × 568,
 320 × 740 and 1280 × 800, including the browser accessibility status text.
+For a long-list check, extend the fictional Books list to 23 ranked cards.
+Move the first book to position 23 by number, then back to 1. Focus used
+to land below the viewport after the first move. On December 29, both
+positions and the saved Chapters control stayed in view in offline Chromium
+at 320 × 568, 390 × 844 (emulated touch) and 1280 × 800. The downloaded
+archive matched the input except for the intended chapter swap.
+
 Record the physical phone, screen reader, browser and result separately. Optional scores for
 individual chapters remain experimental.
 

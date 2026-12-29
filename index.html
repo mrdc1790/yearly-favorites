@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-ZPfgq2YnIVmCwIyCKXkE3TBkJXxlLrYchnnSj6nsnxA=' 'sha256-G9ZxSOdp+HgniMZrtZbPHzcECIphpCEp2YcNL36im+g=' 'sha256-NG5lRytUWTEyljxpB9qE6hDv6abXCdLg3uzSv05bt2c=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-zngdyD5ZPwFZJXNN0b3AQiqihttt7fG9BUyf9IG+vlY=' 'sha256-fhwN+Hnc0Usth3o+thqqFn5EMZ78WBzNFgoqUu2HEr0='; style-src 'sha256-kXo0g9Sj0feBSR2blhciz0cSQtvABfLY9MdaUA5h40o='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-ZPfgq2YnIVmCwIyCKXkE3TBkJXxlLrYchnnSj6nsnxA=' 'sha256-G9ZxSOdp+HgniMZrtZbPHzcECIphpCEp2YcNL36im+g=' 'sha256-NG5lRytUWTEyljxpB9qE6hDv6abXCdLg3uzSv05bt2c=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-Bx8A5QPuzW3jNKr3d4Z3P3+PltsXaTbwTrDnvczDbcM=' 'sha256-fhwN+Hnc0Usth3o+thqqFn5EMZ78WBzNFgoqUu2HEr0='; style-src 'sha256-kXo0g9Sj0feBSR2blhciz0cSQtvABfLY9MdaUA5h40o='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -1770,7 +1770,7 @@ function changed(message, focus) {
   needsBackup = true;
   setBackupStatus('Download a backup to keep these changes.');
   draftArchive(message);
-  render(focus);
+  render(focus, true);
 }
 
 function restoreDraft() {
