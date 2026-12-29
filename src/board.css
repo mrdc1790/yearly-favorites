@@ -401,3 +401,10 @@ legend { padding: 0 .2rem; color: var(--muted); font-size: .81rem; }
 dialog.presenting::backdrop { background: #13111c; }
 .reveal-result { text-align: center; padding: 1rem; overflow-wrap: anywhere; }
 .reveal-result h2 { font-size: clamp(1.5rem, 6vw, 3rem); }
+
+.card-ranking-row > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .card-ranking-row { flex-direction: column; align-items: flex-start; }
+  .card-ranking-row .actions { flex-wrap: wrap; }
+  .card-ranking-row button { min-height: 44px; }
+}

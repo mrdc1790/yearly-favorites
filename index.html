@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-bQwRC2OTLxTOHP3yHBwIxZGZcs+++ezDvRTN/bTMnU4=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-oG4a8Po2NMx007Lgwi20GoHw/iGygdgWDyW0qDzl+C8=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-C7ebWrtpkLyrSeAA77I2dIaviK2lNkdD9DUBRCkT7p0=' 'sha256-zTWSLU776TcgRgb+IJNGAd9rZfCPCY3Pg3dAfpqDCQk='; style-src 'sha256-tiEX321zphf9ly9AUxKqSnP5lbSicL6FoVCfTz1Xk5w='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-bQwRC2OTLxTOHP3yHBwIxZGZcs+++ezDvRTN/bTMnU4=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-oG4a8Po2NMx007Lgwi20GoHw/iGygdgWDyW0qDzl+C8=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-C7ebWrtpkLyrSeAA77I2dIaviK2lNkdD9DUBRCkT7p0=' 'sha256-zTWSLU776TcgRgb+IJNGAd9rZfCPCY3Pg3dAfpqDCQk='; style-src 'sha256-S1BHpLgUnxZ/snD7HoanVmBg8eX7x93YBnTRJP/QXzw='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -435,6 +435,13 @@ legend { padding: 0 .2rem; color: var(--muted); font-size: .81rem; }
 dialog.presenting::backdrop { background: #13111c; }
 .reveal-result { text-align: center; padding: 1rem; overflow-wrap: anywhere; }
 .reveal-result h2 { font-size: clamp(1.5rem, 6vw, 3rem); }
+
+.card-ranking-row > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .card-ranking-row { flex-direction: column; align-items: flex-start; }
+  .card-ranking-row .actions { flex-wrap: wrap; }
+  .card-ranking-row button { min-height: 44px; }
+}
 </style>
 </head>
 <body>

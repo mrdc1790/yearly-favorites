@@ -103,6 +103,12 @@ async function check() {
     assert.deepEqual(model.readArchive(await draft()), fixture);
     await tap('Reorder entries');
     await tap('Move earlier: Two');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(model.readArchive(await draft()), fixture);
+    await page.locator('.card-ranking').first().tap();
+    await tap('Reorder entries');
+    await page.getByRole('button', { name: 'Move earlier: Two' }).press('Enter');
+    assert.equal(await page.locator('dialog [role=status]').innerText(), 'Two moved to position 1 of 3.');
     await tap('Save order');
     const updated = structuredClone(fixture);
     const books = updated.years[0].boards[0];
