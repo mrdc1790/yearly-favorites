@@ -25,6 +25,12 @@ The [v1.0.0 release](https://github.com/mrdc1790/yearly-favorites-studio/release
 - **Review imports.** Paste spreadsheet cells or open a CSV or TSV. Dedicated importers support IMDb ratings, Letterboxd diaries, and Goodreads library exports. Album imports can group Spotify track rows by album.
 - **Reuse and share deliberately.** Save a board layout as a template. [Choose which lists to share](docs/TUTORIAL.md#share-one-list-with-a-friend), compare ballots with friends, or merge new cards from another archive while preserving existing ranks.
 
+### Finish a year
+
+- Find unfinished lists in the [unranked inbox](docs/TUTORIAL.md#review-pending-picks-for-a-year). Check close calls with [neighbor review](docs/TUTORIAL.md#review-neighboring-positions).
+- Check what changed against an [earlier backup](docs/TUTORIAL.md#compare-an-earlier-backup-without-restoring-it). If the browser cannot open your draft, [keep the original before replacing it](docs/TUTORIAL.md#recover-an-unreadable-browser-draft).
+- [Compare group votes](docs/TUTORIAL.md#rank-with-a-group) or [preview a yearbook](docs/TUTORIAL.md#print-a-yearbook) to save a single list as an image.
+
 ### Rank items inside a card
 
 Edit a pick, expand **Ranking inside this card**, and give the list a name. Enter one title per line in rank order and open the named list from the saved card.
