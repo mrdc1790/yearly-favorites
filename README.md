@@ -6,15 +6,17 @@ The goal is an accessible, enjoyable experience that requires no technical knowl
 
 A single film card can rank differently in **Watched in 2026** and **Released in 2026**. An older discovery can top your watched list while new releases keep their own ranking.
 
-[Download the standalone HTML](https://github.com/mrdc1790/yearly-favorites-studio/releases/latest/download/yearly-favorites.html) · [User guide](docs/TUTORIAL.md)
+[Download the current HTML from main](https://raw.githubusercontent.com/mrdc1790/yearly-favorites-studio/main/index.html) · [Latest packaged release](https://github.com/mrdc1790/yearly-favorites-studio/releases/latest/download/yearly-favorites.html) · [User guide](docs/TUTORIAL.md)
 
 ![Fictional Movies board with separate Watched in 2026 and Released in 2026 rankings](docs/screenshots/fictional-movies.png)
 
 ## Open your first collection
 
-1. Download `yearly-favorites.html` and open it in a recent browser. From a source checkout, open `index.html`.
+1. Save the current HTML as `index.html` and open it in a recent browser. If the link displays source text, use **Save link as** on the link above. From a checkout, open `index.html` directly.
 2. Choose **Explore a sample**. Compare the Movies lists or open **TV shows → Second Ferry → Seasons**.
 3. Choose **Back to my archive → Start a year**. Add a few picks and use **Download backup** to keep a separate copy. Start on desktop if your phone previews downloaded HTML without running it.
+
+The [v1.0.0 release](https://github.com/mrdc1790/yearly-favorites-studio/releases/tag/v1.0.0) reads backups through schema 6. Use the current main build for schema 7, unranked history and selective ballots. Keep your original backup for older builds.
 
 ## Curate and compare
 

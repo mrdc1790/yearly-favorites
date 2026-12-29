@@ -8,6 +8,37 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require(process.env.PW_CORE || 'playwright-core');
 const model = require('../src/model.js');
 const fixture = require('../examples/reorder.json');
+const ranking = require('../src/ranking.js');
+
+async function downloaded(page, trigger) {
+  const [file] = await Promise.all([page.waitForEvent('download'), trigger()]);
+  return file.path();
+}
+
+async function checkBallot(page, tap, draft) {
+  const before = await draft();
+  await tap('Share ballot');
+  await tap('Clear selection');
+  const download = page.getByRole('button', { name: 'Download ballot' });
+  assert.ok(await download.isDisabled());
+  await page.getByRole('checkbox', { name: /Books.*Released/ }).check();
+  await page.locator('.ballot-preview summary').tap();
+  const preview = await page.locator('.ballot-preview').innerText();
+  assert.match(preview, /Fictional Harbor/);
+  assert.doesNotMatch(preview, /Fictional Hills/);
+  const path = await downloaded(page, () => download.tap());
+  const ballot = ranking.readBallot(await readFile(path, 'utf8'));
+  assert.deepEqual(ballot.lists.map(list => list.lens), ['origin']);
+  assert.deepEqual(ballot.lists[0].entries.map(pick => pick.title), ['Fictional Harbor']);
+  await tap('Compare ballots');
+  const file = page.locator('dialog input[type=file]');
+  await file.setInputFiles(path);
+  await page.locator('.shared-picks li').waitFor();
+  assert.match(await page.locator('dialog [role=status]').innerText(), /1 of 2/);
+  assert.ok(await file.evaluate(input => input === document.activeElement));
+  await tap('Done');
+  assert.equal(await draft(), before);
+}
 
 async function check() {
   const browser = await chromium.launch({ executablePath: process.env.PW_CHROME });
@@ -60,8 +91,7 @@ async function check() {
     assert.equal(await draft(), original);
 
     // A download is the explicit bridge. No service worker or cached site is required.
-    const [saved] = await Promise.all([page.waitForEvent('download'), page.tap('#save-archive')]);
-    const path = await saved.path();
+    const path = await downloaded(page, () => page.tap('#save-archive'));
     assert.deepEqual(model.readArchive(await readFile(path, 'utf8')), fixture);
     await context.setOffline(true);
     await page.goto(pathToFileURL(bundle).href);
@@ -71,9 +101,29 @@ async function check() {
     await page.locator('.card-ranking').first().tap();
     assert.deepEqual(await page.locator('dialog li').allTextContents(), fixture.years[0].boards[0].picks[1].ranking.entries);
     assert.deepEqual(model.readArchive(await draft()), fixture);
+    await tap('Reorder entries');
+    await tap('Move earlier: Two');
+    await tap('Save order');
+    const updated = structuredClone(fixture);
+    const books = updated.years[0].boards[0];
+    books.picks[1].ranking.entries = ['Two', 'One', 'Three'];
+    const reordered = await downloaded(page, () => page.tap('#save-archive'));
+    assert.deepEqual(model.readArchive(await readFile(reordered, 'utf8')), updated);
+    await page.setInputFiles('#archive-file', reordered);
+    await tap('Replace archive');
+    assert.deepEqual(model.readArchive(await draft()), updated);
+
+    // Give one book a second placement to check the list boundary on export.
+    books.picks[0].originYear = 2026;
+    books.lists.origin.push({ id: books.picks[0].id, tier: 'S' });
+    await page.setInputFiles('#archive-file', {
+      name: 'both.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(updated)),
+    });
+    await tap('Replace archive');
+    await checkBallot(page, tap, draft);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
-    console.log('Fictional demo isolation, download and offline restore passed.');
+    console.log('Demo isolation, offline reorder, ratings, restore and selected ballot replay passed.');
   } finally {
     await browser.close();
   }
