@@ -155,3 +155,4 @@ Offline Chrome with a fictional archive verified touch reorder followed by Escap
 - [x] Search visible picks by title, credit or context and select credit and context independently in ballot previews and downloads. Independent exchange observation remains open.
 - [x] Print selected lists with a local preview, optional credits and a per-list limit. Offline Chrome print styles checked with fictional data. Physical printing remains unverified.
 - [x] Reuse a saved nested list as an editable copy in a new card across matching boards. Verified cancel, independent edits and archive readback. Shared profiles and deeper nesting remain exploratory.
+- [x] Preview a single dated candidate CSV in All-time, preserve the original rank and scale for review and keep source details outside the archive. Mixed snapshots and repeated identifiers block import. Historical comparison across archived source files remains open.

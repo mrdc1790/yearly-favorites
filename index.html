@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-oG4a8Po2NMx007Lgwi20GoHw/iGygdgWDyW0qDzl+C8=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-gTZgMQ/gmil/RG3tti4A57GnNpa8CLTyrWHJaWwTwDA=' 'sha256-bfyJmaKVYVXsl6cA2qFEIMnXVH3HH5sO6sdhCO47YjI='; style-src 'sha256-HXyTCrlu8UzXqT6NV61g9FSWc8IB3kgOea1ttFise5U='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-WSmFFO0CS3cFm89czjaHW9JI1wleHz4srDnEIJFkBcs=' 'sha256-oG4a8Po2NMx007Lgwi20GoHw/iGygdgWDyW0qDzl+C8=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-gTZgMQ/gmil/RG3tti4A57GnNpa8CLTyrWHJaWwTwDA=' 'sha256-oXG4a6mtQIAZlxhBMGdIfwBLVsv+zQnj/Gj5p8LYbjs='; style-src 'sha256-HXyTCrlu8UzXqT6NV61g9FSWc8IB3kgOea1ttFise5U='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -1351,6 +1351,43 @@ const SheetImport = (() => {
     return sheetModel.validYear(year) ? year : null;
   }
 
+  function historicalRows(headers, records, pageYear) {
+    const required = ['title', 'credit', 'source_id', 'page_or_region', 'source_row', 'category', 'rank_as_written',
+      'tie_or_tier', 'score_as_written', 'rubric_reference', 'date_as_written', 'date_precision',
+      'verified_date_or_range', 'candidate_id'];
+    if (pageYear !== null) throw new Error('Open All-time favorites to review a dated ranking. A snapshot date cannot establish an experience year.');
+    if (new Set(headers).size !== headers.length || required.some(name => !headers.includes(name))) {
+      throw new Error('Use the complete candidate CSV from review_snapshot.py.');
+    }
+    const positions = new Set();
+    const ids = new Set();
+    const titles = new Set();
+    let snapshot;
+    const rows = records.map((cells, index) => {
+      const evidence = Object.fromEntries(headers.map((name, i) => [name, cells[i]?.trim()]));
+      const { title, credit, category, source_id, page_or_region, source_row, candidate_id, verified_date_or_range } = evidence;
+      const scope = JSON.stringify([source_id, category, verified_date_or_range]);
+      if (cells.length !== headers.length || !title || !category || !source_id || !page_or_region || !source_row ||
+          !candidate_id || normalize(evidence.date_precision) !== 'day' || !verified_date_or_range ||
+          sheetMedia.sourceDate(verified_date_or_range) !== verified_date_or_range || (snapshot && scope !== snapshot)) {
+        throw new Error('Check the snapshot date, category and source identifiers at record ' + (index + 2) + '.');
+      }
+      snapshot = scope;
+      const location = JSON.stringify([page_or_region, source_row]);
+      const identity = JSON.stringify([normalize(title), normalize(credit)]);
+      if (positions.has(location) || ids.has(candidate_id) || titles.has(identity)) {
+        throw new Error('Resolve the repeated source row, candidate ID or title and credit at record ' + (index + 2) + '.');
+      }
+      positions.add(location);
+      ids.add(candidate_id);
+      titles.add(identity);
+      return { evidence, pick: { title, credit, note: '', context: '', genres: [], experiencedYear: null, originYear: null },
+        placements: { experienced: sheetModel.unranked } };
+    });
+    if (!rows.length) throw new Error('This snapshot has no candidates.');
+    return { rows, skipped: 0, repeated: 0, invalidDates: 0, snapshot: rows[0].evidence };
+  }
+
   function candidates(text, pageYear, kind, assumeYear) {
     const leadingLines = text.trimStart().split(/\r?\n/, 12);
     const rows = sheetMedia.csvRows(text, leadingLines.some(line => line.includes('\t')) ? '\t' : ',');
@@ -1362,6 +1399,9 @@ const SheetImport = (() => {
     });
     if (headerIndex < 0) throw new Error('Include a header row with Title, Album Name, Artist(s), or another supported title column.');
     const headers = rows[headerIndex].map(normalize);
+    if (headers.includes('candidate_id') || headers.includes('verified_date_or_range')) {
+      return historicalRows(headers, rows.slice(headerIndex + 1), pageYear);
+    }
     const get = (row, aliases) => {
       for (const name of aliases) {
         const value = row[headers.indexOf(name)]?.trim();
@@ -3394,12 +3434,16 @@ function sheetImportDialog(page, board) {
       if (version !== request || !dialog.contains(results) || !dialog.open) return;
       if (!text) throw new Error('Choose a file or paste spreadsheet cells.');
       if (text.length > 4_000_000) throw new Error('Paste up to 4 million characters at a time.');
-      const { rows, skipped, repeated, invalidDates } = SheetImport.candidates(text, page.year, board.kind, assume.checked);
+      const { rows, skipped, repeated, invalidDates, snapshot } = SheetImport.candidates(text, page.year, board.kind, assume.checked);
       if (rows.length > 2000) throw new Error('Preview up to 2,000 candidates at a time. Split the source into smaller batches with headers.');
       const statuses = new Map(rows.map(row => [row, SheetImport.planPick(board, page.year, row).status]));
       const selectable = row => ['added', 'linked'].includes(statuses.get(row));
       submit.disabled = !rows.some(selectable);
       summary.textContent = `${rows.filter(selectable).length} selectable of ${rows.length} candidates · ${skipped} ineligible or incomplete · ${repeated} repeated.`;
+      if (snapshot) {
+        summary.textContent += ' ' + snapshot.category + ' · ' + snapshot.verified_date_or_range + ' · ' + snapshot.source_id +
+          '. Check the destination category. Keep the original CSV for evidence. Only title and credit are added as unranked picks.';
+      }
       if (invalidDates) summary.textContent += ` Invalid dates ignored in ${invalidDates} ${invalidDates === 1 ? 'row' : 'rows'}. Check the destination lists.`;
       selected = reviewChecklist(results, rows, row => {
         const { pick, placements } = row;
@@ -3407,6 +3451,12 @@ function sheetImportDialog(page, board) {
         const status = {
           added: 'New card', linked: 'Add to another list', existing: 'Already on list', conflict: 'Conflict, skipped',
         }[statuses.get(row)];
+        if (row.evidence) {
+          const evidence = row.evidence;
+          return [pickDescription(pick), status, 'Page / region ' + evidence.page_or_region, 'Row ' + evidence.source_row,
+            'ID ' + evidence.candidate_id, 'Rank ' + (evidence.rank_as_written || 'unknown'), evidence.tie_or_tier,
+            'Score ' + (evidence.score_as_written || 'unknown'), evidence.rubric_reference, evidence.date_as_written].filter(Boolean).join(' · ');
+        }
         const rating = pick.rating == null ? '' : `Source score ${pick.rating}/10`;
         const tier = Object.values(placements)[0];
         const placement = tier === model.unranked ? 'Source unranked' : `Source tier ${tier}`;

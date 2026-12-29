@@ -314,6 +314,36 @@ async function check() {
     assert.match(await summary.innerText(), /0 shared/);
     await tap('Close dialog');
     assert.equal(await draft(), beforeYears);
+    await tap('All-time favorites');
+    await page.locator('#board-nav').getByRole('button', { name: 'Movies', exact: true }).tap();
+    const evidence = [
+      'Title,Credit,source_id,page_or_region,source_row,category,rank_as_written,tie_or_tier,score_as_written,rubric_reference,date_as_written,date_precision,verified_date_or_range,candidate_id',
+      'Sample Lake,Example Director,Demo,A,4,Movies,3,Tied,4/5,Legacy,December,day,2025-12-25,item-four',
+    ].join('\n');
+    const originalSnapshot = await draft();
+    await tap('Import to Movies');
+    await page.locator('dialog textarea').fill(evidence);
+    await tap('Preview rows');
+    assert.match(await page.locator('dialog').innerText(), /2025-12-25/);
+    assert.match(await page.locator('dialog').innerText(), /Row 4 · ID item-four · Rank 3 · Tied · Score 4\/5/);
+    await tap('Cancel');
+    assert.equal(await draft(), originalSnapshot);
+    await tap('Import to Movies');
+    await page.locator('dialog textarea').fill(evidence);
+    await tap('Preview rows');
+    await tap('Select all');
+    await tap('Add selected');
+    const snapshotDraft = await draft();
+    const destination = model.readArchive(snapshotDraft).allTime.boards.find(item => item.name === 'Movies');
+    assert.equal(destination.picks[0].experiencedYear, null);
+    assert.equal(destination.lists.experienced[0].tier, model.unranked);
+    assert.doesNotMatch(snapshotDraft, /item-four|Legacy|2025-12-25/);
+    await tap('Import to Movies');
+    await page.locator('dialog textarea').fill(evidence);
+    await tap('Preview rows');
+    assert.ok(await page.getByRole('button', { name: 'Add selected' }).isDisabled());
+    await tap('Cancel');
+    assert.equal(await draft(), snapshotDraft);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
     console.log('Demo isolation, offline reorder, ratings, restore and selected ballot replay passed.');

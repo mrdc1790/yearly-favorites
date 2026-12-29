@@ -144,3 +144,9 @@ Open a year or All-time and select **Print yearbook**. Check the lists to includ
 ## Reuse an ordered list
 
 Add a pick and expand **Ranking inside this card**. Under **Reuse a ranking from this category**, select an existing list from a board with the same name and date type, then choose **Copy entries**. Edit the copied titles and ranking name before saving. Only the ranking name and ordered entries carry over. The new pick starts unranked. Future edits are independent.
+
+## Review one dated historical ranking
+
+Keep the original private source and the candidate CSV from review_snapshot.py together. Open a separate trial archive, select **All-time favorites**, open the corresponding board and choose **Import**. Preview the CSV. Compare the category, source, day, row identifiers, ties, gaps and original scores with the source. Cancel if the category or identity is wrong.
+
+Only selected titles and credits enter the archive as unranked candidates. Source dates describe the snapshot. Evidence stays in the CSV. Replaying the same file should show the existing picks. Check the downloaded backup before returning to your regular archive.

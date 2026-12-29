@@ -22,6 +22,43 @@ const SheetImport = (() => {
     return sheetModel.validYear(year) ? year : null;
   }
 
+  function historicalRows(headers, records, pageYear) {
+    const required = ['title', 'credit', 'source_id', 'page_or_region', 'source_row', 'category', 'rank_as_written',
+      'tie_or_tier', 'score_as_written', 'rubric_reference', 'date_as_written', 'date_precision',
+      'verified_date_or_range', 'candidate_id'];
+    if (pageYear !== null) throw new Error('Open All-time favorites to review a dated ranking. A snapshot date cannot establish an experience year.');
+    if (new Set(headers).size !== headers.length || required.some(name => !headers.includes(name))) {
+      throw new Error('Use the complete candidate CSV from review_snapshot.py.');
+    }
+    const positions = new Set();
+    const ids = new Set();
+    const titles = new Set();
+    let snapshot;
+    const rows = records.map((cells, index) => {
+      const evidence = Object.fromEntries(headers.map((name, i) => [name, cells[i]?.trim()]));
+      const { title, credit, category, source_id, page_or_region, source_row, candidate_id, verified_date_or_range } = evidence;
+      const scope = JSON.stringify([source_id, category, verified_date_or_range]);
+      if (cells.length !== headers.length || !title || !category || !source_id || !page_or_region || !source_row ||
+          !candidate_id || normalize(evidence.date_precision) !== 'day' || !verified_date_or_range ||
+          sheetMedia.sourceDate(verified_date_or_range) !== verified_date_or_range || (snapshot && scope !== snapshot)) {
+        throw new Error('Check the snapshot date, category and source identifiers at record ' + (index + 2) + '.');
+      }
+      snapshot = scope;
+      const location = JSON.stringify([page_or_region, source_row]);
+      const identity = JSON.stringify([normalize(title), normalize(credit)]);
+      if (positions.has(location) || ids.has(candidate_id) || titles.has(identity)) {
+        throw new Error('Resolve the repeated source row, candidate ID or title and credit at record ' + (index + 2) + '.');
+      }
+      positions.add(location);
+      ids.add(candidate_id);
+      titles.add(identity);
+      return { evidence, pick: { title, credit, note: '', context: '', genres: [], experiencedYear: null, originYear: null },
+        placements: { experienced: sheetModel.unranked } };
+    });
+    if (!rows.length) throw new Error('This snapshot has no candidates.');
+    return { rows, skipped: 0, repeated: 0, invalidDates: 0, snapshot: rows[0].evidence };
+  }
+
   function candidates(text, pageYear, kind, assumeYear) {
     const leadingLines = text.trimStart().split(/\r?\n/, 12);
     const rows = sheetMedia.csvRows(text, leadingLines.some(line => line.includes('\t')) ? '\t' : ',');
@@ -33,6 +70,9 @@ const SheetImport = (() => {
     });
     if (headerIndex < 0) throw new Error('Include a header row with Title, Album Name, Artist(s), or another supported title column.');
     const headers = rows[headerIndex].map(normalize);
+    if (headers.includes('candidate_id') || headers.includes('verified_date_or_range')) {
+      return historicalRows(headers, rows.slice(headerIndex + 1), pageYear);
+    }
     const get = (row, aliases) => {
       for (const name of aliases) {
         const value = row[headers.indexOf(name)]?.trim();

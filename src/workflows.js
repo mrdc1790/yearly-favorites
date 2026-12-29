@@ -86,12 +86,16 @@ function sheetImportDialog(page, board) {
       if (version !== request || !dialog.contains(results) || !dialog.open) return;
       if (!text) throw new Error('Choose a file or paste spreadsheet cells.');
       if (text.length > 4_000_000) throw new Error('Paste up to 4 million characters at a time.');
-      const { rows, skipped, repeated, invalidDates } = SheetImport.candidates(text, page.year, board.kind, assume.checked);
+      const { rows, skipped, repeated, invalidDates, snapshot } = SheetImport.candidates(text, page.year, board.kind, assume.checked);
       if (rows.length > 2000) throw new Error('Preview up to 2,000 candidates at a time. Split the source into smaller batches with headers.');
       const statuses = new Map(rows.map(row => [row, SheetImport.planPick(board, page.year, row).status]));
       const selectable = row => ['added', 'linked'].includes(statuses.get(row));
       submit.disabled = !rows.some(selectable);
       summary.textContent = `${rows.filter(selectable).length} selectable of ${rows.length} candidates · ${skipped} ineligible or incomplete · ${repeated} repeated.`;
+      if (snapshot) {
+        summary.textContent += ' ' + snapshot.category + ' · ' + snapshot.verified_date_or_range + ' · ' + snapshot.source_id +
+          '. Check the destination category. Keep the original CSV for evidence. Only title and credit are added as unranked picks.';
+      }
       if (invalidDates) summary.textContent += ` Invalid dates ignored in ${invalidDates} ${invalidDates === 1 ? 'row' : 'rows'}. Check the destination lists.`;
       selected = reviewChecklist(results, rows, row => {
         const { pick, placements } = row;
@@ -99,6 +103,12 @@ function sheetImportDialog(page, board) {
         const status = {
           added: 'New card', linked: 'Add to another list', existing: 'Already on list', conflict: 'Conflict, skipped',
         }[statuses.get(row)];
+        if (row.evidence) {
+          const evidence = row.evidence;
+          return [pickDescription(pick), status, 'Page / region ' + evidence.page_or_region, 'Row ' + evidence.source_row,
+            'ID ' + evidence.candidate_id, 'Rank ' + (evidence.rank_as_written || 'unknown'), evidence.tie_or_tier,
+            'Score ' + (evidence.score_as_written || 'unknown'), evidence.rubric_reference, evidence.date_as_written].filter(Boolean).join(' · ');
+        }
         const rating = pick.rating == null ? '' : `Source score ${pick.rating}/10`;
         const tier = Object.values(placements)[0];
         const placement = tier === model.unranked ? 'Source unranked' : `Source tier ${tier}`;

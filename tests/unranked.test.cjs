@@ -71,3 +71,37 @@ test('source scores stay independent of tier choice on spreadsheet and provider 
   model.movePick(books, 'experienced', 1, null, model.unranked);
   assert.deepEqual(books.picks[0].mediaOrigin, mediaOrigin);
 });
+
+test('one historical snapshot previews raw evidence without assigning dates, ratings or ranks', () => {
+  const headers = 'Title,Credit,source_id,page_or_region,source_row,category,rank_as_written,tie_or_tier,score_as_written,rubric_reference,date_as_written,date_precision,verified_date_or_range,candidate_id';
+  const first = '"North, By Lantern",Artist,Demo,A,1,Movies,1,Tied,0/5,Legacy,December,day,2025-12-25,first';
+  const second = 'East,Artist,Demo,A,4,Movies,1,Tied,4/5,Legacy,December,day,2025-12-25,second';
+  const csv = [headers, first, second].join('\n');
+  const read = text => sheets.candidates(text, null, 'release', false);
+  const archive = model.emptyArchive();
+  archive.allTime = model.makeAllTime();
+  const board = archive.allTime.boards[0];
+  model.savePick(board, null, null, { title: 'East', credit: 'Artist', note: 'Retain', rating: 9,
+    experiencedYear: null, originYear: null }, { experienced: 'S' });
+  const preserved = structuredClone(board.picks[0]);
+  const { rows, snapshot } = read(csv);
+  assert.equal(snapshot.category, 'Movies');
+  assert.equal(rows[0].evidence.score_as_written, '0/5');
+  assert.equal(rows[0].pick.title, 'North, By Lantern');
+  assert.equal(sheets.apply(board, null, rows).added, 1);
+  assert.deepEqual(board.picks[0], preserved);
+  assert.equal(board.picks[1].experiencedYear, null);
+  assert.equal(board.picks[1].rating, undefined);
+  assert.equal(board.lists.experienced[1].tier, model.unranked);
+  const baseline = JSON.stringify(archive);
+  assert.equal(sheets.apply(board, null, read(csv).rows).existing, 2);
+  assert.equal(JSON.stringify(archive), baseline);
+  assert.deepEqual(model.readArchive(baseline), archive);
+  assert.throws(() => sheets.candidates(csv, 2026, 'release', true), /All-time/);
+  for (const altered of ['2025-02-29', '2025-12-24']) {
+    assert.throws(() => read(csv.replace('2025-12-25', altered)), /snapshot/);
+  }
+  assert.throws(() => read(csv.replace('second', 'first')), /repeated/);
+  assert.throws(() => read(csv.replace('Demo,A,4', 'Demo,A,1')), /repeated/);
+  assert.throws(() => read(csv.replace('Title,Credit', 'Title,Tier')), /complete/);
+});
