@@ -15,6 +15,7 @@ let sample = null;
 let selection = { year: null, board: null, view: 'both' };
 let beforeSample;
 let lastDraft = null;
+let unreadableDraft = false;
 let lastResume;
 let needsBackup = false;
 let unprotectedChanges = false;
@@ -63,6 +64,7 @@ function status(text, kind) {
 
 function draftArchive(message) {
   try {
+    if (unreadableDraft) throw new Error('Automatic saving is paused. Download a backup before closing.');
     if (localStorage.getItem(draftKey) !== lastDraft) {
       throw new Error('Another tab has a different draft. Download a backup of this tab before closing.');
     }
@@ -88,16 +90,32 @@ function changed(message, focus) {
 function restoreDraft() {
   try {
     lastDraft = localStorage.getItem(draftKey);
-    if (!lastDraft) return;
-    archive = model.readArchive(lastDraft);
-    selectNewestYear();
-    restoreLocation();
-    needsBackup = true;
-    setBackupStatus('This browser draft may contain changes since your last backup.');
-    status('Local draft restored. Download a backup to keep a separate copy.', 'saved');
   } catch {
-    status('No local draft could be loaded. You can still start a year or open a backup.');
+    status('Browser storage is unavailable. Download a backup to save your changes.', 'error');
+    return;
   }
+  if (lastDraft === null) return;
+  try {
+    archive = model.readArchive(lastDraft);
+  } catch {
+    unreadableDraft = true;
+    status('Browser draft protected. Open a compatible backup or start a new archive.', 'error');
+    return;
+  }
+  selectNewestYear();
+  restoreLocation();
+  needsBackup = true;
+  setBackupStatus('This browser draft may contain changes since your last backup.');
+  status('Local draft restored. Download a backup to keep a separate copy.', 'saved');
+}
+
+function replaceUnreadableDraft() {
+  if (!unreadableDraft || sample || !hasArchiveContent()) return;
+  if (!confirm('Replace the unreadable browser draft with your current archive? Check that you saved the original first.')) return;
+  unreadableDraft = false;
+  draftArchive('Saving the current archive.');
+  unreadableDraft = lastDraft !== JSON.stringify(archive);
+  render('#save-archive');
 }
 
 function selectNewestYear() {
@@ -126,7 +144,7 @@ function restoreLocation() {
 }
 
 function rememberLocation() {
-  if (sample) return;
+  if (sample || unreadableDraft) return;
   const { year, board, view } = selection;
   const next = year ? JSON.stringify({ year: year.year, board: board ? model.key(board.name) : null, view }) : null;
   if (next === lastResume) return;
@@ -229,7 +247,7 @@ function openBackup(file, text) {
     panel.body.append(label);
   }
   if (replaces) {
-    panel.body.append(element('p', 'Opening this file replaces your current archive and its browser draft. Cancel to keep working with your current archive.'));
+    panel.body.append(element('p', unreadableDraft ? 'This opens the backup in memory. The unreadable draft stays protected until you explicitly replace it.' : 'Opening this file replaces your current archive and its browser draft. Cancel to keep working with your current archive.'));
     if (hasArchiveContent() || needsBackup) {
       const feedback = element('p', '', 'form-help');
       feedback.setAttribute('role', 'status');
@@ -869,6 +887,8 @@ function render(focus, scroll = false) {
   rememberLocation();
   renderNavigation();
   const { year, board } = selection;
+  $('#draft-recovery').hidden = !unreadableDraft || Boolean(sample);
+  $('#replace-unreadable').disabled = !hasArchiveContent();
   $('#save-archive').disabled = !hasArchiveContent() && !needsBackup;
   $('#backup-status').hidden = Boolean(sample) || !$('#backup-status').textContent;
   if (!year) {
@@ -1433,6 +1453,10 @@ function importTemplate(_file, text) {
 
 $('#new-year').addEventListener('click', () => newYearDialog());
 $('#new-board').addEventListener('click', () => boardSettingsDialog(selection.year));
+$('#export-unreadable').addEventListener('click', () => {
+  if (unreadableDraft) download('original-draft.txt', lastDraft, 'text/plain;charset=utf-8');
+});
+$('#replace-unreadable').addEventListener('click', replaceUnreadableDraft);
 $('#templates').addEventListener('click', templateLibraryDialog);
 $('#compare-ballot').addEventListener('click', () => compareBallotDialog(selection.year));
 $('#leave-sample').addEventListener('click', leaveSample);

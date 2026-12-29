@@ -132,6 +132,39 @@ async function check() {
 
     // Use only the fictional archive and a fresh, nonpersistent browser context.
     await page.goto(personal);
+    const damaged = '{"schemaVersion":99,"years":[],"title":"Fictional snow ❄"}';
+    await page.evaluate(value => localStorage.setItem('yearly-favorites:archive-draft', value), damaged);
+    await page.reload();
+    const raw = await downloaded(page, () => tap('Download original draft'));
+    assert.equal(await readFile(raw, 'utf8'), damaged);
+    assert.ok(await page.locator('#replace-unreadable').isDisabled());
+    await tap('All-time favorites');
+    assert.equal(await draft(), damaged);
+    await page.setInputFiles('#archive-file', {
+      name: 'fictional.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fixture)),
+    });
+    await tap('Replace archive');
+    assert.equal(await draft(), damaged);
+    page.once('dialog', prompt => prompt.dismiss());
+    await tap('Replace with current archive');
+    assert.equal(await draft(), damaged);
+    const competing = await context.newPage();
+    await competing.route(personal, route => route.fulfill({ contentType: 'text/html', body: '<title>Draft fixture</title>' }));
+    await competing.goto(personal);
+    await competing.evaluate(value => localStorage.setItem('yearly-favorites:archive-draft', value), JSON.stringify(fixture));
+    page.once('dialog', prompt => prompt.accept());
+    await tap('Replace with current archive');
+    assert.equal(await draft(), JSON.stringify(fixture));
+    assert.ok(await page.locator('#draft-recovery').isVisible());
+    await competing.evaluate(value => localStorage.setItem('yearly-favorites:archive-draft', value), damaged);
+    await competing.close();
+    page.once('dialog', prompt => prompt.accept());
+    await tap('Replace with current archive');
+    assert.deepEqual(model.readArchive(await draft()), fixture);
+    await page.reload();
+    assert.ok(await page.locator('#draft-recovery').isHidden());
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
     await page.setInputFiles('#archive-file', {
       name: 'fictional.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fixture)),
     });

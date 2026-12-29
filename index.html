@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-WSmFFO0CS3cFm89czjaHW9JI1wleHz4srDnEIJFkBcs=' 'sha256-+fT7SZ2Cpju8TGw/B4w9qLzg26vjf9tiW2qX8FK4XnE=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-ASpY5UR+y2MnGq/X27U+gGP1mCKZl3cUu8v/5XMWnMo=' 'sha256-0Oq5eg864CUeBqmX7gRiv+sbvmrjlX4Xr0RNkG0i0Xw='; style-src 'sha256-HXyTCrlu8UzXqT6NV61g9FSWc8IB3kgOea1ttFise5U='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-WSmFFO0CS3cFm89czjaHW9JI1wleHz4srDnEIJFkBcs=' 'sha256-+fT7SZ2Cpju8TGw/B4w9qLzg26vjf9tiW2qX8FK4XnE=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-fpPsHYbylMYJ+f1EATNKDdkIjajltahE3h4qPAWiFzE=' 'sha256-0Oq5eg864CUeBqmX7gRiv+sbvmrjlX4Xr0RNkG0i0Xw='; style-src 'sha256-HXyTCrlu8UzXqT6NV61g9FSWc8IB3kgOea1ttFise5U='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -475,6 +475,11 @@ dialog.presenting::backdrop { background: #13111c; }
         <button type="button" id="open-archive">Open backup</button>
         <button type="button" id="merge-archive">Merge cards</button>
         <button type="button" id="save-archive" class="primary" aria-describedby="backup-status" disabled>Download backup</button>
+      </div>
+      <div id="draft-recovery" hidden>
+        <p role="alert">This browser draft could not be opened. Automatic saving is paused. Keep a private copy before replacing it.</p>
+        <button type="button" id="export-unreadable">Download original draft</button>
+        <button type="button" id="replace-unreadable">Replace with current archive</button>
       </div>
       <p id="backup-status" class="form-help" hidden></p>
       <input type="file" id="archive-file" accept=".json,application/json" hidden>
@@ -1967,6 +1972,7 @@ let sample = null;
 let selection = { year: null, board: null, view: 'both' };
 let beforeSample;
 let lastDraft = null;
+let unreadableDraft = false;
 let lastResume;
 let needsBackup = false;
 let unprotectedChanges = false;
@@ -2015,6 +2021,7 @@ function status(text, kind) {
 
 function draftArchive(message) {
   try {
+    if (unreadableDraft) throw new Error('Automatic saving is paused. Download a backup before closing.');
     if (localStorage.getItem(draftKey) !== lastDraft) {
       throw new Error('Another tab has a different draft. Download a backup of this tab before closing.');
     }
@@ -2040,16 +2047,32 @@ function changed(message, focus) {
 function restoreDraft() {
   try {
     lastDraft = localStorage.getItem(draftKey);
-    if (!lastDraft) return;
-    archive = model.readArchive(lastDraft);
-    selectNewestYear();
-    restoreLocation();
-    needsBackup = true;
-    setBackupStatus('This browser draft may contain changes since your last backup.');
-    status('Local draft restored. Download a backup to keep a separate copy.', 'saved');
   } catch {
-    status('No local draft could be loaded. You can still start a year or open a backup.');
+    status('Browser storage is unavailable. Download a backup to save your changes.', 'error');
+    return;
   }
+  if (lastDraft === null) return;
+  try {
+    archive = model.readArchive(lastDraft);
+  } catch {
+    unreadableDraft = true;
+    status('Browser draft protected. Open a compatible backup or start a new archive.', 'error');
+    return;
+  }
+  selectNewestYear();
+  restoreLocation();
+  needsBackup = true;
+  setBackupStatus('This browser draft may contain changes since your last backup.');
+  status('Local draft restored. Download a backup to keep a separate copy.', 'saved');
+}
+
+function replaceUnreadableDraft() {
+  if (!unreadableDraft || sample || !hasArchiveContent()) return;
+  if (!confirm('Replace the unreadable browser draft with your current archive? Check that you saved the original first.')) return;
+  unreadableDraft = false;
+  draftArchive('Saving the current archive.');
+  unreadableDraft = lastDraft !== JSON.stringify(archive);
+  render('#save-archive');
 }
 
 function selectNewestYear() {
@@ -2078,7 +2101,7 @@ function restoreLocation() {
 }
 
 function rememberLocation() {
-  if (sample) return;
+  if (sample || unreadableDraft) return;
   const { year, board, view } = selection;
   const next = year ? JSON.stringify({ year: year.year, board: board ? model.key(board.name) : null, view }) : null;
   if (next === lastResume) return;
@@ -2181,7 +2204,7 @@ function openBackup(file, text) {
     panel.body.append(label);
   }
   if (replaces) {
-    panel.body.append(element('p', 'Opening this file replaces your current archive and its browser draft. Cancel to keep working with your current archive.'));
+    panel.body.append(element('p', unreadableDraft ? 'This opens the backup in memory. The unreadable draft stays protected until you explicitly replace it.' : 'Opening this file replaces your current archive and its browser draft. Cancel to keep working with your current archive.'));
     if (hasArchiveContent() || needsBackup) {
       const feedback = element('p', '', 'form-help');
       feedback.setAttribute('role', 'status');
@@ -2821,6 +2844,8 @@ function render(focus, scroll = false) {
   rememberLocation();
   renderNavigation();
   const { year, board } = selection;
+  $('#draft-recovery').hidden = !unreadableDraft || Boolean(sample);
+  $('#replace-unreadable').disabled = !hasArchiveContent();
   $('#save-archive').disabled = !hasArchiveContent() && !needsBackup;
   $('#backup-status').hidden = Boolean(sample) || !$('#backup-status').textContent;
   if (!year) {
@@ -3385,6 +3410,10 @@ function importTemplate(_file, text) {
 
 $('#new-year').addEventListener('click', () => newYearDialog());
 $('#new-board').addEventListener('click', () => boardSettingsDialog(selection.year));
+$('#export-unreadable').addEventListener('click', () => {
+  if (unreadableDraft) download('original-draft.txt', lastDraft, 'text/plain;charset=utf-8');
+});
+$('#replace-unreadable').addEventListener('click', replaceUnreadableDraft);
 $('#templates').addEventListener('click', templateLibraryDialog);
 $('#compare-ballot').addEventListener('click', () => compareBallotDialog(selection.year));
 $('#leave-sample').addEventListener('click', leaveSample);

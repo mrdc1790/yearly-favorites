@@ -30,6 +30,11 @@
         <button type="button" id="merge-archive">Merge cards</button>
         <button type="button" id="save-archive" class="primary" aria-describedby="backup-status" disabled>Download backup</button>
       </div>
+      <div id="draft-recovery" hidden>
+        <p role="alert">This browser draft could not be opened. Automatic saving is paused. Keep a private copy before replacing it.</p>
+        <button type="button" id="export-unreadable">Download original draft</button>
+        <button type="button" id="replace-unreadable">Replace with current archive</button>
+      </div>
       <p id="backup-status" class="form-help" hidden></p>
       <input type="file" id="archive-file" accept=".json,application/json" hidden>
       <input type="file" id="merge-file" accept=".json,application/json" hidden>
