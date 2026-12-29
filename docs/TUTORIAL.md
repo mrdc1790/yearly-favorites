@@ -192,3 +192,5 @@ From Movies, add a pick and choose **Import CSV**. Load your IMDb ratings export
 ## Trace a spreadsheet warning
 
 After **Preview rows**, expand **Review import warnings**. Record numbers include nonempty header and preamble records. Quoted multiline cells count as one record. Repeated entries point to their first eligible record. Check both date columns if a row qualified for one list. Review shows the first 200 warnings. Editing the source clears the preview and selections.
+
+For long lists inside a card, choose **Reorder entries**, select **Entry to move**, enter **New position** and press Enter or choose **Move entry**. Choose **Save order** once you have reviewed the order. Escape discards the pending moves.

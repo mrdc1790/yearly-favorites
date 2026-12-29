@@ -994,7 +994,37 @@ function reorderPickRankingDialog(lens, pick) {
   const announcement = element('p', '', 'form-help');
   announcement.setAttribute('role', 'status');
 
+  const entryChoice = select([], '');
+  const destination = input('number', '1', { min: 1, max: entries.length });
+  const jump = button('Move entry', () => {
+    if (!destination.value || !destination.checkValidity()) {
+      panel.error.textContent = 'Enter a whole position between 1 and ' + entries.length + '.';
+      destination.focus();
+      return;
+    }
+    const index = entryChoice.selectedIndex;
+    const target = destination.valueAsNumber - 1;
+    if (index === target) return;
+    const [entry] = entries.splice(index, 1);
+    entries.splice(target, 0, entry);
+    draw(target, target - index);
+    announcement.textContent = entry + ' moved to position ' + (target + 1) + ' of ' + entries.length + '.';
+  }, 'small');
+  destination.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      jump.click();
+    }
+  });
+  const jumpFields = element('div', undefined, 'form-grid');
+  jumpFields.append(field('Entry to move', entryChoice), field('New position', destination));
+  entryChoice.addEventListener('change', () => { destination.value = entryChoice.value; });
   function draw(focusIndex, direction) {
+    panel.error.textContent = '';
+    entryChoice.replaceChildren();
+    for (const [i, entry] of entries.entries()) entryChoice.add(new Option((i + 1) + ' · ' + entry, String(i + 1)));
+    entryChoice.selectedIndex = focusIndex ?? 0;
+    destination.value = entryChoice.value;
     list.replaceChildren();
     for (const [index, entry] of entries.entries()) {
       const row = element('li');
@@ -1024,7 +1054,7 @@ function reorderPickRankingDialog(lens, pick) {
   }
 
   draw();
-  panel.body.append(list, announcement);
+  panel.body.append(jumpFields, jump, list, announcement);
   panel.open(list.querySelector('button:enabled'));
 }
 

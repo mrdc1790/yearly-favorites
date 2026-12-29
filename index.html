@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-Hkj+vjGXCe/rX5a2xFPEk9ypcO9wfbB+JSxwaHlC7/0=' 'sha256-9CKlncxPZMeIo/F3QO7t7NVDtXYnmwDsQlaex7Ynfu4=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-3NEmRfahqxxStiwLbQpHU22/JBZCTqzPlctzeVbqT8M=' 'sha256-NytXexLTY7h4WECfPV/SDYBAxBncfXQyDGqGhejF7/Y='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-+KfiUrbjWmyUFzvhCHghdSDCvRqj2r9dvl0Ovooljwg=' 'sha256-Hkj+vjGXCe/rX5a2xFPEk9ypcO9wfbB+JSxwaHlC7/0=' 'sha256-9CKlncxPZMeIo/F3QO7t7NVDtXYnmwDsQlaex7Ynfu4=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-PF+oDfu21DiRjKbWjYxa1zg29K9wA+lA1TQ4s70fb3M=' 'sha256-NytXexLTY7h4WECfPV/SDYBAxBncfXQyDGqGhejF7/Y='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -2994,7 +2994,37 @@ function reorderPickRankingDialog(lens, pick) {
   const announcement = element('p', '', 'form-help');
   announcement.setAttribute('role', 'status');
 
+  const entryChoice = select([], '');
+  const destination = input('number', '1', { min: 1, max: entries.length });
+  const jump = button('Move entry', () => {
+    if (!destination.value || !destination.checkValidity()) {
+      panel.error.textContent = 'Enter a whole position between 1 and ' + entries.length + '.';
+      destination.focus();
+      return;
+    }
+    const index = entryChoice.selectedIndex;
+    const target = destination.valueAsNumber - 1;
+    if (index === target) return;
+    const [entry] = entries.splice(index, 1);
+    entries.splice(target, 0, entry);
+    draw(target, target - index);
+    announcement.textContent = entry + ' moved to position ' + (target + 1) + ' of ' + entries.length + '.';
+  }, 'small');
+  destination.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      jump.click();
+    }
+  });
+  const jumpFields = element('div', undefined, 'form-grid');
+  jumpFields.append(field('Entry to move', entryChoice), field('New position', destination));
+  entryChoice.addEventListener('change', () => { destination.value = entryChoice.value; });
   function draw(focusIndex, direction) {
+    panel.error.textContent = '';
+    entryChoice.replaceChildren();
+    for (const [i, entry] of entries.entries()) entryChoice.add(new Option((i + 1) + ' · ' + entry, String(i + 1)));
+    entryChoice.selectedIndex = focusIndex ?? 0;
+    destination.value = entryChoice.value;
     list.replaceChildren();
     for (const [index, entry] of entries.entries()) {
       const row = element('li');
@@ -3024,7 +3054,7 @@ function reorderPickRankingDialog(lens, pick) {
   }
 
   draw();
-  panel.body.append(list, announcement);
+  panel.body.append(jumpFields, jump, list, announcement);
   panel.open(list.querySelector('button:enabled'));
 }
 

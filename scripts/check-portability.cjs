@@ -207,6 +207,14 @@ async function check() {
     assert.deepEqual(await page.locator('dialog li').allTextContents(), fixture.years[0].boards[0].picks[1].ranking.entries);
     assert.deepEqual(model.readArchive(await draft()), fixture);
     await tap('Reorder entries');
+    await page.getByLabel('Entry to move').selectOption('3');
+    await page.getByLabel('New position').fill('1');
+    await page.getByLabel('New position').press('Enter');
+    assert.match(await page.locator('dialog [role=status]').innerText(), /Three moved to position 1 of 3/);
+    assert.equal(await page.getByLabel('Entry to move').inputValue(), '1');
+    await page.getByLabel('New position').fill('3');
+    await tap('Move entry');
+    assert.deepEqual(model.readArchive(await draft()), fixture);
     await tap('Move earlier: Two');
     await page.keyboard.press('Escape');
     assert.deepEqual(model.readArchive(await draft()), fixture);
