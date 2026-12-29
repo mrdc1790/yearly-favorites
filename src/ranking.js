@@ -76,28 +76,37 @@ const Ranking = (() => {
     return JSON.stringify([rankingModel.key(list.board), list.lens]);
   }
 
+  function ranksByEntry(list) {
+    const ranks = new Map();
+    for (const [index, pick] of (list?.entries ?? []).entries()) {
+      const key = JSON.stringify([pick.title, pick.credit, pick.context].map(rankingModel.key));
+      if (ranks.has(key)) ranks.get(key).repeated = true;
+      else ranks.set(key, { index, pick });
+    }
+    return ranks;
+  }
+
   function compare(own, friend) {
     const other = new Map(friend.lists.map(list => [listKey(list), list]));
     const yours = new Map(own.lists.map(list => [listKey(list), list]));
     return [...new Set([...yours.keys(), ...other.keys()])].map(key => {
       const left = yours.get(key);
       const right = other.get(key);
-      const rightRanks = new Map();
-      for (const [index, pick] of (right?.entries ?? []).entries()) {
-        const key = rankingModel.pickKey(pick);
-        if (!rightRanks.has(key)) rightRanks.set(key, { index, pick });
-      }
+      const rightRanks = ranksByEntry(right);
       const overlap = [];
-      for (const [index, pick] of (left?.entries ?? []).entries()) {
-        const key = rankingModel.pickKey(pick);
+      const ambiguous = [];
+      for (const [key, { index, pick, repeated }] of ranksByEntry(left)) {
         const match = rightRanks.get(key);
         if (!match) continue;
+        if (repeated || match.repeated) {
+          ambiguous.push(pick);
+          continue;
+        }
         overlap.push({ pick, yours: pick.tier ?? index + 1, theirs: match.pick.tier ?? match.index + 1,
           total: index + match.index });
-        rightRanks.delete(key);
       }
       overlap.sort((first, second) => first.total - second.total);
-      return { left, right, overlap };
+      return { left, right, overlap, ambiguous };
     });
   }
 

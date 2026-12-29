@@ -91,7 +91,7 @@ Use Letterboxd's diary date first for movie watch years. The watched and ratings
 | **Download backup** | A complete, restorable copy of your years, all-time rankings, notes, and templates. The app shows when you make changes or start a download. Check your downloads and keep a dated copy somewhere private. |
 | **Open backup** | Restore the JSON archive on a new device or browser. Check that the year and a few cards appear after opening it. |
 | **Share ballot** | Send friends the current page's display name (optional), year or all-time scope, board names, titles, ranks or tiers, credits, and context. The preview shows the lists that will be included. Notes, scores, source IDs and links, and structured trip dates and companions are omitted. Text typed into a shared field can still identify a person, venue, or destination. |
-| **Compare ballots** | Open a friend's ballot alongside your selected page. It leaves your archive intact. |
+| **Compare ballots** | Compare your selected page with a friend's ballot. Shared picks match on board, list, title, credit and context. Repeated matches appear separately so you can distinguish editions or visits. The preview shows the first ten from each side and compares the full lists. |
 | **Export Markdown** | A readable copy of the current page, including notes and trip details. Review it before sharing. |
 | **Save as template** | Reuse board names and settings for next year. A template download includes the template name and board names. Review both for personal details. |
 

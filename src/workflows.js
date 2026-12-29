@@ -249,17 +249,19 @@ function compareBallotDialog(page) {
       const scope = ballot => ballot.year ?? 'All-time';
       const comparison = Ranking.compare(own, friend);
       const shared = comparison.filter(item => item.overlap.length).length;
+      const uncertain = comparison.reduce((count, item) => count + item.ambiguous.length, 0);
       const scopes = own.lists.length ? `You (${scope(own)}) · ${friendName} (${scope(friend)})` :
         `${friendName} · ${scope(friend)}`;
-      summary.textContent = `${scopes}. Lists with shared picks: ${shared} of ${comparison.length}.`;
-      for (const { left, right, overlap } of comparison) {
+      summary.textContent = `${scopes}. Lists with shared picks: ${shared} of ${comparison.length}.` +
+        (uncertain ? ` Ambiguous matches excluded: ${uncertain}.` : '');
+      for (const { left, right, overlap, ambiguous } of comparison) {
         const list = left ?? right;
         const card = element('details', undefined, 'comparison-card');
         const localBoard = page?.boards.find(board => model.key(board.name) === model.key(list.board));
         const kind = localBoard?.kind ?? (['live sets', 'festivals'].includes(model.key(list.board)) ? 'event' : 'release');
         const label = own.year === null && friend.year === null && list.lens === 'experienced' ? 'All-time' :
           model.lensLabel({ name: list.board, kind }, list.lens);
-        card.open = Boolean(overlap.length);
+        card.open = Boolean(overlap.length || ambiguous.length);
         card.append(element('summary', `${list.board} · ${label} · ${overlap.length} shared`));
         if (overlap.length) {
           const matches = element('ul', undefined, 'shared-picks');
@@ -268,10 +270,16 @@ function compareBallotDialog(page) {
           }
           card.append(matches);
         }
+        if (ambiguous.length) {
+          card.append(element('p', 'These entries repeat on at least one ballot. Add a credit or context to distinguish them.'));
+          const repeats = element('ul');
+          for (const pick of ambiguous) repeats.append(element('li', pickDescription(pick)));
+          card.append(repeats);
+        }
         const sides = element('div', undefined, 'comparison-sides');
         for (const [side, label] of [[left, 'You'], [right, friendName]]) {
           const column = element('div');
-          column.append(element('h3', label));
+          column.append(element('h3', side?.entries.length > 10 ? `${label} · First 10 of ${side.entries.length}` : label));
           if (side) {
             const entries = element('ul');
             for (const [index, pick] of side.entries.slice(0, 10).entries()) {

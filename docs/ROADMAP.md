@@ -60,6 +60,12 @@ instead and check that the previous result clears and an error is announced.
 Then compare a valid ballot with entirely different titles. Expect zero
 shared lists and no lingering error.
 
+Repeat a title with identical credits and context on one ballot. Check that
+the status reports the ambiguity, the matching title appears separately, and
+other shared picks keep their original positions. Recheck with a unique
+title after loading a malformed file. On December 29 this passed offline
+in Chromium at 320, 412 and 1280 CSS pixels using a 23-entry Books ballot.
+
 An offline Chromium check at 320 × 568 and 412 × 892 found a polite status
 in the accessibility tree, correct totals for both ballots, and no horizontal
 overflow. Actual spoken feedback and native mobile file pickers still need

@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-bQwRC2OTLxTOHP3yHBwIxZGZcs+++ezDvRTN/bTMnU4=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-NG5lRytUWTEyljxpB9qE6hDv6abXCdLg3uzSv05bt2c=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-OyANitc+qioigk7Yaff8HF2d0LuhCq4Woh3VyE3DOj8=' 'sha256-mDwAujeMV7td1ZY7l58YZ0YYJ4q9cHMwv3A6dkI1UrQ='; style-src 'sha256-D5GmT5nyh3EjmAssHhZ9g1p/x8lSwvN96PFpz5UFrb0='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-bQwRC2OTLxTOHP3yHBwIxZGZcs+++ezDvRTN/bTMnU4=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-YWZ+D/xwHwRHul9YkNDyoa3ZwH3d8yhDW7UWOvkxiew=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-OyANitc+qioigk7Yaff8HF2d0LuhCq4Woh3VyE3DOj8=' 'sha256-pvOdyHT/IyCtTQxZqbeRycXg2Um34TCFdxC9amlLAzQ='; style-src 'sha256-D5GmT5nyh3EjmAssHhZ9g1p/x8lSwvN96PFpz5UFrb0='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -1518,28 +1518,37 @@ const Ranking = (() => {
     return JSON.stringify([rankingModel.key(list.board), list.lens]);
   }
 
+  function ranksByEntry(list) {
+    const ranks = new Map();
+    for (const [index, pick] of (list?.entries ?? []).entries()) {
+      const key = JSON.stringify([pick.title, pick.credit, pick.context].map(rankingModel.key));
+      if (ranks.has(key)) ranks.get(key).repeated = true;
+      else ranks.set(key, { index, pick });
+    }
+    return ranks;
+  }
+
   function compare(own, friend) {
     const other = new Map(friend.lists.map(list => [listKey(list), list]));
     const yours = new Map(own.lists.map(list => [listKey(list), list]));
     return [...new Set([...yours.keys(), ...other.keys()])].map(key => {
       const left = yours.get(key);
       const right = other.get(key);
-      const rightRanks = new Map();
-      for (const [index, pick] of (right?.entries ?? []).entries()) {
-        const key = rankingModel.pickKey(pick);
-        if (!rightRanks.has(key)) rightRanks.set(key, { index, pick });
-      }
+      const rightRanks = ranksByEntry(right);
       const overlap = [];
-      for (const [index, pick] of (left?.entries ?? []).entries()) {
-        const key = rankingModel.pickKey(pick);
+      const ambiguous = [];
+      for (const [key, { index, pick, repeated }] of ranksByEntry(left)) {
         const match = rightRanks.get(key);
         if (!match) continue;
+        if (repeated || match.repeated) {
+          ambiguous.push(pick);
+          continue;
+        }
         overlap.push({ pick, yours: pick.tier ?? index + 1, theirs: match.pick.tier ?? match.index + 1,
           total: index + match.index });
-        rightRanks.delete(key);
       }
       overlap.sort((first, second) => first.total - second.total);
-      return { left, right, overlap };
+      return { left, right, overlap, ambiguous };
     });
   }
 
@@ -3388,17 +3397,19 @@ function compareBallotDialog(page) {
       const scope = ballot => ballot.year ?? 'All-time';
       const comparison = Ranking.compare(own, friend);
       const shared = comparison.filter(item => item.overlap.length).length;
+      const uncertain = comparison.reduce((count, item) => count + item.ambiguous.length, 0);
       const scopes = own.lists.length ? `You (${scope(own)}) · ${friendName} (${scope(friend)})` :
         `${friendName} · ${scope(friend)}`;
-      summary.textContent = `${scopes}. Lists with shared picks: ${shared} of ${comparison.length}.`;
-      for (const { left, right, overlap } of comparison) {
+      summary.textContent = `${scopes}. Lists with shared picks: ${shared} of ${comparison.length}.` +
+        (uncertain ? ` Ambiguous matches excluded: ${uncertain}.` : '');
+      for (const { left, right, overlap, ambiguous } of comparison) {
         const list = left ?? right;
         const card = element('details', undefined, 'comparison-card');
         const localBoard = page?.boards.find(board => model.key(board.name) === model.key(list.board));
         const kind = localBoard?.kind ?? (['live sets', 'festivals'].includes(model.key(list.board)) ? 'event' : 'release');
         const label = own.year === null && friend.year === null && list.lens === 'experienced' ? 'All-time' :
           model.lensLabel({ name: list.board, kind }, list.lens);
-        card.open = Boolean(overlap.length);
+        card.open = Boolean(overlap.length || ambiguous.length);
         card.append(element('summary', `${list.board} · ${label} · ${overlap.length} shared`));
         if (overlap.length) {
           const matches = element('ul', undefined, 'shared-picks');
@@ -3407,10 +3418,16 @@ function compareBallotDialog(page) {
           }
           card.append(matches);
         }
+        if (ambiguous.length) {
+          card.append(element('p', 'These entries repeat on at least one ballot. Add a credit or context to distinguish them.'));
+          const repeats = element('ul');
+          for (const pick of ambiguous) repeats.append(element('li', pickDescription(pick)));
+          card.append(repeats);
+        }
         const sides = element('div', undefined, 'comparison-sides');
         for (const [side, label] of [[left, 'You'], [right, friendName]]) {
           const column = element('div');
-          column.append(element('h3', label));
+          column.append(element('h3', side?.entries.length > 10 ? `${label} · First 10 of ${side.entries.length}` : label));
           if (side) {
             const entries = element('ul');
             for (const [index, pick] of side.entries.slice(0, 10).entries()) {

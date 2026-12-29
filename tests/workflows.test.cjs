@@ -171,6 +171,19 @@ test('ballots share only selected page rankings and compare credits and event co
   assert.deepEqual(result[0].overlap.map(entry => [entry.pick.credit, entry.yours, entry.theirs]), [['Director A', 1, 2]]);
 });
 
+test('ballot comparison does not assign arbitrary ranks to repeated titles on either side', () => {
+  const ballot = titles => ({ lists: [{ board: 'Books', lens: 'experienced',
+    entries: titles.map(title => ({ title, credit: '', context: '', tier: null })) }] });
+  const repeated = ballot(['Harbor', 'Hill', ' HARBOR ']);
+  const single = ballot(['Harbor', 'Hill']);
+  for (const [a, b] of [[repeated, single], [single, repeated], [repeated, repeated]]) {
+    const [list] = ranking.compare(a, b);
+    assert.deepEqual(list.overlap.map(item => [item.pick.title, item.yours, item.theirs]), [['Hill', 2, 2]]);
+    assert.deepEqual(list.ambiguous.map(item => item.title), ['Harbor']);
+  }
+  assert.deepEqual(ranking.compare(repeated, ballot(['Hill']))[0].ambiguous, []);
+});
+
 test('trip dates use the departure year, span months, and keep companions in backups', () => {
   const archive = model.readArchive(JSON.stringify({
     schemaVersion: 3, years: [model.makeYear(2026)], allTime: model.makeAllTime(), templates: [],
