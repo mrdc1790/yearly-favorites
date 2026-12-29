@@ -477,6 +477,7 @@ function boardCanvas(year, board) {
   text.append(title, element('p', caption, 'board-caption'));
   bar.append(text);
   const tools = element('div', undefined, 'actions board-tools');
+  if (!sample) tools.append(button('Compare backup', () => backupComparisonDialog(year, board), 'small'));
   if (!sample && year.year !== null) {
     const alternatives = archive.years.filter(page => page !== year).map(page => ({
       year: page.year,

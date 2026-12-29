@@ -630,25 +630,7 @@ function yearComparisonDialog(page, board, alternatives) {
   const details = element('div');
   function update() {
     const other = alternatives[years.selectedIndex];
-    const result = Ranking.compareYears(board, other.board, lens.value);
-    summary.textContent = other.year + ' → ' + page.year + ' · ' + result.shared.length + ' shared · ' +
-      result.uncertain.length + ' uncertain matches excluded';
-    details.replaceChildren();
-    function group(label, rows, describe, open = false) {
-      if (!rows.length) return;
-      const section = element('details', undefined, 'comparison-card');
-      section.open = open;
-      const list = element('ul');
-      for (const row of rows) list.append(element('li', describe(row)));
-      section.append(element('summary', label + ' (' + rows.length + ')'), list);
-      details.append(section);
-    }
-    const describe = row => row.rank + ' · ' + pickDescription(row.pick);
-    group('Shared picks', result.shared, row => row.previous + ' → ' + row.current + ' · ' + pickDescription(row.pick), true);
-    group('Only ranked in ' + page.year, result.currentOnly, describe);
-    group('Only ranked in ' + other.year, result.previousOnly, describe);
-    group('Repeated titles or conflicting details', result.uncertain, pickDescription);
-    if (!details.childElementCount) details.append(element('p', 'Neither list has ranked picks.'));
+    showRankingChanges(board, other.board, lens.value, other.year, page.year, summary, details);
   }
   panel.body.append(field('Compare ' + page.year + ' with', years), field('List', lens), summary, details);
   panel.body.addEventListener('change', update);
@@ -866,4 +848,71 @@ function neighborDialog(board, lens, ranked, heading, filtered) {
   panel.footer.append(apply, undo, skip, button('Cancel', () => dialog.close(), 'quiet'));
   draw();
   panel.open(start);
+}
+
+function showRankingChanges(board, previous, lens, from, to, summary, details) {
+  const result = Ranking.compareYears(board, previous, lens);
+  summary.textContent = from + ' → ' + to + ' · ' + result.shared.length + ' shared · ' +
+    result.uncertain.length + ' uncertain matches excluded';
+  details.replaceChildren();
+  function group(label, rows, describe, open = false) {
+    if (!rows.length) return;
+    const section = element('details', undefined, 'comparison-card');
+    section.open = open;
+    const list = element('ul');
+    for (const row of rows) list.append(element('li', describe(row)));
+    section.append(element('summary', label + ' (' + rows.length + ')'), list);
+    details.append(section);
+  }
+  const describe = row => row.rank + ' · ' + pickDescription(row.pick);
+  group('Shared picks', result.shared, row => row.previous + ' → ' + row.current + ' · ' + pickDescription(row.pick), true);
+  group('Only ranked in ' + to, result.currentOnly, describe);
+  group('Only ranked in ' + from, result.previousOnly, describe);
+  group('Repeated titles or conflicting details', result.uncertain, pickDescription);
+  if (!details.childElementCount) details.append(element('p', 'Neither list has ranked picks.'));
+}
+
+function backupComparisonDialog(page, board) {
+  const scope = page.year ?? 'All-time';
+  const panel = makeDialog('Compare backup', scope + ' · ' + board.name +
+    ' · Choose a backup to review its full ranked lists against this page. The file stays local. Filters and unranked picks are excluded.');
+  const source = input('file', '', { accept: '.json,application/json' });
+  const lenses = model.lenses(board, page.year);
+  const lens = select(lenses.map(value => [value, model.lensLabel(board, value)]),
+    lenses.includes(selection.view) ? selection.view : lenses[0]);
+  const summary = element('p');
+  summary.setAttribute('role', 'status');
+  const details = element('div');
+  let previous;
+  let request = 0;
+  function show() {
+    if (!previous) return;
+    showRankingChanges(board, previous, lens.value, 'backup', 'current archive', summary, details);
+    if (board.format !== previous.format) summary.textContent += ' Format changed. Compare tiers and positions separately.';
+  }
+  source.addEventListener('change', async () => {
+    const version = ++request;
+    previous = null;
+    details.replaceChildren();
+    summary.textContent = '';
+    panel.error.textContent = '';
+    const file = source.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      if (version !== request || !dialog.contains(details)) return;
+      const data = model.readArchive(text);
+      const other = page.year === null ? data.allTime : data.years.find(item => item.year === page.year);
+      if (!other) throw new Error('The backup has no page for ' + scope + '.');
+      previous = other.boards.find(item => model.key(item.name) === model.key(board.name) && item.kind === board.kind);
+      if (!previous) throw new Error('No matching board with the same name and list type in this backup.');
+      show();
+    } catch (error) {
+      panel.error.textContent = error instanceof SyntaxError ? 'Choose a valid archive JSON file.' : error.message;
+    }
+  });
+  lens.addEventListener('change', show);
+  panel.body.append(field('Backup to compare', source), field('List', lens), summary, details);
+  panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
+  panel.open(source);
 }

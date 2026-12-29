@@ -176,3 +176,7 @@ Choose **Review neighbors** on a ranked list with two or more ranked picks. Star
 ## Reuse a few categories
 
 Choose **Save as template** on a year. Clear the selection, check the boards to reuse and name the layout. Open **Templates** and choose **Use layout**. The year starts with the checked boards in their original order. Switching the starting layout selects all boards in the new layout. Review the selection before creating the year.
+
+## Compare an earlier backup without restoring it
+
+Open a board and choose **Compare backup**. Choose a private archive JSON from the same year or All-time scope. The board name and date type must match. Select the list to inspect. Read the arrow from the saved file to your current archive. Only ranked picks appear. A missing match may mean the title, credit, context, date or rank status changed. A tier and a numbered rank use different scales. Close the preview to return to the current board.

@@ -406,6 +406,23 @@ async function check() {
     await tap('Replace archive');
     const beforeYears = await draft();
     await page.locator('#board-nav').getByRole('button', { name: 'Books', exact: true }).tap();
+    await tap('Compare backup');
+    const backupInput = page.getByLabel('Backup to compare');
+    const compareFile = data => backupInput.setInputFiles({
+      name: 'previous.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+    });
+    const prior = structuredClone(fixture);
+    prior.years[0].boards[0].lists.experienced.reverse();
+    await compareFile(prior);
+    await page.locator('dialog [role=status]').getByText(/2 shared/).waitFor();
+    assert.match(await page.locator('dialog').innerText(), /#2 → #1/);
+    await page.locator('dialog select').last().selectOption('origin');
+    assert.match(await page.locator('dialog').innerText(), /0 shared/);
+    await compareFile(model.emptyArchive());
+    await page.locator('dialog [role=alert]').getByText(/no page/).waitFor();
+    assert.equal(await page.locator('dialog details').count(), 0);
+    await tap('Done');
+    assert.equal(await draft(), beforeYears);
     await tap('Compare years');
     assert.match(await summary.innerText(), /2 shared/);
     assert.match(await page.locator('dialog').innerText(), /#2 → #1/);
