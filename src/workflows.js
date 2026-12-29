@@ -461,3 +461,95 @@ function countdownDialog(board, ranked, heading) {
     panel.open(next);
   }
 }
+
+function movieNightDialog(movies) {
+  const panel = makeDialog('Double feature', 'Choose a first movie. Edit a movie card to add its runtime or genres.');
+  const opener = select(movies.map(movie => [movie.id, pickDescription(movie)]), movies[0].id);
+  const budget = input('number', '240', { min: 1, required: true });
+  const pause = input('number', '15', { min: 0, required: true });
+  const results = element('div');
+  results.setAttribute('role', 'status');
+  function update() {
+    results.replaceChildren();
+    if (!budget.validity.valid || !pause.validity.valid) {
+      results.append(element('p', 'Enter a positive time budget and a break of zero or more minutes.'));
+      return;
+    }
+    const first = movies[opener.selectedIndex];
+    if (!first.runtimeMinutes) {
+      results.append(element('p', 'The opening movie needs a runtime.'));
+      return;
+    }
+    const available = budget.valueAsNumber - first.runtimeMinutes - pause.valueAsNumber;
+    const genres = new Set(first.genres?.map(model.key));
+    const suggestions = new Map();
+    const unknown = [];
+    for (const movie of movies) {
+      if (movie === first) continue;
+      if (!movie.runtimeMinutes) {
+        unknown.push(movie.title);
+        continue;
+      }
+      if (movie.runtimeMinutes > available) continue;
+      const shared = movie.genres?.find(tag => genres.has(model.key(tag)));
+      const group = !genres.size || !movie.genres?.length ? 'Genre unknown' :
+        shared ? 'Shared genre' : 'Change of pace';
+      if (!suggestions.has(group)) {
+        const label = shared ? group + ' · ' + shared : group;
+        suggestions.set(group, element('p', label + ' — ' + pickDescription(movie) + ' (' + movie.runtimeMinutes + ' min)'));
+      }
+    }
+    results.append(element('h3', Math.max(0, available) + ' minutes left after the break'));
+    if (!suggestions.size) results.append(element('p', 'No known runtime fits.'));
+    results.append(...suggestions.values());
+    if (unknown.length) results.append(element('p', 'Unknown runtime — ' + unknown.join(', ')));
+  }
+  panel.body.append(field('Opening movie', opener), field('Total minutes', budget), field('Break minutes', pause), results);
+  panel.body.addEventListener('input', update);
+  update();
+  panel.open(opener);
+}
+
+function splitDialog(board, ranked) {
+  const panel = makeDialog('Plan a split', 'Compare two ranked sets on the same festival night. Times before noon count as the next morning. This plan lasts until you close it.');
+  const labels = titleLabels(board);
+  const options = ranked.map(({ id }, i) => [id, '#' + (i + 1) + ' ' + labels.get(id)]);
+  const sets = [0, 1].map(i => {
+    const pick = select(options, ranked[i].id);
+    const start = input('time', '');
+    const end = input('time', '');
+    const row = element('div', undefined, 'form-grid');
+    row.append(field('Start ' + (i + 1), start), field('End ' + (i + 1), end));
+    panel.body.append(field(i ? 'Second set' : 'First set', pick), row);
+    return { pick, start, end };
+  });
+  const exit = input('time', '');
+  const walk = input('number', '10', { min: 0, required: true });
+  const result = element('p');
+  result.setAttribute('role', 'status');
+  function minutes(control) {
+    const value = control.valueAsNumber / 60000;
+    return value < 720 ? value + 1440 : value;
+  }
+  function preview() {
+    const [first, second] = sets;
+    if (first.pick.value === second.pick.value) return 'Choose two different sets.';
+    const start = minutes(first.start);
+    const end = minutes(first.end);
+    const next = minutes(second.start);
+    const finish = minutes(second.end);
+    const leave = minutes(exit);
+    if (![start, end, next, finish, leave].every(Number.isFinite)) return 'Time unknown. Enter both sets and your departure time.';
+    if (!walk.validity.valid) return 'Enter walking minutes of zero or more.';
+    if (start >= end || next >= finish) return 'Check start and end times for this festival night.';
+    if (leave <= start || leave > end) return 'Choose a departure during the first set or at its end.';
+    const arrival = leave + walk.valueAsNumber;
+    if (arrival >= finish) return 'Impossible transfer. You would miss the entire second set.';
+    return (leave - start) + ' min at the first set · ' + (finish - Math.max(next, arrival)) +
+      ' min at the second · ' + Math.max(0, arrival - next) + ' min missed at the start of the second set.';
+  }
+  panel.body.append(field('Leave first set at', exit), field('Walking minutes', walk), result);
+  panel.body.addEventListener('input', () => { result.textContent = preview(); });
+  result.textContent = preview();
+  panel.open(sets[0].pick);
+}

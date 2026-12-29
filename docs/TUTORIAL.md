@@ -114,3 +114,11 @@ Backups and other downloads are ordinary files. The browser draft is also unencr
 Clear filters to use **Review Top 10** with at least ten ranked picks and a challenger. Choose #8–10 and compare with #11–12 or nominate up to two unranked picks. Check the preview before swapping. An unranked challenger sends the displaced pick to Unranked. Cancel discards the preview.
 
 Choose **Countdown** on a ranked list with at least two visible ranked picks. Filters narrow the countdown. Choose a length and start before handing over the screen. **Guess the podium** lets a friend choose three distinct titles from the shuffled selection first. Tap Reveal or press Right Arrow to advance. Finish returns to your private board. Guesses last only for this round.
+
+## Plan from your rankings
+
+On **Live sets**, choose **Plan a split** and select two sets. Enter their times, when to leave the first and how long the walk takes. Each festival night runs from noon to the following morning. Try another pair to compare alternatives.
+
+On **Movies**, edit cards to add runtime in minutes and optional genres. **Double feature** subtracts your opener and break from the total. It suggests the highest ranked fitting movie in each group and lists missing runtimes separately.
+
+Both tools need two visible ranked picks. Close the dialog to discard the plan.

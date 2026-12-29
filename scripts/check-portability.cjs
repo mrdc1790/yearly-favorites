@@ -159,6 +159,39 @@ async function check() {
     assert.match(await page.locator('dialog').innerText(), /Exact match/);
     await tap('Finish');
     assert.equal(await draft(), swapped);
+    const plans = structuredClone(large);
+    const movies = plans.years[0].boards[0];
+    movies.name = 'Movies';
+    for (const [i, runtimeMinutes] of [110, 115, 116, 90].entries()) {
+      Object.assign(movies.picks[i], { runtimeMinutes, genres: [i === 3 ? 'Drama' : 'Comedy'] });
+    }
+    const sets = structuredClone(movies);
+    sets.name = 'Live sets';
+    sets.kind = 'event';
+    plans.years[0].boards.push(sets);
+    await page.setInputFiles('#archive-file', {
+      name: 'plans.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(plans)),
+    });
+    await tap('Replace archive');
+    const beforePlans = await draft();
+    await page.locator('#board-nav').getByRole('button', { name: 'Movies', exact: true }).tap();
+    await tap('Double feature');
+    const summary = page.locator('dialog [role=status]');
+    assert.match(await summary.innerText(), /115 min/);
+    assert.doesNotMatch(await summary.innerText(), /116 min/);
+    assert.match(await summary.innerText(), /Change of pace/);
+    assert.match(await summary.innerText(), /Unknown runtime/);
+    await tap('Close dialog');
+    await page.locator('#board-nav').getByRole('button', { name: 'Live sets', exact: true }).tap();
+    await tap('Plan a split');
+    assert.match(await summary.innerText(), /Time unknown/);
+    const times = ['23:00', '00:30', '23:45', '01:00', '00:05'];
+    for (const [i, value] of times.entries()) await page.locator('dialog input[type=time]').nth(i).fill(value);
+    assert.match(await summary.innerText(), /65 min at the first set · 45 min at the second/);
+    await page.getByLabel('Walking minutes').fill('55');
+    assert.match(await summary.innerText(), /Impossible transfer/);
+    await tap('Close dialog');
+    assert.equal(await draft(), beforePlans);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
     console.log('Demo isolation, offline reorder, ratings, restore and selected ballot replay passed.');

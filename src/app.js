@@ -558,6 +558,12 @@ function laneCanvas(year, board, lens, picks) {
       if (!filtered && ranked.length >= 10 && (ranked.length > 10 || pending.length)) {
         tools.append(button('Review Top 10', () => cutoffDialog(board, lens, ranked, pending), 'small'));
       }
+      if (model.key(board.name) === 'live sets') {
+        tools.append(button('Plan a split', () => splitDialog(board, ranked), 'small'));
+      }
+      if (model.key(board.name) === 'movies') {
+        tools.append(button('Double feature', () => movieNightDialog(ranked.map(item => picks.get(item.id))), 'small'));
+      }
       tools.append(button('Countdown', () => countdownDialog(board, ranked, heading), 'small'));
       tools.append(button('Face-off', () => faceOffDialog(board, lens, ranked), 'small', `Face-off for ${heading}`));
     }
@@ -1068,6 +1074,7 @@ function tvScoreEditor(pick) {
 function pickDialog(year, board, fromLens, pick, startDate, showRanking = false) {
   const trips = model.isTripBoard(board);
   const albums = model.key(board.name) === 'albums';
+  const movies = model.key(board.name) === 'movies';
   const trip = trips ? tripEditor(pick, startDate) : null;
   const title = input('text', pick?.title ?? '', { required: true, placeholder: 'Title or name' });
   const runtime = input('number', pick?.runtimeMinutes ?? '', { min: '0.001', step: 'any' });
@@ -1131,7 +1138,8 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
     }
     const id = model.savePick(board, year.year, pick?.id, {
       title: title.value,
-      ...(albums ? { runtimeMinutes: runtime.value === '' ? null : runtime.valueAsNumber, releaseType: releaseType.value } : {}),
+      ...(albums || movies ? { runtimeMinutes: runtime.value === '' ? null : runtime.valueAsNumber } : {}),
+      ...(albums ? { releaseType: releaseType.value } : {}),
       credit: credit.value,
       context: context.value,
       genres: model.genresFrom(genres.value),
@@ -1155,7 +1163,8 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
   if (board.kind !== 'experience') dates.append(field(board.kind === 'event' ? 'Event year' : 'Release year', origin));
   if (!trips || allTime) dates.append(field(trips ? 'Trip year if dates are unknown' : 'Year you experienced it', experienced));
   const metadata = element('div', undefined, 'form-grid');
-  if (albums) metadata.append(field('Runtime (minutes)', runtime), field('Release type', releaseType));
+  if (albums || movies) metadata.append(field('Runtime (minutes)', runtime));
+  if (albums) metadata.append(field('Release type', releaseType));
   const creditLabel = ({ albums: 'Artist', books: 'Author', movies: 'Director' })[model.key(board.name)] ?? 'Creator or artist';
   if (!trips || pick?.credit) metadata.append(field(trips ? 'Credit' : creditLabel, credit));
   metadata.append(field(trips ? 'Destination' : board.kind === 'event' ? 'Event, venue, or date' : 'Context', context),
