@@ -505,3 +505,15 @@ test('merging a sparse board can reuse free IDs below the largest safe integer',
   assert.deepEqual(saved.allTime.boards[0].lists.experienced.map(row => row.id), [Number.MAX_SAFE_INTEGER, 1]);
   assert.equal(model.mergeArchive(saved, incoming).added, 0);
 });
+
+test('ignoring ballot details neither changes the originals nor counts collapsed identities', () => {
+  const entry = context => ({ title: 'Open Sky', credit: 'Guest', context, tier: null });
+  const original = { year: 2026, lists: [{ board: 'Shows', lens: 'experienced', entries: [entry('Day'), entry('Night')] }] };
+  const redacted = ranking.comparisonCopy(original, false, true);
+  const other = { ...redacted, lists: [{ ...redacted.lists[0], entries: [entry('')] }] };
+  assert.equal(ranking.compare(original, other)[0].overlap.length, 0);
+  assert.equal(ranking.compare(redacted, other)[0].ambiguous.length, 1);
+  assert.equal(ranking.groupResults([redacted, other])[0].standings.length, 0);
+  assert.deepEqual(ranking.comparisonCopy(original, true, true).lists[0].entries[0], { ...entry(''), credit: '' });
+  assert.deepEqual(original.lists[0].entries, [entry('Day'), entry('Night')]);
+});

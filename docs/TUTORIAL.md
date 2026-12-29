@@ -157,7 +157,7 @@ Only selected titles and credits enter the archive as unranked candidates. Sourc
 
 ### Read agreement between friends
 
-Open **Compare ballots** and choose a ballot. Each matching list counts exact matches among uniquely shared picks. Expand **Largest differences** for up to five gaps. Positions use each full ranked list, including picks unique to one person. Tiers count steps from S through D. Mixed formats show their original labels side by side.
+Open **Compare ballots** and choose a ballot. If a friend omitted details, try **Ignore context** or **Ignore credits** in the comparison or group view. These switches hide those fields on every side of the comparison without changing the files. Check for different editions or visits before trusting the results. Repeated identities stay out of shared rankings. Each matching list counts exact matches among uniquely shared picks. Expand **Largest differences** for up to five gaps. Positions use each full ranked list, including picks unique to one person. Tiers count steps from S through D. Mixed formats show their original labels side by side.
 
 ## Review pending picks for a year
 

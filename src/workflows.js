@@ -301,6 +301,16 @@ function shareBallotDialog(page) {
   panel.open(name);
 }
 
+function comparisonFields() {
+  const credit = input('checkbox', '');
+  const context = input('checkbox', '');
+  const controls = element('fieldset', undefined, 'ballot-choices');
+  controls.append(element('legend', 'Match ballots with hidden details'),
+    field('Ignore context', context), field('Ignore credits', credit),
+    element('p', 'Ignored fields disappear from this view for everyone. Different editions or visits may look alike. Repeated matches are excluded.', 'form-help'));
+  return { controls, copy: ballot => Ranking.comparisonCopy(ballot, credit.checked, context.checked) };
+}
+
 function compareBallotDialog(page) {
   const file = input('file', '', { accept: '.json,application/json' });
   const result = element('div', undefined, 'comparison');
@@ -308,10 +318,13 @@ function compareBallotDialog(page) {
   summary.setAttribute('role', 'status');
   const panel = makeDialog('Compare ballots', 'Choose a friend’s ballot to see your shared picks and each list’s favorites.');
   panel.footer.append(button('Group ranking', () => groupBallotDialog(page), 'small'));
-  const own = Ranking.ballot(page, 'You');
-  panel.body.append(field('Friend’s ballot', file), summary, result);
+  const original = Ranking.ballot(page, 'You');
+  const matching = comparisonFields();
+  panel.body.append(field('Friend’s ballot', file), matching.controls, summary, result);
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
-  file.addEventListener('change', async () => {
+  let loaded;
+  file.addEventListener('change', () => { loaded = null; });
+  panel.body.addEventListener('change', async () => {
     result.replaceChildren();
     summary.textContent = '';
     panel.error.textContent = '';
@@ -319,8 +332,11 @@ function compareBallotDialog(page) {
     if (!source) return;
     try {
       if (source.size > Ranking.maxBallotBytes) throw new Error('Choose a ballot up to 4 MB.');
-      const friend = Ranking.readBallot(await source.text());
+      const data = loaded || Ranking.readBallot(await source.text());
       if (file.files[0] !== source || !dialog.contains(result)) return;
+      loaded = data;
+      const own = matching.copy(original);
+      const friend = matching.copy(data);
       const friendName = friend.name.trim() || 'Friend';
       const scope = ballot => ballot.year ?? 'All-time';
       const comparison = Ranking.compare(own, friend);
@@ -832,7 +848,8 @@ function groupBallotDialog(page) {
   const feedback = element('p', '', 'form-help');
   feedback.setAttribute('role', 'status');
   const panel = makeDialog('Group ranking', 'Choose up to ten ballot files from one year or All-time. Each person gets one vote. By default everyone must rank a pick. Missing votes (—) never affect the mean.');
-  panel.body.append(field('Ballot files', files), field('Include my current rankings', include),
+  const matching = comparisonFields();
+  panel.body.append(field('Ballot files', files), field('Include my current rankings', include), matching.controls,
     field('Include picks with at least two votes on shared lists', partial), feedback, output);
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
   let version = 0;
@@ -860,7 +877,7 @@ function groupBallotDialog(page) {
         seen.add(signature);
         ballots.push(ballot);
       }
-      const results = Ranking.groupResults(ballots, partial.checked);
+      const results = Ranking.groupResults(ballots.map(matching.copy), partial.checked);
       const names = ballots.map((item, i) => (i + 1) + '. ' + (item.name.trim() || 'Guest'));
       feedback.textContent = (ballots[0].year ?? 'All-time') + ' · ' + ballots.length + ' voters · ' + results.length +
         ' common lists. Votes appear in this order: ' + names.join(' · ');

@@ -98,6 +98,13 @@ async function checkBallot(page, tap, draft) {
   const file = page.locator('dialog input[type=file]');
   await file.setInputFiles(path);
   await page.locator('dialog [role=status]').getByText(/0 of 2/).waitFor();
+  await page.getByLabel('Ignore context').check();
+  assert.match(await page.locator('dialog [role=status]').innerText(), /1 of 2/);
+  assert.doesNotMatch(await page.locator('dialog').innerText(), /Private location/);
+  await page.getByLabel('Ignore credits').check();
+  assert.doesNotMatch(await page.locator('dialog').innerText(), /Fictional writer/);
+  await page.getByLabel('Ignore context').uncheck();
+  assert.match(await page.locator('dialog [role=status]').innerText(), /0 of 2/);
   await tap('Done');
   await tap('Share ballot');
   await page.getByLabel('Include context').check();
@@ -124,6 +131,9 @@ async function checkBallot(page, tap, draft) {
   await page.locator('.comparison-card li').first().waitFor();
   assert.match(await page.locator('dialog').innerText(), /3 voters/);
   assert.match(await page.locator('dialog').innerText(), /Identical lists counted separately/);
+  await page.getByLabel('Ignore context').check();
+  await page.locator('dialog [role=status]').getByText(/3 voters/).waitFor();
+  assert.doesNotMatch(await page.locator('dialog').innerText(), /Private location/);
   await page.getByLabel(/Include picks with at least/).check();
   await page.locator('.comparison-card').getByText(/Votes 3 of 3/).first().waitFor();
   await page.getByLabel('Include my current rankings').uncheck();

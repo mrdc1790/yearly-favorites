@@ -113,6 +113,15 @@ const Ranking = (() => {
     return JSON.stringify([rankingModel.key(list.board), list.lens]);
   }
 
+  function comparisonCopy(ballot, omitCredit, omitContext) {
+    if (!omitCredit && !omitContext) return ballot;
+    return { ...ballot, lists: ballot.lists.map(list => ({
+      ...list, entries: list.entries.map(entry => ({
+        ...entry, credit: omitCredit ? '' : entry.credit, context: omitContext ? '' : entry.context,
+      })),
+    })) };
+  }
+
   function ranksByEntry(list) {
     const ranks = new Map();
     for (const [index, pick] of (list?.entries ?? []).entries()) {
@@ -246,7 +255,7 @@ const Ranking = (() => {
     return result;
   }
 
-  return { neighborReview, groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
+  return { comparisonCopy, neighborReview, groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
 })();
 
 if (typeof module === 'object') module.exports = Ranking;

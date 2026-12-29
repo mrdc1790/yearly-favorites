@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-jKIoOy+SwBNuGAJJVBYovkBwVRkCRQSbdgs9Lae0cqo=' 'sha256-OM6Lcu6d0+H14IVgE8PYf0eckcue3Xn7gRC4GcwQAR8=' 'sha256-qz1pd94NepKbSDfmeZMsc6GB0+dJk6l3Rll+y15DAoM=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-w05CdRjBxqF6BWWO6E9IX4INENXYVrhbQo18r/LdqLI=' 'sha256-VgKyahg35fXy6rzaHKrMuJiXh0ggu007h3KF8PDya6k='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-jKIoOy+SwBNuGAJJVBYovkBwVRkCRQSbdgs9Lae0cqo=' 'sha256-OM6Lcu6d0+H14IVgE8PYf0eckcue3Xn7gRC4GcwQAR8=' 'sha256-GV3ElRfyTKgatmOEBHDwQ/kHGZmXVZodvjO+h2t5PYM=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-w05CdRjBxqF6BWWO6E9IX4INENXYVrhbQo18r/LdqLI=' 'sha256-0qV0E176m3ESE/zos6HxMmp62a31nYgHfdcpdSaaPS0='; style-src 'sha256-4yqsOfN9zowSuGc9cQHosSbslpn1fncDJTSahmTIaPA='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -1664,6 +1664,15 @@ const Ranking = (() => {
     return JSON.stringify([rankingModel.key(list.board), list.lens]);
   }
 
+  function comparisonCopy(ballot, omitCredit, omitContext) {
+    if (!omitCredit && !omitContext) return ballot;
+    return { ...ballot, lists: ballot.lists.map(list => ({
+      ...list, entries: list.entries.map(entry => ({
+        ...entry, credit: omitCredit ? '' : entry.credit, context: omitContext ? '' : entry.context,
+      })),
+    })) };
+  }
+
   function ranksByEntry(list) {
     const ranks = new Map();
     for (const [index, pick] of (list?.entries ?? []).entries()) {
@@ -1797,7 +1806,7 @@ const Ranking = (() => {
     return result;
   }
 
-  return { neighborReview, groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
+  return { comparisonCopy, neighborReview, groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
 })();
 
 if (typeof module === 'object') module.exports = Ranking;
@@ -3999,6 +4008,16 @@ function shareBallotDialog(page) {
   panel.open(name);
 }
 
+function comparisonFields() {
+  const credit = input('checkbox', '');
+  const context = input('checkbox', '');
+  const controls = element('fieldset', undefined, 'ballot-choices');
+  controls.append(element('legend', 'Match ballots with hidden details'),
+    field('Ignore context', context), field('Ignore credits', credit),
+    element('p', 'Ignored fields disappear from this view for everyone. Different editions or visits may look alike. Repeated matches are excluded.', 'form-help'));
+  return { controls, copy: ballot => Ranking.comparisonCopy(ballot, credit.checked, context.checked) };
+}
+
 function compareBallotDialog(page) {
   const file = input('file', '', { accept: '.json,application/json' });
   const result = element('div', undefined, 'comparison');
@@ -4006,10 +4025,13 @@ function compareBallotDialog(page) {
   summary.setAttribute('role', 'status');
   const panel = makeDialog('Compare ballots', 'Choose a friend’s ballot to see your shared picks and each list’s favorites.');
   panel.footer.append(button('Group ranking', () => groupBallotDialog(page), 'small'));
-  const own = Ranking.ballot(page, 'You');
-  panel.body.append(field('Friend’s ballot', file), summary, result);
+  const original = Ranking.ballot(page, 'You');
+  const matching = comparisonFields();
+  panel.body.append(field('Friend’s ballot', file), matching.controls, summary, result);
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
-  file.addEventListener('change', async () => {
+  let loaded;
+  file.addEventListener('change', () => { loaded = null; });
+  panel.body.addEventListener('change', async () => {
     result.replaceChildren();
     summary.textContent = '';
     panel.error.textContent = '';
@@ -4017,8 +4039,11 @@ function compareBallotDialog(page) {
     if (!source) return;
     try {
       if (source.size > Ranking.maxBallotBytes) throw new Error('Choose a ballot up to 4 MB.');
-      const friend = Ranking.readBallot(await source.text());
+      const data = loaded || Ranking.readBallot(await source.text());
       if (file.files[0] !== source || !dialog.contains(result)) return;
+      loaded = data;
+      const own = matching.copy(original);
+      const friend = matching.copy(data);
       const friendName = friend.name.trim() || 'Friend';
       const scope = ballot => ballot.year ?? 'All-time';
       const comparison = Ranking.compare(own, friend);
@@ -4530,7 +4555,8 @@ function groupBallotDialog(page) {
   const feedback = element('p', '', 'form-help');
   feedback.setAttribute('role', 'status');
   const panel = makeDialog('Group ranking', 'Choose up to ten ballot files from one year or All-time. Each person gets one vote. By default everyone must rank a pick. Missing votes (—) never affect the mean.');
-  panel.body.append(field('Ballot files', files), field('Include my current rankings', include),
+  const matching = comparisonFields();
+  panel.body.append(field('Ballot files', files), field('Include my current rankings', include), matching.controls,
     field('Include picks with at least two votes on shared lists', partial), feedback, output);
   panel.footer.append(button('Done', () => dialog.close(), 'quiet'));
   let version = 0;
@@ -4558,7 +4584,7 @@ function groupBallotDialog(page) {
         seen.add(signature);
         ballots.push(ballot);
       }
-      const results = Ranking.groupResults(ballots, partial.checked);
+      const results = Ranking.groupResults(ballots.map(matching.copy), partial.checked);
       const names = ballots.map((item, i) => (i + 1) + '. ' + (item.name.trim() || 'Guest'));
       feedback.textContent = (ballots[0].year ?? 'All-time') + ' · ' + ballots.length + ' voters · ' + results.length +
         ' common lists. Votes appear in this order: ' + names.join(' · ');
