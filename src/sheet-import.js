@@ -82,8 +82,10 @@ const SheetImport = (() => {
     };
     const playlist = headers.includes('album name') && headers.some(name => ['track uri', 'track name'].includes(name));
     const result = { rows: [], skipped: 0, repeated: 0, invalidDates: 0 };
-    const seen = new Set();
-    for (const row of rows.slice(headerIndex + 1)) {
+    const seen = new Map();
+    const issues = [];
+    for (const [index, row] of rows.slice(headerIndex + 1).entries()) {
+      const record = headerIndex + index + 2;
       const title = get(row, playlist ? ['album name'] : titleHeaders);
       const setDate = get(row, ['set date', 'date']);
       const event = get(row, ['event', 'venue', 'location', 'platform']);
@@ -92,7 +94,11 @@ const SheetImport = (() => {
       const experiencedYear = yearFrom(experience) ?? (!experience && assumeYear ? pageYear : null);
       const originDate = kind === 'experience' ? '' : release || (kind === 'event' ? setDate : '');
       const originYear = yearFrom(originDate);
-      if ((experience && !experiencedYear) || (originDate && !originYear)) result.invalidDates++;
+      if ((experience && !experiencedYear) || (originDate && !originYear)) {
+        result.invalidDates++;
+        issues.push({ record, title, reason: [experience && !experiencedYear && 'Invalid experience date',
+          originDate && !originYear && 'Invalid release or event date'].filter(Boolean).join(' · ') });
+      }
       const scoreHeaders = ['score / 10', 'rating / 10', 'personal score', 'hip-hop rubric total', 'edm rubric total'];
       const rawRating = get(row, kind === 'event' ? [...scoreHeaders, 'rating'] : scoreHeaders);
       const rating = Number(rawRating);
@@ -113,20 +119,25 @@ const SheetImport = (() => {
       if (pageYear === null || experiencedYear === pageYear) placements.experienced = tier;
       if (pageYear !== null && originYear === pageYear) placements.origin = tier;
       const status = normalize(get(row, ['reading status', 'status']));
-      if (!title || !Object.keys(placements).length || ['to-read', 'to read', 'unread', 'want to read', 'unplayed',
-        'backlog', 'want to play', 'not started', 'unlistened', 'to listen', 'unwatched', 'watchlist'].includes(status)) {
+      const waiting = ['to-read', 'to read', 'unread', 'want to read', 'unplayed',
+        'backlog', 'want to play', 'not started', 'unlistened', 'to listen', 'unwatched', 'watchlist'].includes(status);
+      if (!title || !Object.keys(placements).length || waiting) {
+        const reason = !title ? 'Missing title' : waiting ? 'Pending status: ' + status : 'No matching date for this year';
+        issues.push({ record, title, reason });
         result.skipped++;
         continue;
       }
       const id = album || (playlist && get(row, ['album uri', 'album url', 'album id'])) ||
         JSON.stringify([sheetModel.pickKey(pick), originYear]);
       if (seen.has(id)) {
+        issues.push({ record, title, reason: 'Repeated from record ' + seen.get(id) });
         result.repeated++;
         continue;
       }
-      seen.add(id);
-      result.rows.push({ pick, placements });
+      seen.set(id, record);
+      result.rows.push({ pick, placements, record });
     }
+    if (issues.length) result.issues = issues;
     return result;
   }
 

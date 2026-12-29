@@ -437,3 +437,18 @@ test('neighbor review starts at a selected slot and rolls back skips and adjacen
   assert.equal(review.canUndo, false);
   assert.throws(() => ranking.neighborReview(original, 3), /pair/);
 });
+
+test('spreadsheet record warnings explain repeats, missing titles and eligible partial dates', () => {
+  const csv = ['Export', 'Title,Year read,Release year,Status', '"One, Twice",2026,invalid,',
+    '"One, Twice",2026,invalid,', ',2026,2025,', 'Later,2026,2024,backlog', 'Early,2022,2023,'].join('\n');
+  const result = sheets.candidates(csv, 2026, 'release', false);
+  assert.equal(result.rows[0].record, 3);
+  assert.deepEqual(result.rows[0].placements, { experienced: model.unranked });
+  assert.deepEqual(result.issues.map(row => row.record), [3, 4, 4, 5, 6, 7]);
+  assert.deepEqual(result.issues.slice(2).map(row => row.reason), [
+    'Repeated from record 3', 'Missing title', 'Pending status: backlog', 'No matching date for this year',
+  ]);
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.repeated, 1);
+  assert.equal(result.skipped, 3);
+});

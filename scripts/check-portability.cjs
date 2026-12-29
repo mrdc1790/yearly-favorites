@@ -494,6 +494,17 @@ async function check() {
     assert.ok(await page.getByRole('button', { name: 'Add selected' }).isDisabled());
     await tap('Cancel');
     assert.equal(await draft(), snapshotDraft);
+    await tap('Import to Movies');
+    const pasted = page.locator('dialog textarea');
+    await pasted.fill('Title,Status\nLake,seen\nLake,seen\nSand,watchlist');
+    await tap('Preview rows');
+    await page.locator('dialog details summary').filter({ hasText: 'Review import warnings (2)' }).tap();
+    assert.match(await page.locator('dialog details').innerText(), /Record 3 · Lake · Repeated from record 2/);
+    assert.match(await page.locator('dialog details').innerText(), /Record 4 · Sand · Pending status/);
+    await pasted.fill('Title,Status\nSky,seen');
+    assert.equal(await page.locator('dialog details').count(), 0);
+    await tap('Cancel');
+    assert.equal(await draft(), snapshotDraft);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
     console.log('Demo isolation, offline reorder, ratings, restore and selected ballot replay passed.');

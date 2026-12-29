@@ -188,3 +188,7 @@ In **Print yearbook**, select one list with up to ten visible entries. Choose **
 ## Review films by director
 
 From Movies, add a pick and choose **Import CSV**. Load your IMDb ratings export with a Directors column. Choose the intended watched or released list, then filter by director. Comma-separated collaborators each appear in the filter. Hidden selections are cleared when you change directors. Review the visible titles and dates before adding them. New films receive the full director credit and start unranked. Existing credits are preserved when adding another placement. The candidate pool is limited to eligible rows in this file.
+
+## Trace a spreadsheet warning
+
+After **Preview rows**, expand **Review import warnings**. Record numbers include nonempty header and preamble records. Quoted multiline cells count as one record. Repeated entries point to their first eligible record. Check both date columns if a row qualified for one list. Review shows the first 200 warnings. Editing the source clears the preview and selections.

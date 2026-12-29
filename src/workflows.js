@@ -86,7 +86,7 @@ function sheetImportDialog(page, board) {
       if (version !== request || !dialog.contains(results) || !dialog.open) return;
       if (!text) throw new Error('Choose a file or paste spreadsheet cells.');
       if (text.length > 4_000_000) throw new Error('Paste up to 4 million characters at a time.');
-      const { rows, skipped, repeated, invalidDates, snapshot } = SheetImport.candidates(text, page.year, board.kind, assume.checked);
+      const { rows, skipped, repeated, invalidDates, snapshot, issues = [] } = SheetImport.candidates(text, page.year, board.kind, assume.checked);
       if (rows.length > 2000) throw new Error('Preview up to 2,000 candidates at a time. Split the source into smaller batches with headers.');
       const statuses = new Map(rows.map(row => [row, SheetImport.planPick(board, page.year, row).status]));
       const selectable = row => ['added', 'linked'].includes(statuses.get(row));
@@ -112,8 +112,20 @@ function sheetImportDialog(page, board) {
         const rating = pick.rating == null ? '' : `Source score ${pick.rating}/10`;
         const tier = Object.values(placements)[0];
         const placement = tier === model.unranked ? 'Source unranked' : `Source tier ${tier}`;
-        return [pickDescription(pick), pick.originYear, status, lists.join(' / '), rating, placement].filter(Boolean).join(' · ');
+        return ['Record ' + row.record, pickDescription(pick), pick.originYear, status, lists.join(' / '), rating, placement].filter(Boolean).join(' · ');
       }, selectable);
+      if (issues.length) {
+        const skippedRows = element('details', undefined, 'comparison-card');
+        skippedRows.append(element('summary', 'Review import warnings (' + issues.length + ')'));
+        const warningList = element('ul');
+        for (const item of issues.slice(0, 200)) {
+          warningList.append(element('li', ['Record ' + item.record, item.title, item.reason].filter(Boolean).join(' · ')));
+        }
+        skippedRows.append(warningList);
+        if (issues.length > 200) skippedRows.append(element('p', 'First 200 warnings shown. Split the file to inspect the rest.'));
+        skippedRows.append(element('p', 'Record numbers count nonempty rows including the header. A row with one invalid date can still qualify on the other list.'));
+        results.prepend(skippedRows);
+      }
     } catch (error) {
       if (version === request) summary.textContent = error.message;
     }

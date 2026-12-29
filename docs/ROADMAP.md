@@ -165,3 +165,4 @@ Offline Chrome with a fictional archive verified touch reorder followed by Escap
 - [x] Inspect earlier archive snapshots on the same board and year without replacing the active draft. Verified offline with alternate order, list switching and an absent year.
 - [x] Download a single selected yearbook list as a PNG after reviewing the rendered image. Verified the downloaded image matches the preview in offline Chrome.
 - [x] Filter IMDb Movie candidates by a director before explicit selection. Offline checks cover co-directors, repeated IDs, hidden selections, unranked placement and preserving edited credit.
+- [x] Show source record numbers and reasons for skipped, repeated or invalid-date spreadsheet records during review.
