@@ -120,7 +120,47 @@ const Ranking = (() => {
     });
   }
 
-  return { faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
+  function compareYears(current, previous, lens) {
+    function index(board) {
+      const picks = new Map(board.picks.map(pick => [pick.id, pick]));
+      const groups = new Map();
+      let position = 0;
+      for (const item of rankingModel.orderedList(board, lens)) {
+        if (item.tier === rankingModel.unranked) continue;
+        const pick = picks.get(item.id);
+        const key = rankingModel.pickKey(pick);
+        const rank = board.format === 'tiers' ? item.tier : '#' + (++position);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push({ pick, rank });
+      }
+      return groups;
+    }
+    const now = index(current);
+    const then = index(previous);
+    const result = { shared: [], currentOnly: [], previousOnly: [], uncertain: [] };
+    for (const key of new Set([...now.keys(), ...then.keys()])) {
+      const left = now.get(key) ?? [];
+      const right = then.get(key) ?? [];
+      if (!right.length) result.currentOnly.push(...left);
+      else if (!left.length) result.previousOnly.push(...right);
+      else if (left.length !== 1 || right.length !== 1) result.uncertain.push(left[0].pick);
+      else {
+        const a = left[0].pick;
+        const b = right[0].pick;
+        const sourceConflict = a.mediaOrigin && a.mediaOrigin.provider === b.mediaOrigin?.provider &&
+          a.mediaOrigin.id !== b.mediaOrigin.id;
+        const albumConflict = a.spotify?.album && b.spotify?.album && a.spotify.album !== b.spotify.album;
+        if (sourceConflict || albumConflict || a.originYear !== b.originYear) {
+          result.uncertain.push(a);
+        } else {
+          result.shared.push({ pick: a, current: left[0].rank, previous: right[0].rank });
+        }
+      }
+    }
+    return result;
+  }
+
+  return { compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
 })();
 
 if (typeof module === 'object') module.exports = Ranking;

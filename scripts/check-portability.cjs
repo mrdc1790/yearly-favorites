@@ -212,6 +212,25 @@ async function check() {
     assert.match(await summary.innerText(), /Impossible transfer/);
     await tap('Close dialog');
     assert.equal(await draft(), beforePlans);
+    const history = structuredClone(fixture);
+    const older = structuredClone(history.years[0]);
+    older.year = 2025;
+    for (const pick of older.boards[0].picks) pick.experiencedYear = 2025;
+    older.boards[0].lists.experienced.reverse();
+    history.years.push(older);
+    await page.setInputFiles('#archive-file', {
+      name: 'years.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(history)),
+    });
+    await tap('Replace archive');
+    const beforeYears = await draft();
+    await page.locator('#board-nav').getByRole('button', { name: 'Books', exact: true }).tap();
+    await tap('Compare years');
+    assert.match(await summary.innerText(), /2 shared/);
+    assert.match(await page.locator('dialog').innerText(), /#2 → #1/);
+    await page.locator('dialog select').last().selectOption('origin');
+    assert.match(await summary.innerText(), /0 shared/);
+    await tap('Close dialog');
+    assert.equal(await draft(), beforeYears);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
     console.log('Demo isolation, offline reorder, ratings, restore and selected ballot replay passed.');

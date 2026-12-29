@@ -128,3 +128,9 @@ Both tools need two visible ranked picks. Close the dialog to discard the plan.
 When at least two unranked picks are visible on a ranked list, use **Rank several**. Select the picks to append in the displayed order. Select all applies only to the visible candidates.
 
 **Undo ranking** restores the previous order and ranked status after a batch, a move, a rank or unrank action, a Face-off or a cutoff swap. One ranking action is available at a time, on the affected list, until its placements change or the page reloads. Backups contain the resulting ranking only.
+
+## Compare two years
+
+Open an annual board with a matching name and kind in another year. Choose **Compare years**, then the other year and list. The arrow reads from the selected comparison year to the open year. Numbers are ranks and letters are tiers.
+
+The comparison uses complete ranked lists even if the board is filtered. “Only ranked” describes list membership. A pick may still be unranked in the other year. Titles, credits, contexts and trip start dates must match after trimming and ignoring case. Repeated matches, differences in release or event year, and conflicting IDs from the same provider are set aside. A changed title or credit can appear separately in both years. This view stays local.

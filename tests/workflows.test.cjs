@@ -362,3 +362,25 @@ test('Album filters handle the cutoff, overrides and missing runtimes', () => {
   assert.equal(original.length, 4);
   assert.deepEqual(titles(''), original);
 });
+
+test('annual comparison respects lenses, tiers, missing rankings and uncertain identities', () => {
+  const current = structuredClone(require('../examples/reorder.json').years[0].boards[0]);
+  const prior = structuredClone(current);
+  prior.format = 'tiers';
+  prior.lists.experienced.reverse();
+  current.lists.experienced[1].tier = model.unranked;
+  const diff = ranking.compareYears(current, prior, 'experienced');
+  assert.equal(diff.shared[0].current, '#1');
+  assert.equal(diff.shared[0].previous, 'S');
+  assert.equal(diff.previousOnly.length, 1);
+  assert.equal(ranking.compareYears(current, prior, 'origin').shared.length, 0);
+  prior.picks[0].originYear = 2001;
+  assert.equal(ranking.compareYears(current, prior, 'experienced').uncertain.length, 1);
+  prior.picks[0].originYear = null;
+  prior.picks[0].mediaOrigin = { provider: 'imdb', id: 'tt1' };
+  current.picks[0].mediaOrigin = { provider: 'imdb', id: 'tt2' };
+  assert.equal(ranking.compareYears(current, prior, 'experienced').uncertain.length, 1);
+  prior.picks.push({ ...current.picks[0], id: 3 });
+  prior.lists.experienced.push({ id: 3, tier: 'A' });
+  assert.equal(ranking.compareYears(current, prior, 'experienced').shared.length, 0);
+});

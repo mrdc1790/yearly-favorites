@@ -445,6 +445,13 @@ function boardCanvas(year, board) {
   text.append(title, element('p', caption, 'board-caption'));
   bar.append(text);
   const tools = element('div', undefined, 'actions board-tools');
+  if (!sample && year.year !== null) {
+    const alternatives = archive.years.filter(page => page !== year).map(page => ({
+      year: page.year,
+      board: page.boards.find(other => model.key(other.name) === model.key(board.name) && other.kind === board.kind),
+    })).filter(other => other.board);
+    if (alternatives.length) tools.append(button('Compare years', () => yearComparisonDialog(year, board, alternatives), 'small'));
+  }
   const trips = model.isTripBoard(board);
   const albums = model.key(board.name) === 'albums';
   if (trips) {

@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-bQwRC2OTLxTOHP3yHBwIxZGZcs+++ezDvRTN/bTMnU4=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-+x4CHqkdVg5QR6D50QxcPWQ16idPEiGZLVKNXUGFedE=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-VhNNypeyNllC94JMVvuv1X8NWPFKM2pi5d0aXUK62RU=' 'sha256-bX19fA7TTVllVv3fuoFT+CIwLSU7dCqneJtOWSnea3g='; style-src 'sha256-tiEX321zphf9ly9AUxKqSnP5lbSicL6FoVCfTz1Xk5w='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Uairk9jjHxj4WZnI4U6nta96gRvWCbivNCOnDUrRb2g=' 'sha256-bQwRC2OTLxTOHP3yHBwIxZGZcs+++ezDvRTN/bTMnU4=' 'sha256-kFQxdQ21Wqwx2m+LaI0iP7eCKEc5nieqYKNGL5ppw6Q=' 'sha256-oG4a8Po2NMx007Lgwi20GoHw/iGygdgWDyW0qDzl+C8=' 'sha256-wLZ5a6mUU8NVqazUedubCtpAuklfWeiAIOZYPy9uI4A=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-C7ebWrtpkLyrSeAA77I2dIaviK2lNkdD9DUBRCkT7p0=' 'sha256-zTWSLU776TcgRgb+IJNGAd9rZfCPCY3Pg3dAfpqDCQk='; style-src 'sha256-tiEX321zphf9ly9AUxKqSnP5lbSicL6FoVCfTz1Xk5w='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -1569,7 +1569,47 @@ const Ranking = (() => {
     });
   }
 
-  return { faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
+  function compareYears(current, previous, lens) {
+    function index(board) {
+      const picks = new Map(board.picks.map(pick => [pick.id, pick]));
+      const groups = new Map();
+      let position = 0;
+      for (const item of rankingModel.orderedList(board, lens)) {
+        if (item.tier === rankingModel.unranked) continue;
+        const pick = picks.get(item.id);
+        const key = rankingModel.pickKey(pick);
+        const rank = board.format === 'tiers' ? item.tier : '#' + (++position);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push({ pick, rank });
+      }
+      return groups;
+    }
+    const now = index(current);
+    const then = index(previous);
+    const result = { shared: [], currentOnly: [], previousOnly: [], uncertain: [] };
+    for (const key of new Set([...now.keys(), ...then.keys()])) {
+      const left = now.get(key) ?? [];
+      const right = then.get(key) ?? [];
+      if (!right.length) result.currentOnly.push(...left);
+      else if (!left.length) result.previousOnly.push(...right);
+      else if (left.length !== 1 || right.length !== 1) result.uncertain.push(left[0].pick);
+      else {
+        const a = left[0].pick;
+        const b = right[0].pick;
+        const sourceConflict = a.mediaOrigin && a.mediaOrigin.provider === b.mediaOrigin?.provider &&
+          a.mediaOrigin.id !== b.mediaOrigin.id;
+        const albumConflict = a.spotify?.album && b.spotify?.album && a.spotify.album !== b.spotify.album;
+        if (sourceConflict || albumConflict || a.originYear !== b.originYear) {
+          result.uncertain.push(a);
+        } else {
+          result.shared.push({ pick: a, current: left[0].rank, previous: right[0].rank });
+        }
+      }
+    }
+    return result;
+  }
+
+  return { compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
 })();
 
 if (typeof module === 'object') module.exports = Ranking;
@@ -2244,6 +2284,13 @@ function boardCanvas(year, board) {
   text.append(title, element('p', caption, 'board-caption'));
   bar.append(text);
   const tools = element('div', undefined, 'actions board-tools');
+  if (!sample && year.year !== null) {
+    const alternatives = archive.years.filter(page => page !== year).map(page => ({
+      year: page.year,
+      board: page.boards.find(other => model.key(other.name) === model.key(board.name) && other.kind === board.kind),
+    })).filter(other => other.board);
+    if (alternatives.length) tools.append(button('Compare years', () => yearComparisonDialog(year, board, alternatives), 'small'));
+  }
   const trips = model.isTripBoard(board);
   const albums = model.key(board.name) === 'albums';
   if (trips) {
@@ -3776,6 +3823,43 @@ function rankSeveralDialog(board, lens, pending, picks, heading) {
     });
   panel.body.append(checklist);
   panel.open();
+}
+
+function yearComparisonDialog(page, board, alternatives) {
+  const panel = makeDialog('Compare years', board.name + ' · Full ranked lists, including tiers. Filters and unranked picks are excluded. Matches use title, credit, context, trip start and release or event year.');
+  const years = select(alternatives.map(item => [item.year, item.year]), alternatives[0].year);
+  const lenses = model.lenses(board, page.year);
+  const lens = select(lenses.map(value => [value, model.lensLabel(board, value)]),
+    lenses.includes(selection.view) ? selection.view : lenses[0]);
+  const summary = element('p');
+  summary.setAttribute('role', 'status');
+  const details = element('div');
+  function update() {
+    const other = alternatives[years.selectedIndex];
+    const result = Ranking.compareYears(board, other.board, lens.value);
+    summary.textContent = other.year + ' → ' + page.year + ' · ' + result.shared.length + ' shared · ' +
+      result.uncertain.length + ' uncertain matches excluded';
+    details.replaceChildren();
+    function group(label, rows, describe, open = false) {
+      if (!rows.length) return;
+      const section = element('details', undefined, 'comparison-card');
+      section.open = open;
+      const list = element('ul');
+      for (const row of rows) list.append(element('li', describe(row)));
+      section.append(element('summary', label + ' (' + rows.length + ')'), list);
+      details.append(section);
+    }
+    const describe = row => row.rank + ' · ' + pickDescription(row.pick);
+    group('Shared picks', result.shared, row => row.previous + ' → ' + row.current + ' · ' + pickDescription(row.pick), true);
+    group('Only ranked in ' + page.year, result.currentOnly, describe);
+    group('Only ranked in ' + other.year, result.previousOnly, describe);
+    group('Repeated titles or conflicting details', result.uncertain, pickDescription);
+    if (!details.childElementCount) details.append(element('p', 'Neither list has ranked picks.'));
+  }
+  panel.body.append(field('Compare ' + page.year + ' with', years), field('List', lens), summary, details);
+  panel.body.addEventListener('change', update);
+  update();
+  panel.open(years);
 }
 </script>
 </body>

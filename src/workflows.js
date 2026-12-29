@@ -575,3 +575,40 @@ function rankSeveralDialog(board, lens, pending, picks, heading) {
   panel.body.append(checklist);
   panel.open();
 }
+
+function yearComparisonDialog(page, board, alternatives) {
+  const panel = makeDialog('Compare years', board.name + ' · Full ranked lists, including tiers. Filters and unranked picks are excluded. Matches use title, credit, context, trip start and release or event year.');
+  const years = select(alternatives.map(item => [item.year, item.year]), alternatives[0].year);
+  const lenses = model.lenses(board, page.year);
+  const lens = select(lenses.map(value => [value, model.lensLabel(board, value)]),
+    lenses.includes(selection.view) ? selection.view : lenses[0]);
+  const summary = element('p');
+  summary.setAttribute('role', 'status');
+  const details = element('div');
+  function update() {
+    const other = alternatives[years.selectedIndex];
+    const result = Ranking.compareYears(board, other.board, lens.value);
+    summary.textContent = other.year + ' → ' + page.year + ' · ' + result.shared.length + ' shared · ' +
+      result.uncertain.length + ' uncertain matches excluded';
+    details.replaceChildren();
+    function group(label, rows, describe, open = false) {
+      if (!rows.length) return;
+      const section = element('details', undefined, 'comparison-card');
+      section.open = open;
+      const list = element('ul');
+      for (const row of rows) list.append(element('li', describe(row)));
+      section.append(element('summary', label + ' (' + rows.length + ')'), list);
+      details.append(section);
+    }
+    const describe = row => row.rank + ' · ' + pickDescription(row.pick);
+    group('Shared picks', result.shared, row => row.previous + ' → ' + row.current + ' · ' + pickDescription(row.pick), true);
+    group('Only ranked in ' + page.year, result.currentOnly, describe);
+    group('Only ranked in ' + other.year, result.previousOnly, describe);
+    group('Repeated titles or conflicting details', result.uncertain, pickDescription);
+    if (!details.childElementCount) details.append(element('p', 'Neither list has ranked picks.'));
+  }
+  panel.body.append(field('Compare ' + page.year + ' with', years), field('List', lens), summary, details);
+  panel.body.addEventListener('change', update);
+  update();
+  panel.open(years);
+}
