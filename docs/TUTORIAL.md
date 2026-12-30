@@ -12,6 +12,10 @@ Choose **Explore a sample** then **Try deeper rankings**. Open **Season 1**, giv
 
 ## Find imported history and choose favorites
 
+Apply owner corrections first and explicit viewing dates next. Use IMDb and Letterboxd rating dates to discover annual candidates. Treat Trakt as supplemental history. For episode ratings, review the parent series and count distinct episodes outside Studio. Keep source dates in the private evidence. Add confirmed titles Unranked on the intended annual list. Leave the day unknown when only the year is confirmed.
+
+Before correcting a year, use **Download backup** in the original browser profile. Test **Open backup** in a separate profile. **Merge cards** preserves existing edits, so check both years for an old placement. Download and reopen the corrected JSON before uploading it privately under a new filename.
+
 Open the year and check the board name. A custom history board has its own cards and order. For example, a trip saved under Calendar trip history will appear there even if Vacations and trips is empty. If the destination is empty, download a backup first, then use Board settings to give the populated board a distinct name if needed. Check both boards before removing any layout. Opening or merging a backup preserves separate board names.
 
 For a first walkthrough, find one event in Festivals and one stay in Vacations and trips. Check the dates, then decide which you want to rank. A festival can also be a trip. Record the performance and the trip separately when each matters to you. Look for repeat visits by date before adding a second card.
