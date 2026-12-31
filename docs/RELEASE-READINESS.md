@@ -9,8 +9,7 @@ same-year event views and Favorite Days. A minor release
 
 ## Validation
 
-- The December 31 [candidate](https://github.com/mrdc1790/yearly-favorites-studio/commit/422ac07402b014dbde10b74716c604fc53d08e1f) passed 75 repository tests, including linked movie imports and backup replay.
-- Candidate HTML SHA-256 is `1a48062abb0dc43d1accc4efb89448b4a64e67a3635c245bea27927a4b68b147`. Recalculate it if the build changes.
+- The earlier December 31 [candidate](https://github.com/mrdc1790/yearly-favorites-studio/commit/422ac07402b014dbde10b74716c604fc53d08e1f) passed 75 repository tests. Later builds add calendar lookup, comparison and annual rollover checks. Verify the checksum from the matching build before testing.
 - Offline Chrome workflows passed at 320 × 568 and 1366 × 768.
 - The browser checks cover backup replay, scores, keyboard focus, import
   undo and selective sharing. Emulated gestures cover filtered rank tiles,

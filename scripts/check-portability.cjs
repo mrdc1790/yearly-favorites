@@ -343,6 +343,11 @@ async function checkFavoriteDays(page, tap, draft) {
   await tap('Nominate day');
   await tap('Up · Hidden day');
   await tap('Compare days');
+  assert.ok(await title.isHidden());
+  assert.ok(await file.isHidden());
+  await tap('Cancel comparison');
+  assert.equal(await title.inputValue(), 'Hidden day');
+  await tap('Compare days');
   await tap('First snow · 2027-01-02');
   await tap('Undo choice');
   await tap('First snow · 2027-01-02');

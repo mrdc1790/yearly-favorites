@@ -114,7 +114,7 @@ function favoriteDaysDialog(page) {
     const matches = [...dates].sort().filter(date =>
       date.includes(term) || [history, related].some(source =>
         source.get(date)?.some(title => title.toLowerCase().includes(term))));
-    results.replaceChildren(new Option(matches.length + ' days', ''),
+    results.replaceChildren(new Option(matches.length + (matches.length === 1 ? ' day' : ' days'), ''),
       ...matches.map(date => new Option(date, date)));
     results.disabled = !matches.length;
   }
@@ -139,7 +139,6 @@ function favoriteDaysDialog(page) {
     const source = file.files[0];
     history.clear();
     search.value = '';
-    filterDates();
     showMemories();
     draw();
     panel.error.textContent = '';
@@ -150,7 +149,6 @@ function favoriteDaysDialog(page) {
       if (!current()) return;
       const titles = historyTitles(JSON.parse(text), page.year);
       history = titles;
-      filterDates();
       panel.error.textContent = titles.size ? '' : 'No dated titles found for this year.';
       draw();
       showMemories();
@@ -206,6 +204,9 @@ function favoriteDaysDialog(page) {
   }
 
   function draw() {
+    editor.hidden = calendar.hidden = status.hidden = false;
+    sourceField.hidden = false;
+    filterDates();
     ranking.replaceChildren(element('h3', 'Private yearbook · Favorite Days'));
     const order = model.orderedList(board, 'experienced');
     if (previous) ranking.append(button('Undo day change', () => {
@@ -219,8 +220,10 @@ function favoriteDaysDialog(page) {
     if (!order.length) ranking.append(element('p', 'Choose a date below to nominate it.'));
     order.forEach(({ id }, index) => {
       const pick = board.picks.find(item => item.id === id);
-      const row = element('div', undefined, 'actions');
-      row.append(button((index + 1) + '. ' + pick.title + ' · ' + pick.note, () => edit(pick.note), 'quiet'));
+      const row = element('div', undefined, 'actions day-row');
+      const open = button((index + 1) + '. ' + pick.title, () => edit(pick.note), 'quiet');
+      open.append(element('time', pick.note));
+      row.append(open);
       for (const step of [-1, 1]) {
         if (!order[index + step]) continue;
         const label = step < 0 ? 'Up' : 'Down';
@@ -253,6 +256,7 @@ function favoriteDaysDialog(page) {
     }
   }
   function compare(order) {
+    sourceField.hidden = browse.hidden = editor.hidden = calendar.hidden = status.hidden = true;
     const ids = order.map(row => row.id);
     const labels = new Map(board.picks.map(pick => [pick.id, pick.title + ' · ' + pick.note]));
     const game = Ranking.neighborReview(ids);
@@ -283,9 +287,9 @@ function favoriteDaysDialog(page) {
     }
     review();
   }
-  panel.body.append(field('Open private history', file), browse, ranking, editor, status, calendar);
+  const sourceField = field('Open private history', file);
+  panel.body.append(sourceField, browse, ranking, editor, status, calendar);
   panel.footer.append(button('Done', () => dialog.close()));
-  filterDates();
   draw();
   dialog.addEventListener('close', () => {
     history.clear();

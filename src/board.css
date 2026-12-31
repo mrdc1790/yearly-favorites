@@ -448,6 +448,15 @@ dialog.presenting::backdrop { background: #13111c; }
 
 .yearbook-image { display: block; width: 100%; height: auto; margin: 0 auto .65rem; border-radius: .5rem; }
 
+.actions.day-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: .3rem;
+  margin-top: .35rem;
+}
+.day-row button:first-child { text-align: left; overflow-wrap: anywhere; }
+.day-row time { display: block; color: var(--muted); font-size: .8rem; }
+.day-row button.small { min-width: 44px; min-height: 44px; }
 .days-calendar {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));

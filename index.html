@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-o52kFGYUVPlCkx3y68WgbfGXLMW69IbFNmvKa5lgHPc=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-NQjCd8LxKoLtJK4HWq61s1rXI/2WZYUjjHFh+9VPtWI=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-GjDYqEJ1cwbuwL19OIpsGK7OZYhwJdt65aL9UB1aJHQ=' 'sha256-lqPPlVMHA18mp72McfEOY63wnlFmUsi6DPPTkpS2jpA=' 'sha256-f49kVgNW9g6Du5MnpBXwVI8tdEQpQVATRSHpCXmr5FM='; style-src 'sha256-BocyEmuHRzq0MTBNzMVwfZZSOczexYcZPsMnLDySu+k='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-o52kFGYUVPlCkx3y68WgbfGXLMW69IbFNmvKa5lgHPc=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-NQjCd8LxKoLtJK4HWq61s1rXI/2WZYUjjHFh+9VPtWI=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-GjDYqEJ1cwbuwL19OIpsGK7OZYhwJdt65aL9UB1aJHQ=' 'sha256-6vHiXkO+7Czse0ibNkxUkv3WPdknhFY4f2nY5kEq9J4=' 'sha256-f49kVgNW9g6Du5MnpBXwVI8tdEQpQVATRSHpCXmr5FM='; style-src 'sha256-xJX3NDFGGyUKYik0xkvs9bMeOMuB8AAfTkJYvn0vka0='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -482,6 +482,15 @@ dialog.presenting::backdrop { background: #13111c; }
 
 .yearbook-image { display: block; width: 100%; height: auto; margin: 0 auto .65rem; border-radius: .5rem; }
 
+.actions.day-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: .3rem;
+  margin-top: .35rem;
+}
+.day-row button:first-child { text-align: left; overflow-wrap: anywhere; }
+.day-row time { display: block; color: var(--muted); font-size: .8rem; }
+.day-row button.small { min-width: 44px; min-height: 44px; }
 .days-calendar {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
@@ -4323,7 +4332,7 @@ function favoriteDaysDialog(page) {
     const matches = [...dates].sort().filter(date =>
       date.includes(term) || [history, related].some(source =>
         source.get(date)?.some(title => title.toLowerCase().includes(term))));
-    results.replaceChildren(new Option(matches.length + ' days', ''),
+    results.replaceChildren(new Option(matches.length + (matches.length === 1 ? ' day' : ' days'), ''),
       ...matches.map(date => new Option(date, date)));
     results.disabled = !matches.length;
   }
@@ -4348,7 +4357,6 @@ function favoriteDaysDialog(page) {
     const source = file.files[0];
     history.clear();
     search.value = '';
-    filterDates();
     showMemories();
     draw();
     panel.error.textContent = '';
@@ -4359,7 +4367,6 @@ function favoriteDaysDialog(page) {
       if (!current()) return;
       const titles = historyTitles(JSON.parse(text), page.year);
       history = titles;
-      filterDates();
       panel.error.textContent = titles.size ? '' : 'No dated titles found for this year.';
       draw();
       showMemories();
@@ -4415,6 +4422,9 @@ function favoriteDaysDialog(page) {
   }
 
   function draw() {
+    editor.hidden = calendar.hidden = status.hidden = false;
+    sourceField.hidden = false;
+    filterDates();
     ranking.replaceChildren(element('h3', 'Private yearbook · Favorite Days'));
     const order = model.orderedList(board, 'experienced');
     if (previous) ranking.append(button('Undo day change', () => {
@@ -4428,8 +4438,10 @@ function favoriteDaysDialog(page) {
     if (!order.length) ranking.append(element('p', 'Choose a date below to nominate it.'));
     order.forEach(({ id }, index) => {
       const pick = board.picks.find(item => item.id === id);
-      const row = element('div', undefined, 'actions');
-      row.append(button((index + 1) + '. ' + pick.title + ' · ' + pick.note, () => edit(pick.note), 'quiet'));
+      const row = element('div', undefined, 'actions day-row');
+      const open = button((index + 1) + '. ' + pick.title, () => edit(pick.note), 'quiet');
+      open.append(element('time', pick.note));
+      row.append(open);
       for (const step of [-1, 1]) {
         if (!order[index + step]) continue;
         const label = step < 0 ? 'Up' : 'Down';
@@ -4462,6 +4474,7 @@ function favoriteDaysDialog(page) {
     }
   }
   function compare(order) {
+    sourceField.hidden = browse.hidden = editor.hidden = calendar.hidden = status.hidden = true;
     const ids = order.map(row => row.id);
     const labels = new Map(board.picks.map(pick => [pick.id, pick.title + ' · ' + pick.note]));
     const game = Ranking.neighborReview(ids);
@@ -4492,9 +4505,9 @@ function favoriteDaysDialog(page) {
     }
     review();
   }
-  panel.body.append(field('Open private history', file), browse, ranking, editor, status, calendar);
+  const sourceField = field('Open private history', file);
+  panel.body.append(sourceField, browse, ranking, editor, status, calendar);
   panel.footer.append(button('Done', () => dialog.close()));
-  filterDates();
   draw();
   dialog.addEventListener('close', () => {
     history.clear();
