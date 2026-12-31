@@ -163,6 +163,10 @@ Use fictional public fixtures, preserve backward-compatible archives, require ex
 - [x] Append selected visible unranked picks and undo the most recent ranking action. Verified backup replay and exact undo with a fictional archive. Independent workflow observation remains open.
 - [x] [Compare two years](TUTORIAL.md#compare-two-years) locally for matching annual boards and individual lists. Historical snapshots and selective publication remain open.
 
+### Movie ratings
+
+- [x] Review IMDb and Letterboxd links, keep provider dates separate and fill missing sources from a Films CSV. Verify offline import, undo and backup replay. Older builds can lose the additional fields on save.
+
 ### Nested ranking validation
 
 Offline Chrome with a fictional archive verified touch reorder followed by Escape, unchanged draft, keyboard reorder, live position text and exact backup restoration including ratings. Narrow layouts wrap long entries and stack controls. Physical phone and screen reader checks remain open.

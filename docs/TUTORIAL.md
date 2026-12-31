@@ -66,6 +66,14 @@ IMDb shows **Date Rated**. Letterboxd shows **Watched Date** and labels the diar
 
 Use this build or newer to reopen and save linked records. Older builds can drop the second provider and optional dates when saving. Merge can fill a missing second source from a linked backup with a matching provider ID. It keeps existing values.
 
+**Fill missing providers from Films.** On Movies, choose Add pick → Import CSV and open a Films CSV with the columns below. The header can follow up to four introductory rows. Use ISO dates (YYYY-MM-DD) and plain numeric scores.
+
+```csv
+Title,Release year,IMDb ID,IMDb / 10,IMDb date rated,Letterboxd URL,Letterboxd / 5,Letterboxd date rated,Last watched (Letterboxd)
+```
+
+Review the title, release year, ratings and dates before choosing Add selected. This updates missing providers across the board without changing either list, adding titles or changing saved scores. Ambiguous matches and ID conflicts need review. Letterboxd can supply a rating without a known viewing day alongside an IMDb record. A standalone Letterboxd record requires a watch date. The file stays local.
+
 For an IMDb movie you watched in its release year, you can import the
 two lists in either order. Choose the other list and check the matching
 card in the preview. Only select **Watched** if you can confirm the watch

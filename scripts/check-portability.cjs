@@ -604,6 +604,22 @@ async function check(desktop) {
     assert.deepEqual(linked, expected);
     await tap('Undo import');
     assert.equal(await draft(), beforePaste);
+    await page.getByRole('button', { name: /Add pick to Watched/ }).first().tap();
+    await tap('Import CSV');
+    await page.locator('dialog input[type=file]').setInputFiles({
+      name: 'Films.csv', mimeType: 'text/csv', buffer: Buffer.from([
+        'Title,Release year,IMDb ID,IMDb / 10,IMDb date rated,Letterboxd URL,Letterboxd / 5,Letterboxd date rated,Last watched (Letterboxd)',
+        'Cloud Garden,2021,tt9000011,6,2026-01-02,https://boxd.it/Garden,4,2026-01-03,',
+        'Other,2021,tt9000012,7,2026-01-03,,,,',
+      ].join('\n')),
+    });
+    await tap('Select all');
+    assert.equal(await page.locator('dialog input:checked').count(), 1);
+    assert.ok(await page.getByLabel('Import into').isDisabled());
+    await tap('Add selected');
+    assert.deepEqual(model.readArchive(await draft()), expected);
+    await tap('Undo import');
+    assert.equal(await draft(), beforePaste);
     const beforePlans = await draft();
     await tap('Double feature');
     const summary = page.locator('dialog [role=status]');

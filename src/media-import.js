@@ -151,7 +151,34 @@ const MediaImport = (() => {
     return result;
   }
 
-  return { candidates, configuration, csvRows, sourceDate, validOrigin };
+  // A Films export is evidence for existing movies only. Its header may follow a title block.
+  function filmRatings(text) {
+    const rows = csvRows(text);
+    const start = rows.slice(0, 5).findIndex(row => row.includes('IMDb date rated') && row.includes('Letterboxd date rated'));
+    if (start < 0) return null;
+    const header = rows[start];
+    const columns = ['Title', 'Release year', 'IMDb ID', 'IMDb / 10', 'IMDb date rated',
+      'Letterboxd URL', 'Letterboxd / 5', 'Letterboxd date rated', 'Last watched (Letterboxd)'];
+    const indices = columns.map(name => {
+      const index = header.indexOf(name);
+      if (index < 0 || index !== header.lastIndexOf(name)) throw new Error('Expected one Films column named ' + name + '.');
+      return index;
+    });
+    return rows.slice(start + 1).map(row => {
+      const [title, year, imdb, score, rated, url, stars, date, watched] = indices.map(i => row[i]?.trim() ?? '');
+      const sources = [];
+      if (validOrigin('imdb', imdb, Number(score)) && sourceDate(rated)) {
+        sources.push({ provider: 'imdb', id: imdb, rating: Number(score), date: sourceDate(rated) });
+      }
+      const id = url.replace(/^https:\/\/(?:www\.)?/, '').replace(/\/$/, '');
+      if (validOrigin('letterboxd', id, Number(stars)) && sourceDate(date)) {
+        sources.push({ provider: 'letterboxd', id, rating: Number(stars), date: sourceDate(watched), ratedDate: sourceDate(date) });
+      }
+      return { title, originYear: Number(year), sources };
+    });
+  }
+
+  return { candidates, configuration, csvRows, sourceDate, validOrigin, filmRatings };
 })();
 
 if (typeof module === 'object') module.exports = MediaImport;

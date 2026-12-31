@@ -1510,12 +1510,21 @@ function mediaImportDialog(year, board) {
   count.setAttribute('role', 'status');
   director.addEventListener('change', filterDirectors);
   let candidates = [];
+  let selectedRatings;
   const detail = board.name.trim().toLowerCase() === 'movies'
-    ? 'Choose IMDb ratings or Letterboxd diary.csv. Letterboxd uses Watched Date. For IMDb, select titles you actually watched in ' + year.year + '.'
+    ? 'Choose IMDb ratings, Letterboxd diary.csv or a Films CSV. Films links ratings to existing cards only. For IMDb Watched, confirm you watched the movie in ' + year.year + '.'
     : provider === 'imdb'
       ? 'IMDb provides a rating date. Select only titles you watched in ' + year.year + '.'
       : 'Review books whose Date Read falls in ' + year.year + '.';
   const panel = makeDialog('Import ' + name, detail, 'Add selected', () => {
+    if (selectedRatings) {
+      const plans = selectedRatings();
+      if (!plans.length) throw new Error('Select at least one movie to link.');
+      const { result, undo } = stageImport(board, copy => model.applyFilmRatings(copy, plans));
+      dialog.close();
+      changed('Linked ratings on ' + result.length + ' movie cards. Both lists are unchanged.', 'h1', undo);
+      return;
+    }
     const chosen = candidates.filter(item => item.checkbox.checked).map(item => item.row);
     if (!chosen.length) throw new Error('Select at least one title.');
     const { result: added, undo } = stageImport(board, copy => model.addImportedMedia(copy, year.year, chosen, lens.value));
@@ -1534,12 +1543,27 @@ function mediaImportDialog(year, board) {
     director.replaceChildren(new Option('All directors', ''));
     count.textContent = '';
     candidates = [];
+    selectedRatings = null;
+    lens.disabled = false;
     results.replaceChildren();
     status.textContent = selectedFile ? 'Reading CSV…' : 'Choose a CSV file.';
     if (!selectedFile) return;
     try {
       const text = await selectedFile.text();
       if (version !== request || !dialog.contains(results)) return;
+      const films = movies && MediaImport.filmRatings(text);
+      if (films) {
+        lens.disabled = true;
+        const plans = model.planFilmRatings(board, films);
+        const ready = plans.filter(plan => plan.status === 'attach');
+        const held = plans.filter(plan => plan.status === 'hold');
+        status.textContent = ready.length + ' movies to confirm · ' + held.length +
+          ' held for review. Match title and release year. No new cards or list changes.';
+        selectedRatings = reviewChecklist(results, ready, plan =>
+          plan.title + ' (' + plan.year + ') · ' + plan.missing.map(model.mediaOriginLabel).join(' · '));
+        for (const plan of held) results.append(element('p', plan.title + ' · Check IDs, dates or duplicates.'));
+        return;
+      }
       const preview = MediaImport.candidates(text, board.name, year.year, lens.value);
       const plans = model.planImportedMedia(board, year.year, preview.rows, lens.value);
       const available = plans.filter(plan => ['new', 'link', 'attach'].includes(plan.status));

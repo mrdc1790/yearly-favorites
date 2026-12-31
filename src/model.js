@@ -357,11 +357,12 @@ const BoardModel = (() => {
     return total === null ? '' : total.toFixed(2) + '/10' + (scores.provisional ? ' · Provisional' : '');
   }
 
-  function parseMediaOrigin(source) {
+  function parseMediaOrigin(source, secondary = false) {
     if (source == null) return null;
     const { provider, id, date, rating } = source;
+    const ratingOnly = secondary && provider === 'letterboxd' && date === null && source.ratedDate != null;
     requireValue(mediaImport.validOrigin(provider, id, rating)
-      && typeof date === 'string' && mediaImport.sourceDate(date) === date,
+      && (ratingOnly || (typeof date === 'string' && mediaImport.sourceDate(date) === date)),
     'Invalid imported media source.');
     const result = { provider, id, date, rating };
     for (const field of ['ratedDate', 'reviewDate', 'loggedDate']) {
@@ -376,7 +377,7 @@ const BoardModel = (() => {
 
   function parseSources(pick) {
     const mediaOrigin = parseMediaOrigin(pick.mediaOrigin);
-    const secondOrigin = parseMediaOrigin(pick.secondOrigin);
+    const secondOrigin = parseMediaOrigin(pick.secondOrigin, true);
     if (secondOrigin) {
       requireValue([mediaOrigin?.provider, secondOrigin.provider].sort().join() === 'imdb,letterboxd',
         'A second source requires one IMDb and one Letterboxd record.');
@@ -594,6 +595,51 @@ const BoardModel = (() => {
     return added;
   }
 
+  function planFilmRatings(board, rows) {
+    requireValue(key(board.name) === 'movies', 'Choose Movies to link ratings.');
+    const identity = item => JSON.stringify([key(item.title), item.originYear]);
+    const counts = new Map();
+    const sourceKey = source => source.provider + ':' + source.id;
+    for (const row of rows) {
+      for (const id of [identity(row), ...row.sources.map(sourceKey)]) counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    const plans = [];
+    for (const row of rows) {
+      if (!row.title || !validYear(row.originYear)) continue;
+      const matches = board.picks.filter(pick => identity(pick) === identity(row));
+      if (!matches.length) continue;
+      const [pick] = matches;
+      const existing = mediaSources(pick);
+      const missing = row.sources.filter(source => !existing.some(item => item.provider === source.provider));
+      const conflict = matches.length > 1 || counts.get(identity(row)) > 1 || row.sources.some(source =>
+        counts.get(sourceKey(source)) > 1 ||
+        existing.some(item => item.provider === source.provider && item.id !== source.id) ||
+        board.picks.some(other => other !== pick && mediaSources(other).some(item => sourceKey(item) === sourceKey(source))));
+      if (conflict || !row.sources.length || (!existing.length && !missing[0]?.date)) {
+        plans.push({ title: row.title, status: 'hold' });
+      } else if (missing.length) {
+        plans.push({ title: row.title, year: row.originYear, id: pick.id, missing, status: 'attach' });
+      }
+    }
+    return plans;
+  }
+
+  function applyFilmRatings(board, plans) {
+    const updated = [];
+    for (const plan of plans) {
+      const pick = board.picks.find(item => item.id === plan.id);
+      requireValue(plan.status === 'attach' && pick && key(pick.title) === key(plan.title) &&
+        pick.originYear === plan.year && key(board.name) === 'movies', 'Preview the current Movies board again.');
+      for (const source of plan.missing) {
+        requireValue(!mediaSources(pick).some(item => item.provider === source.provider), 'Keep existing ratings.');
+        const field = pick.mediaOrigin ? 'secondOrigin' : 'mediaOrigin';
+        Object.assign(pick, parseSources({ ...pick, [field]: source }));
+      }
+      updated.push(pick.id);
+    }
+    return updated;
+  }
+
   function mediaOriginLabel(source) {
     if (!source) return '';
     const [provider, dateLabel] = {
@@ -601,7 +647,7 @@ const BoardModel = (() => {
     }[source.provider];
     const score = source.rating === null ? '' : ' ' + source.rating + '/' + (source.provider === 'imdb' ? '10' : '5') + ' ·';
     const missing = source.rating === null && source.provider !== 'goodreads' ? ' · no score imported ·' : '';
-    const dates = [dateLabel + ' ' + source.date];
+    const dates = source.date ? [dateLabel + ' ' + source.date] : [];
     if (source.ratedDate) dates.push('rated ' + source.ratedDate);
     if (source.reviewDate) dates.push('reviewed ' + source.reviewDate);
     if (source.loggedDate) dates.push('logged ' + source.loggedDate);
@@ -747,6 +793,7 @@ const BoardModel = (() => {
     colors, tiers, unranked, emptyArchive, defaultTemplate, validYear, key, parseLayout, makeBoard, makeYear, lenses, lensLabel,
     readArchive, readTemplate, writeTemplate, templateFromYear, savePick, removePick, orderedList, changeFormat,
     movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, planImportedMedia, addImportedMedia, mediaOriginLabel, mediaSources, sourceConflict,
+    planFilmRatings, applyFilmRatings,
     listHeading, makeAllTime, genresFrom, pickKey, filteredList, releaseKind, reorderSubset,
     isTripBoard, albumSections, albumMatches, tripDetails, tripsOn, mergeArchive,
   };

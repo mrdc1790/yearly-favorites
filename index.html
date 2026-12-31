@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xfLxbZlfqddwrHAqhWkzHqE2cIXaqrU45lR0vH2KvYM=' 'sha256-GBb7Qoi07i+6usoOMhkeNfwrf10Y+wAeeFKHyY5wfcY=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-mebr6FK2mtgfIiZxzqueNEgjuH/pCPbJP9fGGvy9p08=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-jRnC5N0ejyDW4Vbed4apV7voRmf9CV7yt20Xnk+E6tE=' 'sha256-ivYSmxOav/gcug0QHmvFJMdzNY+05p2yiTT3ktGJnaU='; style-src 'sha256-Q/82PhLbgqQAQwRE2fm2/Oa2iWetmhOVF7lXuuWq64s='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-lE4WV3khGbjsyqpZj8xPp2Z/o3e6kD3rdisiCdJ90tM=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-mebr6FK2mtgfIiZxzqueNEgjuH/pCPbJP9fGGvy9p08=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-8dKqDozrDlu0aMSeV0iozQ3IxBQbmo31XQOQy7VrUU4=' 'sha256-ivYSmxOav/gcug0QHmvFJMdzNY+05p2yiTT3ktGJnaU='; style-src 'sha256-Q/82PhLbgqQAQwRE2fm2/Oa2iWetmhOVF7lXuuWq64s='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -666,7 +666,34 @@ const MediaImport = (() => {
     return result;
   }
 
-  return { candidates, configuration, csvRows, sourceDate, validOrigin };
+  // A Films export is evidence for existing movies only. Its header may follow a title block.
+  function filmRatings(text) {
+    const rows = csvRows(text);
+    const start = rows.slice(0, 5).findIndex(row => row.includes('IMDb date rated') && row.includes('Letterboxd date rated'));
+    if (start < 0) return null;
+    const header = rows[start];
+    const columns = ['Title', 'Release year', 'IMDb ID', 'IMDb / 10', 'IMDb date rated',
+      'Letterboxd URL', 'Letterboxd / 5', 'Letterboxd date rated', 'Last watched (Letterboxd)'];
+    const indices = columns.map(name => {
+      const index = header.indexOf(name);
+      if (index < 0 || index !== header.lastIndexOf(name)) throw new Error('Expected one Films column named ' + name + '.');
+      return index;
+    });
+    return rows.slice(start + 1).map(row => {
+      const [title, year, imdb, score, rated, url, stars, date, watched] = indices.map(i => row[i]?.trim() ?? '');
+      const sources = [];
+      if (validOrigin('imdb', imdb, Number(score)) && sourceDate(rated)) {
+        sources.push({ provider: 'imdb', id: imdb, rating: Number(score), date: sourceDate(rated) });
+      }
+      const id = url.replace(/^https:\/\/(?:www\.)?/, '').replace(/\/$/, '');
+      if (validOrigin('letterboxd', id, Number(stars)) && sourceDate(date)) {
+        sources.push({ provider: 'letterboxd', id, rating: Number(stars), date: sourceDate(watched), ratedDate: sourceDate(date) });
+      }
+      return { title, originYear: Number(year), sources };
+    });
+  }
+
+  return { candidates, configuration, csvRows, sourceDate, validOrigin, filmRatings };
 })();
 
 if (typeof module === 'object') module.exports = MediaImport;
@@ -1031,11 +1058,12 @@ const BoardModel = (() => {
     return total === null ? '' : total.toFixed(2) + '/10' + (scores.provisional ? ' · Provisional' : '');
   }
 
-  function parseMediaOrigin(source) {
+  function parseMediaOrigin(source, secondary = false) {
     if (source == null) return null;
     const { provider, id, date, rating } = source;
+    const ratingOnly = secondary && provider === 'letterboxd' && date === null && source.ratedDate != null;
     requireValue(mediaImport.validOrigin(provider, id, rating)
-      && typeof date === 'string' && mediaImport.sourceDate(date) === date,
+      && (ratingOnly || (typeof date === 'string' && mediaImport.sourceDate(date) === date)),
     'Invalid imported media source.');
     const result = { provider, id, date, rating };
     for (const field of ['ratedDate', 'reviewDate', 'loggedDate']) {
@@ -1050,7 +1078,7 @@ const BoardModel = (() => {
 
   function parseSources(pick) {
     const mediaOrigin = parseMediaOrigin(pick.mediaOrigin);
-    const secondOrigin = parseMediaOrigin(pick.secondOrigin);
+    const secondOrigin = parseMediaOrigin(pick.secondOrigin, true);
     if (secondOrigin) {
       requireValue([mediaOrigin?.provider, secondOrigin.provider].sort().join() === 'imdb,letterboxd',
         'A second source requires one IMDb and one Letterboxd record.');
@@ -1268,6 +1296,51 @@ const BoardModel = (() => {
     return added;
   }
 
+  function planFilmRatings(board, rows) {
+    requireValue(key(board.name) === 'movies', 'Choose Movies to link ratings.');
+    const identity = item => JSON.stringify([key(item.title), item.originYear]);
+    const counts = new Map();
+    const sourceKey = source => source.provider + ':' + source.id;
+    for (const row of rows) {
+      for (const id of [identity(row), ...row.sources.map(sourceKey)]) counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    const plans = [];
+    for (const row of rows) {
+      if (!row.title || !validYear(row.originYear)) continue;
+      const matches = board.picks.filter(pick => identity(pick) === identity(row));
+      if (!matches.length) continue;
+      const [pick] = matches;
+      const existing = mediaSources(pick);
+      const missing = row.sources.filter(source => !existing.some(item => item.provider === source.provider));
+      const conflict = matches.length > 1 || counts.get(identity(row)) > 1 || row.sources.some(source =>
+        counts.get(sourceKey(source)) > 1 ||
+        existing.some(item => item.provider === source.provider && item.id !== source.id) ||
+        board.picks.some(other => other !== pick && mediaSources(other).some(item => sourceKey(item) === sourceKey(source))));
+      if (conflict || !row.sources.length || (!existing.length && !missing[0]?.date)) {
+        plans.push({ title: row.title, status: 'hold' });
+      } else if (missing.length) {
+        plans.push({ title: row.title, year: row.originYear, id: pick.id, missing, status: 'attach' });
+      }
+    }
+    return plans;
+  }
+
+  function applyFilmRatings(board, plans) {
+    const updated = [];
+    for (const plan of plans) {
+      const pick = board.picks.find(item => item.id === plan.id);
+      requireValue(plan.status === 'attach' && pick && key(pick.title) === key(plan.title) &&
+        pick.originYear === plan.year && key(board.name) === 'movies', 'Preview the current Movies board again.');
+      for (const source of plan.missing) {
+        requireValue(!mediaSources(pick).some(item => item.provider === source.provider), 'Keep existing ratings.');
+        const field = pick.mediaOrigin ? 'secondOrigin' : 'mediaOrigin';
+        Object.assign(pick, parseSources({ ...pick, [field]: source }));
+      }
+      updated.push(pick.id);
+    }
+    return updated;
+  }
+
   function mediaOriginLabel(source) {
     if (!source) return '';
     const [provider, dateLabel] = {
@@ -1275,7 +1348,7 @@ const BoardModel = (() => {
     }[source.provider];
     const score = source.rating === null ? '' : ' ' + source.rating + '/' + (source.provider === 'imdb' ? '10' : '5') + ' ·';
     const missing = source.rating === null && source.provider !== 'goodreads' ? ' · no score imported ·' : '';
-    const dates = [dateLabel + ' ' + source.date];
+    const dates = source.date ? [dateLabel + ' ' + source.date] : [];
     if (source.ratedDate) dates.push('rated ' + source.ratedDate);
     if (source.reviewDate) dates.push('reviewed ' + source.reviewDate);
     if (source.loggedDate) dates.push('logged ' + source.loggedDate);
@@ -1421,6 +1494,7 @@ const BoardModel = (() => {
     colors, tiers, unranked, emptyArchive, defaultTemplate, validYear, key, parseLayout, makeBoard, makeYear, lenses, lensLabel,
     readArchive, readTemplate, writeTemplate, templateFromYear, savePick, removePick, orderedList, changeFormat,
     movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, planImportedMedia, addImportedMedia, mediaOriginLabel, mediaSources, sourceConflict,
+    planFilmRatings, applyFilmRatings,
     listHeading, makeAllTime, genresFrom, pickKey, filteredList, releaseKind, reorderSubset,
     isTripBoard, albumSections, albumMatches, tripDetails, tripsOn, mergeArchive,
   };
@@ -3694,12 +3768,21 @@ function mediaImportDialog(year, board) {
   count.setAttribute('role', 'status');
   director.addEventListener('change', filterDirectors);
   let candidates = [];
+  let selectedRatings;
   const detail = board.name.trim().toLowerCase() === 'movies'
-    ? 'Choose IMDb ratings or Letterboxd diary.csv. Letterboxd uses Watched Date. For IMDb, select titles you actually watched in ' + year.year + '.'
+    ? 'Choose IMDb ratings, Letterboxd diary.csv or a Films CSV. Films links ratings to existing cards only. For IMDb Watched, confirm you watched the movie in ' + year.year + '.'
     : provider === 'imdb'
       ? 'IMDb provides a rating date. Select only titles you watched in ' + year.year + '.'
       : 'Review books whose Date Read falls in ' + year.year + '.';
   const panel = makeDialog('Import ' + name, detail, 'Add selected', () => {
+    if (selectedRatings) {
+      const plans = selectedRatings();
+      if (!plans.length) throw new Error('Select at least one movie to link.');
+      const { result, undo } = stageImport(board, copy => model.applyFilmRatings(copy, plans));
+      dialog.close();
+      changed('Linked ratings on ' + result.length + ' movie cards. Both lists are unchanged.', 'h1', undo);
+      return;
+    }
     const chosen = candidates.filter(item => item.checkbox.checked).map(item => item.row);
     if (!chosen.length) throw new Error('Select at least one title.');
     const { result: added, undo } = stageImport(board, copy => model.addImportedMedia(copy, year.year, chosen, lens.value));
@@ -3718,12 +3801,27 @@ function mediaImportDialog(year, board) {
     director.replaceChildren(new Option('All directors', ''));
     count.textContent = '';
     candidates = [];
+    selectedRatings = null;
+    lens.disabled = false;
     results.replaceChildren();
     status.textContent = selectedFile ? 'Reading CSV…' : 'Choose a CSV file.';
     if (!selectedFile) return;
     try {
       const text = await selectedFile.text();
       if (version !== request || !dialog.contains(results)) return;
+      const films = movies && MediaImport.filmRatings(text);
+      if (films) {
+        lens.disabled = true;
+        const plans = model.planFilmRatings(board, films);
+        const ready = plans.filter(plan => plan.status === 'attach');
+        const held = plans.filter(plan => plan.status === 'hold');
+        status.textContent = ready.length + ' movies to confirm · ' + held.length +
+          ' held for review. Match title and release year. No new cards or list changes.';
+        selectedRatings = reviewChecklist(results, ready, plan =>
+          plan.title + ' (' + plan.year + ') · ' + plan.missing.map(model.mediaOriginLabel).join(' · '));
+        for (const plan of held) results.append(element('p', plan.title + ' · Check IDs, dates or duplicates.'));
+        return;
+      }
       const preview = MediaImport.candidates(text, board.name, year.year, lens.value);
       const plans = model.planImportedMedia(board, year.year, preview.rows, lens.value);
       const available = plans.filter(plan => ['new', 'link', 'attach'].includes(plan.status));

@@ -145,6 +145,42 @@ test('ambiguous movie titles and competing IDs cannot claim a saved pick', () =>
   assert.match(model.mediaOriginLabel({ ...other.mediaOrigin, rating: null }), /no score imported/);
 });
 
+const filmsHeader = 'Title,Release year,IMDb ID,IMDb / 10,IMDb date rated,Letterboxd URL,Letterboxd / 5,Letterboxd date rated,Last watched (Letterboxd)';
+const film = 'Winter Ferry,2026,tt1234567,8,2027-01-05,https://boxd.it/Boat,4.5,2026-12-14,';
+
+test('Films ratings can cross years without adding placements, creating watches or overwriting edits', () => {
+  const page = model.makeYear(2026);
+  const board = page.boards[0];
+  model.savePick(board, 2026, null, { title: 'Winter Ferry', note: 'Keep', rating: 0 }, { origin: 'A' });
+  const rows = media.filmRatings(['Report', filmsHeader, film, 'Not on this board,2026'].join('\n'));
+  const before = structuredClone(board);
+  const plan = model.planFilmRatings(board, rows);
+  assert.equal(plan.length, 1);
+  assert.deepEqual(model.applyFilmRatings(board, plan), [1]);
+  const { mediaOrigin, secondOrigin, ...rest } = board.picks[0];
+  assert.deepEqual(rest, before.picks[0]);
+  assert.deepEqual(board.lists, before.lists);
+  assert.equal(model.mediaOriginLabel(mediaOrigin), 'IMDb 8/10 · rated 2027-01-05');
+  assert.equal(model.mediaOriginLabel(secondOrigin), 'Letterboxd 4.5/5 · rated 2026-12-14');
+  assert.deepEqual(model.planFilmRatings(board, rows), []);
+  const archive = { ...model.emptyArchive(), years: [page] };
+  assert.deepEqual(model.readArchive(JSON.stringify(archive)), archive);
+  assert.throws(() => model.readArchive(JSON.stringify(archive).replace('2026-12-14', '2026-13-14')), /date/);
+});
+
+test('Films holds ambiguous matches, source collisions and repeated claims', () => {
+  const board = model.makeYear(2026).boards[0];
+  model.addImportedMedia(board, 2026, media.candidates(movieCsv, 'Movies', 2026).rows);
+  const plan = (...lines) => model.planFilmRatings(board, media.filmRatings([filmsHeader, ...lines].join('\n')));
+  assert.equal(plan(film, film)[0].status, 'hold');
+  assert.equal(plan(film.replace('tt1234567', 'tt7654321'))[0].status, 'hold');
+  assert.equal(plan(film, film.replace('Winter Ferry', 'Other'))[0].status, 'hold');
+  assert.deepEqual(plan(film.replace('2026,tt', '2025,tt')), []);
+  model.applyFilmRatings(board, plan(film));
+  assert.equal(board.picks[0].mediaOrigin.rating, 7);
+  assert.equal(board.picks[0].secondOrigin.rating, 4.5);
+});
+
 test('movie director review preserves joint credits and existing metadata on a second placement', () => {
   const csv = movieCsv.replace('Release Date', 'Release Date,Directors') + ',"Aster Gray, Sunny Pine"';
   const movie = media.candidates(csv, 'Movies', 2026).rows[0];
