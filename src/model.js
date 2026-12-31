@@ -244,7 +244,7 @@ const BoardModel = (() => {
       let targetPage = sourcePage.year === null ? archive.allTime : archive.years.find(page => page.year === sourcePage.year);
       if (!targetPage) {
         if (!sourcePage.boards.some(board => board.picks.length)) continue;
-        targetPage = { ...sourcePage, boards: [] };
+        targetPage = { year: sourcePage.year, title: sourcePage.title, intro: sourcePage.intro, boards: [] };
         if (sourcePage.year === null) archive.allTime = targetPage;
         else archive.years.push(targetPage);
       }
@@ -452,6 +452,17 @@ const BoardModel = (() => {
       if (data.schemaVersion !== 1) {
         requireValue(Array.isArray(input.boards), 'A year is missing its boards.');
         year.boards = input.boards.map(board => parseBoard(board, year.year, data.schemaVersion));
+      }
+      if (input.favoriteDays != null) {
+        const days = parseBoard(input.favoriteDays, year.year, archiveVersion);
+        requireValue(days.kind === 'experience' && days.format === 'ranked', 'Invalid Favorite Days board.');
+        distinct(days.picks, pick => pick.note, 'Duplicate favorite date.');
+        for (const pick of days.picks) {
+          requireValue(/^\d{4}-\d{2}-\d{2}$/.test(pick.note) && Number(pick.note.slice(0, 4)) === year.year &&
+            Number.isFinite(Date.parse(pick.note)) && new Date(pick.note).toISOString().startsWith(pick.note),
+          'Invalid favorite date.');
+        }
+        year.favoriteDays = days;
       }
       distinct(year.boards, board => key(board.name), 'A year has duplicate board names.');
       return year;

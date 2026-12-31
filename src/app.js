@@ -448,6 +448,7 @@ function yearHeader(year) {
   if (year.intro.trim()) copy.append(element('p', year.intro, 'year-intro'));
   const actions = element('div', undefined, 'actions');
   if (!sample && year.year !== null) {
+    actions.append(button('Favorite Days', () => favoriteDaysDialog(year), 'small'));
     const save = button('Save as template', () => saveTemplateDialog(year), 'small');
     save.disabled = !year.boards.length;
     actions.append(button('Year settings', () => yearSettingsDialog(year), 'small'), save);
@@ -466,7 +467,7 @@ function yearHeader(year) {
     }
   }
   if (sample) actions.append(button('Try deeper rankings', sampleHierarchy, 'small'));
-  if (year.boards.some(board => board.picks.length)) actions.append(button('Print yearbook', () => yearbookDialog(year), 'small'));
+  if (year.favoriteDays?.picks.length || year.boards.some(board => board.picks.length)) actions.append(button('Print yearbook', () => yearbookDialog(year), 'small'));
   actions.append(button('Share ballot', () => shareBallotDialog(year), 'small'), button('Export Markdown', () => {
     const panel = makeDialog('Export Markdown',
       'This file can include your notes, scores, trip dates, and companion names. Review the downloaded file before sharing it.',

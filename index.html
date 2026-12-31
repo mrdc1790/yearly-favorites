@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-lE4WV3khGbjsyqpZj8xPp2Z/o3e6kD3rdisiCdJ90tM=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-mebr6FK2mtgfIiZxzqueNEgjuH/pCPbJP9fGGvy9p08=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-b/wOgf38hro9JJFKUlWhY9qWAi6q1dop0pALIBCh2zo=' 'sha256-ivYSmxOav/gcug0QHmvFJMdzNY+05p2yiTT3ktGJnaU='; style-src 'sha256-YVeBo6XM/6DQXWt2GnFLfU6Xt8c2HpBG65HdUfUWF0k='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-aZsAUwAE0HWN4qQhsUh0myMfjNBya6GyX+tUzWl/Da4=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-mebr6FK2mtgfIiZxzqueNEgjuH/pCPbJP9fGGvy9p08=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-4VaenJIUJPr7KRoE4E8NgUWkIYeQBptRTo7dCuEQQoU=' 'sha256-+MiCkSHIWVDnYTXEaUawzfLnJaUyjMkbPwH7LISEvBc=' 'sha256-EnvhToKHut3+mswrfchcUYIh8w+olwamZQO+wildy7s='; style-src 'sha256-YAQKNCMoalKHCDskbJcRqrRp4lkgz36dOTVoEW1NCBE='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -476,6 +476,23 @@ dialog.presenting::backdrop { background: #13111c; }
 }
 
 .yearbook-image { display: block; width: 100%; height: auto; margin: 0 auto .65rem; border-radius: .5rem; }
+
+.days-calendar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+}
+.days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.days-grid button.small {
+  padding: .45rem 0;
+  font-size: .8rem;
+}
+.days-grid button[aria-label*="memory"] { text-decoration: underline; }
+.days-grid button[aria-label*="nominated"] { font-weight: 800; }
 </style>
 </head>
 <body>
@@ -961,7 +978,7 @@ const BoardModel = (() => {
       let targetPage = sourcePage.year === null ? archive.allTime : archive.years.find(page => page.year === sourcePage.year);
       if (!targetPage) {
         if (!sourcePage.boards.some(board => board.picks.length)) continue;
-        targetPage = { ...sourcePage, boards: [] };
+        targetPage = { year: sourcePage.year, title: sourcePage.title, intro: sourcePage.intro, boards: [] };
         if (sourcePage.year === null) archive.allTime = targetPage;
         else archive.years.push(targetPage);
       }
@@ -1169,6 +1186,17 @@ const BoardModel = (() => {
       if (data.schemaVersion !== 1) {
         requireValue(Array.isArray(input.boards), 'A year is missing its boards.');
         year.boards = input.boards.map(board => parseBoard(board, year.year, data.schemaVersion));
+      }
+      if (input.favoriteDays != null) {
+        const days = parseBoard(input.favoriteDays, year.year, archiveVersion);
+        requireValue(days.kind === 'experience' && days.format === 'ranked', 'Invalid Favorite Days board.');
+        distinct(days.picks, pick => pick.note, 'Duplicate favorite date.');
+        for (const pick of days.picks) {
+          requireValue(/^\d{4}-\d{2}-\d{2}$/.test(pick.note) && Number(pick.note.slice(0, 4)) === year.year &&
+            Number.isFinite(Date.parse(pick.note)) && new Date(pick.note).toISOString().startsWith(pick.note),
+          'Invalid favorite date.');
+        }
+        year.favoriteDays = days;
       }
       distinct(year.boards, board => key(board.name), 'A year has duplicate board names.');
       return year;
@@ -2722,6 +2750,7 @@ function yearHeader(year) {
   if (year.intro.trim()) copy.append(element('p', year.intro, 'year-intro'));
   const actions = element('div', undefined, 'actions');
   if (!sample && year.year !== null) {
+    actions.append(button('Favorite Days', () => favoriteDaysDialog(year), 'small'));
     const save = button('Save as template', () => saveTemplateDialog(year), 'small');
     save.disabled = !year.boards.length;
     actions.append(button('Year settings', () => yearSettingsDialog(year), 'small'), save);
@@ -2740,7 +2769,7 @@ function yearHeader(year) {
     }
   }
   if (sample) actions.append(button('Try deeper rankings', sampleHierarchy, 'small'));
-  if (year.boards.some(board => board.picks.length)) actions.append(button('Print yearbook', () => yearbookDialog(year), 'small'));
+  if (year.favoriteDays?.picks.length || year.boards.some(board => board.picks.length)) actions.append(button('Print yearbook', () => yearbookDialog(year), 'small'));
   actions.append(button('Share ballot', () => shareBallotDialog(year), 'small'), button('Export Markdown', () => {
     const panel = makeDialog('Export Markdown',
       'This file can include your notes, scores, trip dates, and companion names. Review the downloaded file before sharing it.',
@@ -4088,6 +4117,170 @@ render();
 <script>
 'use strict';
 
+// The history provider owns the journal. Keep only date membership in the calendar.
+function calendarMonths(year, dates) {
+  if (!Number.isInteger(year) || year < 1900 || year > 9999) throw new RangeError('Invalid year');
+  const history = new Set(dates);
+  return Array.from({ length: 12 }, (_, month) => {
+    const first = new Date(Date.UTC(year, month, 1));
+    const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const days = Array.from({ length }, (_, index) => {
+      const date = new Date(Date.UTC(year, month, index + 1)).toISOString().slice(0, 10);
+      return { date, hasHistory: history.has(date) };
+    });
+    return { offset: first.getUTCDay(), days };
+  });
+}
+
+function createDaysBoard(model) {
+  return model.makeBoard({ name: 'Favorite Days', kind: 'experience', format: 'ranked', color: 'gold' });
+}
+
+function nominateDay(model, board, year, date, title) {
+  const valid = calendarMonths(year, []).some(month => month.days.some(day => day.date === date));
+  if (!valid) throw new RangeError('Choose a date in this year.');
+  const existing = board.picks.find(pick => pick.note === date);
+  return model.savePick(board, year, existing?.id, { title, note: date }, { experienced: model.tiers[0] });
+}
+
+// Only a private preview may resolve date references. Sharing requires a separate
+// affirmative selection and projects titles alone, even for approved entries.
+function dayChapter(model, board, approved = new Set()) {
+  const picks = new Map(board.picks.map(pick => [pick.id, pick]));
+  return model.orderedList(board, 'experienced')
+    .filter(entry => entry.tier !== model.unranked && approved.has(entry.id))
+    .map(entry => picks.get(entry.id).title);
+}
+
+if (typeof module === 'object') module.exports = { historyTitles, calendarMonths, createDaysBoard, nominateDay, dayChapter };
+
+function historyTitles(data, year) {
+  if (!Array.isArray(data?.experiences)) throw new Error('Choose a Journal Companion JSON export.');
+  const dates = new Set(calendarMonths(year, []).flatMap(month => month.days.map(day => day.date)));
+  const titles = new Map();
+  for (const entry of data.experiences) {
+    if (typeof entry?.title !== 'string') continue;
+    const date = entry.title.slice(0, 10);
+    if (!dates.has(date) || /\d/.test(entry.title.charAt(10))) continue;
+    if (!titles.has(date)) titles.set(date, []);
+    titles.get(date).push(entry.title);
+  }
+  return titles;
+}
+
+function favoriteDaysDialog(page) {
+  const board = page.favoriteDays ?? createDaysBoard(model);
+  const panel = makeDialog(page.year + ' · Favorite Days',
+    'Choose any day. Optionally open a private Journal Companion JSON file with YYYY-MM-DD titles. Highlighted memories last until you close this window.');
+  const file = input('file', '', { accept: '.json' });
+  const status = element('p', 'Sunday first · ● memory · ★ nominated', 'form-help');
+  status.setAttribute('role', 'status');
+  const calendar = element('div', undefined, 'days-calendar');
+  const ranking = element('div');
+  const editor = element('div');
+  const picks = new Map(board.picks.map(pick => [pick.note, pick]));
+  let history = new Map();
+  let selected;
+  file.addEventListener('change', async () => {
+    const source = file.files[0];
+    if (!source) return;
+    try {
+      const titles = historyTitles(JSON.parse(await source.text()), page.year);
+      if (!dialog.open || !file.isConnected || file.files[0] !== source) return;
+      history = titles;
+      panel.error.textContent = titles.size ? '' : 'No dated titles found for this year.';
+      draw();
+      if (selected) edit(selected);
+    } catch {
+      panel.error.textContent = 'Could not read this file. Choose a Journal Companion JSON export.';
+    }
+  });
+
+  function save() {
+    page.favoriteDays = board;
+    picks.clear();
+    for (const pick of board.picks) picks.set(pick.note, pick);
+    changed('Favorite Days updated.');
+    draw();
+  }
+
+  function edit(date) {
+    selected = date;
+    const pick = picks.get(date);
+    const title = input('text', pick?.title ?? '');
+    editor.replaceChildren(element('h3', date));
+    for (const memory of history.get(date) ?? []) editor.append(element('p', memory));
+    editor.append(field('Your title', title), button(pick ? 'Save title' : 'Nominate day', () => {
+      if (!title.value.trim()) {
+        panel.error.textContent = 'Enter a title for the day.';
+        return;
+      }
+      nominateDay(model, board, page.year, date, title.value);
+      panel.error.textContent = '';
+      save();
+      edit(date);
+    }, 'primary'));
+    if (pick) editor.append(button('Remove nomination', () => {
+      model.removePick(board, pick.id);
+      save();
+      edit(date);
+    }, 'quiet'));
+    title.focus();
+  }
+
+  function draw() {
+    ranking.replaceChildren(element('h3', 'Private yearbook · Favorite Days'));
+    const order = model.orderedList(board, 'experienced');
+    if (!order.length) ranking.append(element('p', 'Choose a date below to nominate it.'));
+    order.forEach(({ id }, index) => {
+      const pick = board.picks.find(item => item.id === id);
+      const row = element('div', undefined, 'actions');
+      row.append(button((index + 1) + '. ' + pick.title + ' · ' + pick.note, () => edit(pick.note), 'quiet'));
+      for (const step of [-1, 1]) {
+        if (!order[index + step]) continue;
+        const label = step < 0 ? 'Up' : 'Down';
+        row.append(button(label, () => {
+          const target = order[index + (step < 0 ? -1 : 2)];
+          model.movePick(board, 'experienced', id, target?.id ?? null, model.tiers[0]);
+          save();
+          ranking.querySelectorAll('.actions')[index + step].querySelector('button').focus();
+        }, 'small', label + ' · ' + pick.title));
+      }
+      ranking.append(row);
+    });
+    calendar.replaceChildren();
+    for (const month of calendarMonths(page.year, history.keys())) {
+      const section = element('section');
+      const name = new Date(month.days[0].date).toLocaleString('en', { month: 'long', timeZone: 'UTC' });
+      section.append(element('h3', name));
+      const grid = element('div', undefined, 'days-grid');
+      for (let i = 0; i < month.offset; i++) grid.append(element('span'));
+      for (const { date, hasHistory } of month.days) {
+        const mark = picks.has(date) ? '★' : hasHistory ? '●' : '';
+        const day = button(Number(date.slice(-2)) + mark, () => edit(date), 'small',
+          date + (hasHistory ? ' memory' : '') + (picks.has(date) ? ' nominated' : ''));
+        grid.append(day);
+      }
+
+      section.append(grid);
+      calendar.append(section);
+    }
+  }
+  panel.body.append(field('Open private history', file), ranking, editor, status, calendar);
+  panel.footer.append(button('Done', () => dialog.close()));
+  draw();
+  dialog.addEventListener('close', () => {
+    history.clear();
+    calendar.replaceChildren();
+    editor.replaceChildren();
+    file.value = '';
+  }, { once: true });
+  panel.open();
+}
+</script>
+<script>
+'use strict';
+
 function reviewChecklist(container, rows, labelOf, selectable = () => true) {
   const checks = [];
   const list = element('div', undefined, 'media-review');
@@ -4829,6 +5022,19 @@ function yearbookDialog(page) {
     options.append(field(label, check));
     return { list, label, check };
   });
+  if (page.favoriteDays?.picks.length) {
+    const days = page.favoriteDays;
+    const approvals = new Set();
+    options.append(element('legend', 'Favorite Days · approve individual titles for this print only'));
+    for (const { id } of model.orderedList(days, 'experienced')) {
+      const pick = days.picks.find(item => item.id === id);
+      const check = input('checkbox', '', { checked: false });
+      check.addEventListener('change', () => check.checked ? approvals.add(id) : approvals.delete(id));
+      options.append(field(pick.title, check));
+    }
+    const list = { get entries() { return dayChapter(model, days, approvals).map(title => ({ title })); } };
+    choices.push({ list, label: 'Favorite Days', check: { get checked() { return approvals.size > 0; } } });
+  }
   const print = button('Print or save PDF', () => {
     document.querySelector('.print-yearbook')?.remove();
     const copy = preview.cloneNode(true);

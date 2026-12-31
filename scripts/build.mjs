@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const standalone = new URL('../index.html', import.meta.url);
 const styles = '\n' + read('../src/board.css');
-const scripts = ['media-import', 'model', 'sheet-import', 'ranking', 'sample', 'category-views', 'app', 'workflows']
+const scripts = ['media-import', 'model', 'sheet-import', 'ranking', 'sample', 'category-views', 'app', 'favorite-days', 'workflows']
   .map(name => '\n' + read(`../src/${name}.js`));
 const hash = content => `'sha256-${createHash('sha256').update(content).digest('base64')}'`;
 const policy = [

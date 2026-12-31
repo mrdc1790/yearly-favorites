@@ -741,6 +741,19 @@ function yearbookDialog(page) {
     options.append(field(label, check));
     return { list, label, check };
   });
+  if (page.favoriteDays?.picks.length) {
+    const days = page.favoriteDays;
+    const approvals = new Set();
+    options.append(element('legend', 'Favorite Days · approve individual titles for this print only'));
+    for (const { id } of model.orderedList(days, 'experienced')) {
+      const pick = days.picks.find(item => item.id === id);
+      const check = input('checkbox', '', { checked: false });
+      check.addEventListener('change', () => check.checked ? approvals.add(id) : approvals.delete(id));
+      options.append(field(pick.title, check));
+    }
+    const list = { get entries() { return dayChapter(model, days, approvals).map(title => ({ title })); } };
+    choices.push({ list, label: 'Favorite Days', check: { get checked() { return approvals.size > 0; } } });
+  }
   const print = button('Print or save PDF', () => {
     document.querySelector('.print-yearbook')?.remove();
     const copy = preview.cloneNode(true);

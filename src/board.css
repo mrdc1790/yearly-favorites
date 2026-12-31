@@ -442,3 +442,20 @@ dialog.presenting::backdrop { background: #13111c; }
 }
 
 .yearbook-image { display: block; width: 100%; height: auto; margin: 0 auto .65rem; border-radius: .5rem; }
+
+.days-calendar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+}
+.days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.days-grid button.small {
+  padding: .45rem 0;
+  font-size: .8rem;
+}
+.days-grid button[aria-label*="memory"] { text-decoration: underline; }
+.days-grid button[aria-label*="nominated"] { font-weight: 800; }

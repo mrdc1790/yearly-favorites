@@ -20,7 +20,7 @@ test('the offline HTML bundles only the scripts and style approved by its conten
   assert.deepEqual(directives.get('default-src'), ["'none'"]);
   assert.deepEqual(directives.get('form-action'), ["'none'"]);
   assert.deepEqual(directives.get('base-uri'), ["'none'"]);
-  for (const [tag, directive, expectedCount] of [['script', 'script-src', 8], ['style', 'style-src', 1]]) {
+  for (const [tag, directive, expectedCount] of [['script', 'script-src', 9], ['style', 'style-src', 1]]) {
     const blocks = [...html.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))];
     assert.equal(blocks.length, expectedCount);
     assert.deepEqual(directives.get(directive), blocks.map(([, content]) =>
