@@ -42,9 +42,15 @@ function historyTitles(data, year) {
   const dates = new Set(calendarMonths(year, []).flatMap(month => month.days.map(day => day.date)));
   const titles = new Map();
   for (const entry of data.experiences) {
-    if (typeof entry?.title !== 'string') continue;
-    const date = entry.title.slice(0, 10);
-    if (!dates.has(date) || /\d/.test(entry.title.charAt(10))) continue;
+    if (typeof entry?.title !== 'string' || !entry.title.trim()) continue;
+    // The export's chronology is sortDate in milliseconds, not creation time.
+    let date = entry.title.slice(0, 10);
+    if (entry.sortDate != null) {
+      if (!Number.isSafeInteger(entry.sortDate) || Math.abs(entry.sortDate) < 1e11 ||
+          Math.abs(entry.sortDate) > 8.64e15) continue;
+      date = new Date(entry.sortDate).toISOString().slice(0, 10);
+    } else if (/\d/.test(entry.title.charAt(10))) continue;
+    if (!dates.has(date)) continue;
     if (!titles.has(date)) titles.set(date, []);
     titles.get(date).push(entry.title);
   }
@@ -54,7 +60,7 @@ function historyTitles(data, year) {
 function favoriteDaysDialog(page) {
   const board = page.favoriteDays ?? createDaysBoard(model);
   const panel = makeDialog(page.year + ' · Favorite Days',
-    'Choose any day. Optionally open a private Journal Companion JSON file with YYYY-MM-DD titles. Highlighted memories last until you close this window.');
+    'Choose a day or open private journal JSON. Dates use the export’s sort time in UTC. Check late nights before nominating. Closing clears the history.');
   const file = input('file', '', { accept: '.json' });
   const status = element('p', 'Sunday first · ● memory · ★ nominated', 'form-help');
   status.setAttribute('role', 'status');
@@ -66,6 +72,32 @@ function favoriteDaysDialog(page) {
   const picks = new Map(board.picks.map(pick => [pick.note, pick]));
   let history = new Map();
   let selected;
+  let previous;
+  const search = input('search', '', { autocomplete: 'off', placeholder: 'Word or date' });
+  const results = select([], '');
+  const browse = element('div', undefined, 'form-grid');
+  browse.append(field('Find a memory', search), field('Matching days', results));
+  browse.hidden = true;
+  function filterDates() {
+    const term = search.value.trim().toLowerCase();
+    const matches = [...history.keys()].sort().filter(date =>
+      date.includes(term) || history.get(date).some(title => title.toLowerCase().includes(term)));
+    results.replaceChildren(new Option(matches.length + ' days', ''),
+      ...matches.map(date => new Option(date, date)));
+    results.disabled = !matches.length;
+  }
+  search.addEventListener('input', filterDates);
+  search.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      if (results.options.length === 2) edit(results.options[1].value);
+      else if (!results.disabled) results.focus();
+    }
+  });
+  results.addEventListener('change', () => {
+    if (results.value) edit(results.value);
+    results.value = '';
+  });
   function showMemories() {
     memories.replaceChildren();
     for (const memory of history.get(selected) ?? []) memories.append(element('p', memory));
@@ -73,6 +105,9 @@ function favoriteDaysDialog(page) {
   file.addEventListener('change', async () => {
     const source = file.files[0];
     history.clear();
+    browse.hidden = true;
+    search.value = '';
+    results.replaceChildren();
     showMemories();
     draw();
     panel.error.textContent = '';
@@ -83,6 +118,8 @@ function favoriteDaysDialog(page) {
       if (!current()) return;
       const titles = historyTitles(JSON.parse(text), page.year);
       history = titles;
+      browse.hidden = !history.size;
+      filterDates();
       panel.error.textContent = titles.size ? '' : 'No dated titles found for this year.';
       draw();
       showMemories();
@@ -91,6 +128,10 @@ function favoriteDaysDialog(page) {
       panel.error.textContent = 'Could not read this file. Choose a Journal Companion JSON export.';
     }
   });
+
+  function remember() {
+    previous = JSON.stringify(board);
+  }
 
   function save() {
     page.favoriteDays = board;
@@ -111,6 +152,7 @@ function favoriteDaysDialog(page) {
         panel.error.textContent = 'Enter a title for the day.';
         return;
       }
+      remember();
       nominateDay(model, board, page.year, date, title.value);
       panel.error.textContent = '';
       save();
@@ -124,6 +166,7 @@ function favoriteDaysDialog(page) {
     });
     editor.append(field('Your title', title), commit);
     if (pick) editor.append(button('Remove nomination', () => {
+      remember();
       model.removePick(board, pick.id);
       save();
       edit(date);
@@ -134,6 +177,14 @@ function favoriteDaysDialog(page) {
   function draw() {
     ranking.replaceChildren(element('h3', 'Private yearbook · Favorite Days'));
     const order = model.orderedList(board, 'experienced');
+    if (previous) ranking.append(button('Undo day change', () => {
+      Object.assign(board, JSON.parse(previous));
+      previous = null;
+      save();
+      if (selected) edit(selected);
+      else ranking.querySelector('button')?.focus();
+    }, 'small'));
+    if (order.length > 1) ranking.append(button('Compare days', () => compare(order), 'small'));
     if (!order.length) ranking.append(element('p', 'Choose a date below to nominate it.'));
     order.forEach(({ id }, index) => {
       const pick = board.picks.find(item => item.id === id);
@@ -144,6 +195,7 @@ function favoriteDaysDialog(page) {
         const label = step < 0 ? 'Up' : 'Down';
         row.append(button(label, () => {
           const target = order[index + (step < 0 ? -1 : 2)];
+          remember();
           model.movePick(board, 'experienced', id, target?.id ?? null, model.tiers[0]);
           save();
           ranking.querySelectorAll('.actions')[index + step].querySelector('button').focus();
@@ -169,11 +221,44 @@ function favoriteDaysDialog(page) {
       calendar.append(section);
     }
   }
-  panel.body.append(field('Open private history', file), ranking, editor, status, calendar);
+  function compare(order) {
+    const ids = order.map(row => row.id);
+    const labels = new Map(board.picks.map(pick => [pick.id, pick.title + ' · ' + pick.note]));
+    const game = Ranking.neighborReview(ids);
+    function review() {
+      ranking.replaceChildren(element('h3', game.pair ? 'Which day comes first?' : 'Review the order'));
+      const choices = element('div', undefined, 'faceoff');
+      ranking.append(choices);
+      game.pair?.forEach((id, index) => choices.append(button(labels.get(id), () => {
+        game.decide(index === 1);
+        review();
+      }, 'faceoff-choice')));
+      const preview = element('ol');
+      for (const id of game.result()) preview.append(element('li', labels.get(id)));
+      const apply = button('Apply day order', () => {
+        remember();
+        model.reorderSubset(board, 'experienced', ids, game.result());
+        save();
+        ranking.querySelector('button').focus();
+      }, 'primary');
+      apply.disabled = game.result().every((id, i) => id === ids[i]);
+      const undo = button('Undo choice', () => { game.undo(); review(); }, 'small');
+      undo.disabled = !game.canUndo;
+      ranking.append(apply, undo, button('Cancel comparison', () => {
+        draw();
+        ranking.querySelector('button').focus();
+      }, 'small'), preview);
+      ranking.querySelector('button:enabled').focus();
+    }
+    review();
+  }
+  panel.body.append(field('Open private history', file), browse, ranking, editor, status, calendar);
   panel.footer.append(button('Done', () => dialog.close()));
   draw();
   dialog.addEventListener('close', () => {
     history.clear();
+    search.value = '';
+    results.replaceChildren();
     memories.replaceChildren();
     calendar.replaceChildren();
     editor.replaceChildren();

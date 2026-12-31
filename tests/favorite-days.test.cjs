@@ -3,6 +3,20 @@ const assert = require('node:assert/strict');
 const model = require('../src/model.js');
 const { calendarMonths, createDaysBoard, nominateDay, dayChapter } = require('../src/favorite-days.js');
 
+test('journal lookup uses UTC sort milliseconds and keeps multiple titles per day', () => {
+  const { historyTitles } = require('../src/favorite-days.js');
+  const sortDate = Date.UTC(2027, 0, 1, 0, 5);
+  const source = { experiences: [
+    { sortDate, title: 'Late night', creationDate: Date.UTC(2026, 11, 31), text: 'Excluded' },
+    { sortDate, title: 'Fireworks' },
+    { sortDate: sortDate / 1000, title: '2027-01-02 Seconds' },
+    { sortDate: 'invalid', title: '2027-01-03 Invalid' },
+    { sortDate, title: ' ' },
+  ] };
+  assert.deepEqual([...historyTitles(source, 2027)], [['2027-01-01', ['Late night', 'Fireworks']]]);
+  assert.equal(historyTitles(source, 2026).size, 0);
+});
+
 test('civil dates retain leap days and ignore unrelated history', () => {
   const months = calendarMonths(2024, ['2024-02-29', '2023-02-28', '2024-02-29']);
   assert.equal(months[0].offset, 1);

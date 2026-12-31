@@ -342,6 +342,29 @@ async function checkFavoriteDays(page, tap, draft) {
   await title.fill('Hidden day');
   await tap('Nominate day');
   await tap('Up · Hidden day');
+  await tap('Compare days');
+  await tap('First snow · 2027-01-02');
+  await tap('Undo choice');
+  await tap('First snow · 2027-01-02');
+  await tap('Apply day order');
+  const dayOrder = async () => model.readArchive(await draft()).years[0].favoriteDays.lists.experienced.map(row => row.id);
+  assert.deepEqual(await dayOrder(), [1, 2]);
+  await tap('Undo day change');
+  assert.deepEqual(await dayOrder(), [2, 1]);
+  await file.setInputFiles({ name: 'memory.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ experiences: [
+      { title: 'Unpublished fireworks', sortDate: Date.UTC(2027, 0, 2) },
+      { title: 'Another memory', sortDate: Date.UTC(2027, 5, 1) },
+    ] })) });
+  const search = page.getByLabel('Find a memory');
+  await search.fill('FIREWORKS');
+  await search.press('Enter');
+  assert.equal(await title.inputValue(), 'First snow');
+  assert.match(await dialog.innerText(), /Unpublished fireworks/);
+  await tap('Remove nomination');
+  assert.deepEqual(await dayOrder(), [2]);
+  await tap('Undo day change');
+  assert.deepEqual(await dayOrder(), [2, 1]);
   await file.setInputFiles(history('Unpublished'));
   await tap('2027-01-02 memory nominated');
   await tap('Done');
