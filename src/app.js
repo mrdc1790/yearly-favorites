@@ -318,7 +318,7 @@ function mergeBackup(file, text) {
       leaveSample();
       archive = preview.archive;
       selectNewestYear();
-      changed('Merged ' + preview.added + ' cards and updated links on ' + preview.linked + '.', 'h1');
+      changed('Merged ' + preview.added + ' cards and updated metadata on ' + preview.linked + '.', 'h1');
     });
   const submit = panel.footer.querySelector('[type=submit]');
   function refresh() {
@@ -340,7 +340,7 @@ function mergeBackup(file, text) {
       const result = model.mergeArchive(archive, incomingPart);
       summary.textContent = selected.size + (selected.size === 1 ? ' board selected · ' : ' boards selected · ') +
         result.added + (result.added === 1 ? ' new card · ' : ' new cards · ') + result.linked +
-        ' new links · ' + result.existing + ' already present · ' + result.skipped + ' skipped.';
+        ' metadata updates · ' + result.existing + ' already present · ' + result.skipped + ' skipped.';
       if (result.conflicts.length) {
         const list = element('ul', undefined, 'backup-summary');
         for (const { year, board, title, reason } of result.conflicts) {
@@ -348,7 +348,7 @@ function mergeBackup(file, text) {
         }
         review.append(element('strong', 'Skipped for review (' + result.conflicts.length + ')'), list);
       }
-      if (result.linked) review.append(element('p', 'Spotify links will be added to matching cards. Existing notes, genres and rankings stay in place.'));
+      if (result.linked) review.append(element('p', 'Matching cards can gain Spotify links and missing runtimes for identical Spotify album IDs. Existing notes, genres and rankings stay in place.'));
       if (result.added || result.linked) {
         preview = result;
         submit.disabled = false;
@@ -753,9 +753,9 @@ function rankingList(year, board, lens, placements, tier, picks, filtered) {
   if (!tier && !placements.length) {
     list.append(element('li', filtered ? 'No picks match these filters.' : 'No picks yet.', 'empty-lane'));
   }
-  if (!sample && !filtered) {
+  if (!sample && (!filtered || (!tier && placements.length > 1))) {
     list.dataset.editable = '';
-    enableDrop(list, board, lens, tier, placements);
+    enableDrop(list, board, lens, tier, placements, filtered);
   }
   return list;
 }
@@ -772,7 +772,7 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
     element('span', tier === model.unranked ? '–' : tier ? '◆' : rank, 'rank-tile');
   if (positionControl) tile.setAttribute('aria-haspopup', 'dialog');
   else tile.setAttribute('aria-hidden', 'true');
-  if (!sample && !filtered) enableDrag(tile, card, board, lens, pick.id);
+  if (!sample && (!filtered || positionControl)) enableDrag(tile, card, board, lens, pick.id);
   if (positionControl) tile.title = tile.draggable ? 'Click to enter a position, or drag to move' : 'Click to enter a position';
   const content = sample ? element('div', undefined, 'pick-content') :
     button(undefined, () => pickDialog(year, board, lens, pick), 'pick-content', `Edit ${title}`);
@@ -790,6 +790,10 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
     content.append(note);
   }
   const tags = element('span', undefined, 'card-meta');
+  if (model.key(board.name) === 'albums') {
+    const kind = model.releaseKind(pick);
+    tags.append(element('span', { album: 'Album', ep: 'EP' }[kind] || 'Runtime needed', 'badge'));
+  }
   const rating = model.tvScoreLabel(pick.tvScores);
   if (rating) tags.append(element('span', rating, 'badge both'));
   if (pick.rating != null) tags.append(element('span', `${pick.rating}/10`, 'badge both'));
@@ -920,7 +924,7 @@ function enableDrag(handle, card, board, lens, id) {
   });
 }
 
-function enableDrop(list, board, lens, tier, placements) {
+function enableDrop(list, board, lens, tier, placements, filtered) {
   const sameList = () => drag?.board === board && drag.lens === lens;
   const hit = event => {
     const card = event.target.closest('.pick-card');
@@ -950,6 +954,16 @@ function enableDrop(list, board, lens, tier, placements) {
     clearDrop();
     drag = null;
     list.querySelector('[data-dragging]')?.removeAttribute('data-dragging');
+    if (filtered) {
+      const ids = placements.map(item => item.id);
+      if (id === before || !ids.includes(id)) return;
+      const order = ids.filter(item => item !== id);
+      order.splice(before === null ? order.length : order.indexOf(before), 0, id);
+      if (order.every((item, index) => item === ids[index])) return;
+      editRanking(board, lens, () => model.reorderSubset(board, lens, ids, order));
+      finishMove(lens, id);
+      return;
+    }
     moveCard(board, lens, id, before, tier);
   });
 }

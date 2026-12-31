@@ -111,6 +111,7 @@ const BoardModel = (() => {
   const albumSections = [
     ['Hip-Hop', /\b(?:hip[ -]?hop|rap|trap|drill|boom bap|grime)\b/i],
     ['Electronic', /\b(?:electronic|edm|house|techno|trance|dubstep|dnb|drum (?:and|&) bass|garage|breakbeat|ambient|bass music|idm)\b/i],
+    ['Other', /^other(?: genres)?$/i],
     ['Rock', /\b(?:rock|metal|punk|grunge)\b/i],
     ['Pop', /\bpop\b/i],
     ['R&B / Soul', /\b(?:r\s*&\s*b|rnb|soul|funk)\b/i],
@@ -119,6 +120,8 @@ const BoardModel = (() => {
 
   function albumMatches(pick, section) {
     if (!section) return true;
+    if (section === 'Other' && pick.spotify?.playlists?.some(list =>
+      / - Fav Albums - Other Genres$/i.test(list.name))) return true;
     if (section === 'Untagged') return !pick.genres?.length;
     return pick.genres?.some(genre => albumSections.find(([label]) => label === section)?.[1].test(genre) ||
       key(genre) === key(section)) ?? false;
@@ -272,7 +275,11 @@ const BoardModel = (() => {
                 album: duplicate.spotify?.album || pick.spotify.album,
                 playlists: [...pick.spotify.playlists, ...(duplicate.spotify?.playlists ?? [])],
               } }).spotify;
-              if (JSON.stringify(merged) !== JSON.stringify(duplicate.spotify)) {
+              const addRuntime = key(target.name) === 'albums' && pick.spotify.album &&
+                pick.spotify.album === duplicate.spotify?.album &&
+                duplicate.runtimeMinutes == null && pick.runtimeMinutes != null;
+              if (addRuntime) duplicate.runtimeMinutes = pick.runtimeMinutes;
+              if (addRuntime || JSON.stringify(merged) !== JSON.stringify(duplicate.spotify)) {
                 duplicate.spotify = merged;
                 counts.linked++;
                 continue;
@@ -673,7 +680,7 @@ const BoardModel = (() => {
     colors, tiers, unranked, emptyArchive, defaultTemplate, validYear, key, parseLayout, makeBoard, makeYear, lenses, lensLabel,
     readArchive, readTemplate, writeTemplate, templateFromYear, savePick, removePick, orderedList, changeFormat,
     movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, planImportedMedia, addImportedMedia, mediaOriginLabel,
-    listHeading, makeAllTime, genresFrom, pickKey, filteredList, reorderSubset,
+    listHeading, makeAllTime, genresFrom, pickKey, filteredList, releaseKind, reorderSubset,
     isTripBoard, albumSections, albumMatches, tripDetails, tripsOn, mergeArchive,
   };
 })();

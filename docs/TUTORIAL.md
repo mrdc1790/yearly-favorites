@@ -34,7 +34,7 @@ After **Import**, **Import CSV** or **Paste a list**, choose **Undo import** on 
 
 1. Open your regular yearbook and choose **Merge cards**.
 2. Select the trial or backup JSON. Choose the boards by year or All-time and review the counts. Use **Select all** for a complete merge. New pages carry over their title and introduction. **Download current backup** keeps a copy before you submit. Matching cards keep the details already in your archive. New cards go after existing cards in the same list or tier. Boards with a conflicting list type are skipped.
-3. Choose **Merge cards** in the preview, then **Download backup** to keep the combined archive. Use **Open backup** when you want to restore or replace the entire archive instead. A merge can fill in Spotify links on a matching card while keeping the card's ranking and edits.
+3. Choose **Merge cards** in the preview, then **Download backup** to keep the combined archive. Use **Open backup** when you want to restore or replace the entire archive instead. To refresh albums in a newer draft, save a backup first. Select only Albums for the intended year. A merge fills missing runtimes for identical Spotify album IDs and can add Spotify links. Check the new picks before merging. Existing order, runtime values and manual release types win.
 
 If **Skipped for review** appears, check the year, board and title shown for each
 card. A single source ID with conflicting years or several possible matches
@@ -103,7 +103,7 @@ ballots**. If the file exceeds 4 MB, share smaller groups of lists.
 
 Search picks by title, credit or context. Search combines with Unranked only and other filters. Clear the search box to restore the full filtered view.
 
-- Use the arrow buttons or drag the rank tiles to reorder a list. On a ranked list, select a rank number to move the pick directly to a position. With filters on, the position is among matching picks and other picks keep their slots. **Face-off** asks you to choose between pairs and lets you review the new order before applying it. Use **Board settings** to switch to S–D tiers.
+- Use the arrow buttons or drag the rank tiles to reorder a list. On a ranked list, select a rank number to move the pick directly to a position. With filters on, drag a ranked tile within its list or click its number. The position is among matching picks and other picks keep their slots. **Face-off** asks you to choose between pairs and lets you review the new order before applying it. Use **Board settings** to switch to S–D tiers.
 - On a pick, expand **Ranking inside this card** to add a named list such as Seasons or Tracks. Open the saved list and choose **Reorder entries** to move titles with the arrow buttons. On desktop you can also drag a title onto the row whose position you want. The other entries shift to make room. Choose **Save order** to apply the changes. The card keeps its place in the main ranking.
 - Use **All-time favorites → From my years** on a matching board to copy selected picks. Their all-time order is independent of their yearly placements.
 - Use **Save as template** to keep a year’s layout. From **Templates**, download or import an app template, or start a year using a saved layout. The [blank Markdown template](../templates/year.md) can be edited in any text editor.
@@ -132,6 +132,8 @@ Choose **Countdown** on a ranked list with at least two visible ranked picks. Fi
 ## Plan from your rankings
 
 On **Live sets**, choose **Plan a split** and select two sets. Enter their times, when to leave the first and how long the walk takes. Each festival night runs from noon to the following morning. Try another pair to compare alternatives.
+
+On **Albums**, **Hip-Hop / Rap** includes Rap tags. **Other** includes explicit Other or Other Genres tags and picks linked to a playlist ending in " - Fav Albums - Other Genres". A pick can also appear in its specific genre or Untagged. Dragging changes the matching slots in the active annual list. All albums reflects those moves. Download a backup to keep the order and runtime values.
 
 On **Movies**, edit cards to add runtime in minutes and optional genres. **Double feature** subtracts your opener and break from the total. It suggests the highest ranked fitting movie in each group and lists missing runtimes separately.
 

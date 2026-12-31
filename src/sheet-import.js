@@ -111,7 +111,10 @@ const SheetImport = (() => {
         ['credit', 'album artist name(s)', 'album artist', 'artist name(s)', 'artist(s)', 'artist', 'author', 'director']);
       const album = /^(?:spotify:album:|https:\/\/open\.spotify\.com\/album\/)([A-Za-z0-9]{22})(?:[?#].*)?$/
         .exec(get(row, ['album uri', 'album url']))?.[1];
-      const pick = { title, credit, genres: sheetModel.genresFrom(get(row, ['genres', 'genre', 'tags'])),
+      const minutes = Number(get(row, ['album runtime minutes', 'release runtime minutes']));
+      const pick = { title, credit,
+        ...(Number.isFinite(minutes) && minutes > 0 ? { runtimeMinutes: minutes } : {}),
+        genres: sheetModel.genresFrom(get(row, ['genres', 'genre', 'tags'])),
         context: kind === 'event' ? [event, setDate].filter(Boolean).join(' · ') : event,
         note: get(row, ['notes', 'note']), experiencedYear, originYear,
         ...(rawRating && validScore ? { rating } : {}),

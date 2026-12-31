@@ -229,6 +229,8 @@ test('album sections accept genre aliases and retain the current order across ov
   const ids = albumSection => model.filteredList(board, 'experienced', { albumSection }).map(item => item.id);
   assert.deepEqual(ids('Hip-Hop'), [1, 2]);
   assert.deepEqual(ids('Electronic'), [1]);
+  board.picks[2].spotify = { playlists: [{ name: '2026 - Fav Albums - Other Genres' }] };
+  assert.deepEqual(ids('Other'), [3]);
   assert.deepEqual(ids('Untagged'), [3]);
   assert.deepEqual(ids(''), [1, 2, 3]);
 });
@@ -516,4 +518,30 @@ test('ignoring ballot details neither changes the originals nor counts collapsed
   assert.equal(ranking.groupResults([redacted, other])[0].standings.length, 0);
   assert.deepEqual(ranking.comparisonCopy(original, true, true).lists[0].entries[0], { ...entry(''), credit: '' });
   assert.deepEqual(original.lists[0].entries, [entry('Day'), entry('Night')]);
+});
+
+test('album imports classify full runtimes and ignore selected track lengths', () => {
+  const data = 'Album,Artist,Album Runtime Minutes,Duration (ms)\nShort,A,29.99,120000\nLong,B,30,120000\nUnknown,C,,120000';
+  const { rows } = sheets.candidates(data, 2026, 'release', true);
+  assert.deepEqual(rows.map(row => model.releaseKind(row.pick)), ['ep', 'album', '']);
+});
+
+test('album merges fill missing runtime on exact ID and keep both orders and overrides', () => {
+  const year = model.makeYear(2026);
+  const board = year.boards.find(item => item.name === 'Albums');
+  const spotify = { album: 'A'.repeat(22), playlists: [] };
+  model.savePick(board, 2026, null, { title: 'Ferry', note: '', spotify, releaseType: 'ep' },
+    { experienced: 'A', origin: 'S' });
+  const archive = { ...model.emptyArchive(), years: [year] };
+  const incoming = structuredClone(archive);
+  const patch = incoming.years[0].boards.find(item => item.name === 'Albums').picks[0];
+  patch.runtimeMinutes = 30;
+  const merged = model.mergeArchive(archive, incoming);
+  assert.equal(merged.linked, 1);
+  const result = merged.archive.years[0].boards.find(item => item.name === 'Albums');
+  assert.equal(result.picks[0].runtimeMinutes, 30);
+  assert.equal(model.releaseKind(result.picks[0]), 'ep');
+  assert.deepEqual(result.lists, board.lists);
+  patch.runtimeMinutes = 44;
+  assert.equal(model.mergeArchive(merged.archive, incoming).linked, 0);
 });

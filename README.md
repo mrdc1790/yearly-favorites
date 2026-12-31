@@ -63,4 +63,4 @@ Use Node.js 18 or newer. Run `npm run build` and `npm test` from the source dire
 
 ## EPs and albums
 
-On Albums, edit a Spotify favorite or any other release and enter its total runtime in minutes. Spotify links alone supply no runtime. Auto treats releases under 30 minutes as EPs and 30 minutes or longer as albums. Choose EP or Album manually to override Auto. Both includes unclassified picks. Switching filters preserves rankings.
+On Albums, edit a Spotify favorite or any other release and enter its total runtime in minutes. For new CSV picks, include Album Runtime Minutes with the complete release length. Spotify links alone supply no runtime. Auto treats releases under 30 minutes as EPs and 30 minutes or longer as albums. Choose EP or Album manually to override Auto. Both includes unclassified picks marked Runtime needed. Dragging a filtered rank tile reorders only matching slots in that list. Switching filters preserves rankings.

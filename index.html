@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-jKIoOy+SwBNuGAJJVBYovkBwVRkCRQSbdgs9Lae0cqo=' 'sha256-OM6Lcu6d0+H14IVgE8PYf0eckcue3Xn7gRC4GcwQAR8=' 'sha256-GV3ElRfyTKgatmOEBHDwQ/kHGZmXVZodvjO+h2t5PYM=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-xWQ2KlzaZC/do3FlpHNztPiypiKxjWWHhqxaPd6wl3Y=' 'sha256-8oGMe0QZqry2RaJA47A1psSab/Ud+xn9TmbIMvUw7wE=' 'sha256-ivYSmxOav/gcug0QHmvFJMdzNY+05p2yiTT3ktGJnaU='; style-src 'sha256-Q/82PhLbgqQAQwRE2fm2/Oa2iWetmhOVF7lXuuWq64s='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-iJiSkwrNaCEmaN02QFkfsqMyBgxaVPcCmy+MqjdhQFo=' 'sha256-4BeJpPXFT63QxYc2TYGB8Q6BzPNf9FoaATZo1MaICEw=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-GV3ElRfyTKgatmOEBHDwQ/kHGZmXVZodvjO+h2t5PYM=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-5ppK47biFDQK4jnFYtEmGVCl7wBeTx3G3SgsaTYTfkU=' 'sha256-ivYSmxOav/gcug0QHmvFJMdzNY+05p2yiTT3ktGJnaU='; style-src 'sha256-Q/82PhLbgqQAQwRE2fm2/Oa2iWetmhOVF7lXuuWq64s='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -775,6 +775,7 @@ const BoardModel = (() => {
   const albumSections = [
     ['Hip-Hop', /\b(?:hip[ -]?hop|rap|trap|drill|boom bap|grime)\b/i],
     ['Electronic', /\b(?:electronic|edm|house|techno|trance|dubstep|dnb|drum (?:and|&) bass|garage|breakbeat|ambient|bass music|idm)\b/i],
+    ['Other', /^other(?: genres)?$/i],
     ['Rock', /\b(?:rock|metal|punk|grunge)\b/i],
     ['Pop', /\bpop\b/i],
     ['R&B / Soul', /\b(?:r\s*&\s*b|rnb|soul|funk)\b/i],
@@ -783,6 +784,8 @@ const BoardModel = (() => {
 
   function albumMatches(pick, section) {
     if (!section) return true;
+    if (section === 'Other' && pick.spotify?.playlists?.some(list =>
+      / - Fav Albums - Other Genres$/i.test(list.name))) return true;
     if (section === 'Untagged') return !pick.genres?.length;
     return pick.genres?.some(genre => albumSections.find(([label]) => label === section)?.[1].test(genre) ||
       key(genre) === key(section)) ?? false;
@@ -936,7 +939,11 @@ const BoardModel = (() => {
                 album: duplicate.spotify?.album || pick.spotify.album,
                 playlists: [...pick.spotify.playlists, ...(duplicate.spotify?.playlists ?? [])],
               } }).spotify;
-              if (JSON.stringify(merged) !== JSON.stringify(duplicate.spotify)) {
+              const addRuntime = key(target.name) === 'albums' && pick.spotify.album &&
+                pick.spotify.album === duplicate.spotify?.album &&
+                duplicate.runtimeMinutes == null && pick.runtimeMinutes != null;
+              if (addRuntime) duplicate.runtimeMinutes = pick.runtimeMinutes;
+              if (addRuntime || JSON.stringify(merged) !== JSON.stringify(duplicate.spotify)) {
                 duplicate.spotify = merged;
                 counts.linked++;
                 continue;
@@ -1337,7 +1344,7 @@ const BoardModel = (() => {
     colors, tiers, unranked, emptyArchive, defaultTemplate, validYear, key, parseLayout, makeBoard, makeYear, lenses, lensLabel,
     readArchive, readTemplate, writeTemplate, templateFromYear, savePick, removePick, orderedList, changeFormat,
     movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, planImportedMedia, addImportedMedia, mediaOriginLabel,
-    listHeading, makeAllTime, genresFrom, pickKey, filteredList, reorderSubset,
+    listHeading, makeAllTime, genresFrom, pickKey, filteredList, releaseKind, reorderSubset,
     isTripBoard, albumSections, albumMatches, tripDetails, tripsOn, mergeArchive,
   };
 })();
@@ -1458,7 +1465,10 @@ const SheetImport = (() => {
         ['credit', 'album artist name(s)', 'album artist', 'artist name(s)', 'artist(s)', 'artist', 'author', 'director']);
       const album = /^(?:spotify:album:|https:\/\/open\.spotify\.com\/album\/)([A-Za-z0-9]{22})(?:[?#].*)?$/
         .exec(get(row, ['album uri', 'album url']))?.[1];
-      const pick = { title, credit, genres: sheetModel.genresFrom(get(row, ['genres', 'genre', 'tags'])),
+      const minutes = Number(get(row, ['album runtime minutes', 'release runtime minutes']));
+      const pick = { title, credit,
+        ...(Number.isFinite(minutes) && minutes > 0 ? { runtimeMinutes: minutes } : {}),
+        genres: sheetModel.genresFrom(get(row, ['genres', 'genre', 'tags'])),
         context: kind === 'event' ? [event, setDate].filter(Boolean).join(' · ') : event,
         note: get(row, ['notes', 'note']), experiencedYear, originYear,
         ...(rawRating && validScore ? { rating } : {}),
@@ -1926,15 +1936,16 @@ function albumShelf(board) {
   shelf.setAttribute('aria-label', 'Album sections');
   const labels = ['', ...model.albumSections.map(([name]) => name), 'Untagged'];
   for (const [index, name] of labels.entries()) {
+    const label = name === 'Hip-Hop' ? 'Hip-Hop / Rap' : name || 'All albums';
     const count = board.picks.filter(pick => model.albumMatches(pick, name)).length;
     const choice = button(undefined, () => {
       selection.albumSection = name;
       selection.genre = '';
       render(`#album-section-${index}`);
-    }, 'small', name || 'All albums');
+    }, 'small', label);
     choice.id = `album-section-${index}`;
     choice.setAttribute('aria-pressed', String((selection.albumSection ?? '') === name && !selection.genre));
-    choice.append(element('span', name || 'All albums'), element('span', String(count), 'section-count'));
+    choice.append(element('span', label), element('span', String(count), 'section-count'));
     shelf.append(choice);
   }
   return shelf;
@@ -2415,7 +2426,7 @@ function mergeBackup(file, text) {
       leaveSample();
       archive = preview.archive;
       selectNewestYear();
-      changed('Merged ' + preview.added + ' cards and updated links on ' + preview.linked + '.', 'h1');
+      changed('Merged ' + preview.added + ' cards and updated metadata on ' + preview.linked + '.', 'h1');
     });
   const submit = panel.footer.querySelector('[type=submit]');
   function refresh() {
@@ -2437,7 +2448,7 @@ function mergeBackup(file, text) {
       const result = model.mergeArchive(archive, incomingPart);
       summary.textContent = selected.size + (selected.size === 1 ? ' board selected · ' : ' boards selected · ') +
         result.added + (result.added === 1 ? ' new card · ' : ' new cards · ') + result.linked +
-        ' new links · ' + result.existing + ' already present · ' + result.skipped + ' skipped.';
+        ' metadata updates · ' + result.existing + ' already present · ' + result.skipped + ' skipped.';
       if (result.conflicts.length) {
         const list = element('ul', undefined, 'backup-summary');
         for (const { year, board, title, reason } of result.conflicts) {
@@ -2445,7 +2456,7 @@ function mergeBackup(file, text) {
         }
         review.append(element('strong', 'Skipped for review (' + result.conflicts.length + ')'), list);
       }
-      if (result.linked) review.append(element('p', 'Spotify links will be added to matching cards. Existing notes, genres and rankings stay in place.'));
+      if (result.linked) review.append(element('p', 'Matching cards can gain Spotify links and missing runtimes for identical Spotify album IDs. Existing notes, genres and rankings stay in place.'));
       if (result.added || result.linked) {
         preview = result;
         submit.disabled = false;
@@ -2850,9 +2861,9 @@ function rankingList(year, board, lens, placements, tier, picks, filtered) {
   if (!tier && !placements.length) {
     list.append(element('li', filtered ? 'No picks match these filters.' : 'No picks yet.', 'empty-lane'));
   }
-  if (!sample && !filtered) {
+  if (!sample && (!filtered || (!tier && placements.length > 1))) {
     list.dataset.editable = '';
-    enableDrop(list, board, lens, tier, placements);
+    enableDrop(list, board, lens, tier, placements, filtered);
   }
   return list;
 }
@@ -2869,7 +2880,7 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
     element('span', tier === model.unranked ? '–' : tier ? '◆' : rank, 'rank-tile');
   if (positionControl) tile.setAttribute('aria-haspopup', 'dialog');
   else tile.setAttribute('aria-hidden', 'true');
-  if (!sample && !filtered) enableDrag(tile, card, board, lens, pick.id);
+  if (!sample && (!filtered || positionControl)) enableDrag(tile, card, board, lens, pick.id);
   if (positionControl) tile.title = tile.draggable ? 'Click to enter a position, or drag to move' : 'Click to enter a position';
   const content = sample ? element('div', undefined, 'pick-content') :
     button(undefined, () => pickDialog(year, board, lens, pick), 'pick-content', `Edit ${title}`);
@@ -2887,6 +2898,10 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
     content.append(note);
   }
   const tags = element('span', undefined, 'card-meta');
+  if (model.key(board.name) === 'albums') {
+    const kind = model.releaseKind(pick);
+    tags.append(element('span', { album: 'Album', ep: 'EP' }[kind] || 'Runtime needed', 'badge'));
+  }
   const rating = model.tvScoreLabel(pick.tvScores);
   if (rating) tags.append(element('span', rating, 'badge both'));
   if (pick.rating != null) tags.append(element('span', `${pick.rating}/10`, 'badge both'));
@@ -3017,7 +3032,7 @@ function enableDrag(handle, card, board, lens, id) {
   });
 }
 
-function enableDrop(list, board, lens, tier, placements) {
+function enableDrop(list, board, lens, tier, placements, filtered) {
   const sameList = () => drag?.board === board && drag.lens === lens;
   const hit = event => {
     const card = event.target.closest('.pick-card');
@@ -3047,6 +3062,16 @@ function enableDrop(list, board, lens, tier, placements) {
     clearDrop();
     drag = null;
     list.querySelector('[data-dragging]')?.removeAttribute('data-dragging');
+    if (filtered) {
+      const ids = placements.map(item => item.id);
+      if (id === before || !ids.includes(id)) return;
+      const order = ids.filter(item => item !== id);
+      order.splice(before === null ? order.length : order.indexOf(before), 0, id);
+      if (order.every((item, index) => item === ids[index])) return;
+      editRanking(board, lens, () => model.reorderSubset(board, lens, ids, order));
+      finishMove(lens, id);
+      return;
+    }
     moveCard(board, lens, id, before, tier);
   });
 }

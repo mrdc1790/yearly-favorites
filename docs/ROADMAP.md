@@ -16,6 +16,7 @@ These priorities describe desired outcomes, not release commitments. The Now / N
 - [x] [Keep the v7 archive baseline](PLAN.md#migration-verification) and verify v1–v7 input compatibility. Preserve the original v6 download for use with the published v1.0.0 app.
 
 - [ ] During the real-year walkthrough, locate imported trips and festivals from the annual page. Check that users can tell an empty default board from a populated custom history board and distinguish recorded attendance from a deliberate favorite. See [history walkthrough](TUTORIAL.md#find-imported-history-and-choose-favorites).
+- [x] Reorder matching ranked slots with genre and release filters. Show runtime-based Album or EP badges and fill missing runtimes on exact Spotify album matches.
 - [x] Add explicit Unranked placements, an Unranked only filter and per-list ranking controls. Preserve personal tiers and independent ratings on archive reload.
 - [x] Reproduce and fix hidden imports and cross-board filters with fictional rows. Verify that an invalid date cannot assign a year and that a valid second date still qualifies its own list.
 

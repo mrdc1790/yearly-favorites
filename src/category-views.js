@@ -6,15 +6,16 @@ function albumShelf(board) {
   shelf.setAttribute('aria-label', 'Album sections');
   const labels = ['', ...model.albumSections.map(([name]) => name), 'Untagged'];
   for (const [index, name] of labels.entries()) {
+    const label = name === 'Hip-Hop' ? 'Hip-Hop / Rap' : name || 'All albums';
     const count = board.picks.filter(pick => model.albumMatches(pick, name)).length;
     const choice = button(undefined, () => {
       selection.albumSection = name;
       selection.genre = '';
       render(`#album-section-${index}`);
-    }, 'small', name || 'All albums');
+    }, 'small', label);
     choice.id = `album-section-${index}`;
     choice.setAttribute('aria-pressed', String((selection.albumSection ?? '') === name && !selection.genre));
-    choice.append(element('span', name || 'All albums'), element('span', String(count), 'section-count'));
+    choice.append(element('span', label), element('span', String(count), 'section-count'));
     shelf.append(choice);
   }
   return shelf;
