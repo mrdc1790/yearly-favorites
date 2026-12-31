@@ -348,7 +348,7 @@ function mergeBackup(file, text) {
         }
         review.append(element('strong', 'Skipped for review (' + result.conflicts.length + ')'), list);
       }
-      if (result.linked) review.append(element('p', 'Matching cards can gain Spotify links and missing runtimes for identical Spotify album IDs. Existing notes, genres and rankings stay in place.'));
+      if (result.linked) review.append(element('p', 'Matching movie IDs can add a second provider. Albums can gain Spotify links and missing runtimes for identical Spotify album IDs. Existing notes, genres and rankings stay in place.'));
       if (result.added || result.linked) {
         preview = result;
         submit.disabled = false;
@@ -777,7 +777,10 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
   const content = sample ? element('div', undefined, 'pick-content') :
     button(undefined, () => pickDialog(year, board, lens, pick), 'pick-content', `Edit ${title}`);
   content.append(element('span', title, 'card-title'));
-  if (pick.credit || pick.context) content.append(element('span', [pick.credit, pick.context].filter(Boolean).join(' · '), 'card-credit'));
+  const movie = model.key(board.name) === 'movies';
+  const historyOnly = movie && /^Trakt log only: \d{4}-\d{2}-\d{2}T[\d:.]+Z\. Exact viewing date unknown\.$/.test(pick.context);
+  const credit = [pick.credit, historyOnly ? '' : pick.context].filter(Boolean).join(' · ');
+  if (credit) content.append(element('span', credit, 'card-credit'));
   if (pick.trip) {
     const detail = [tripDateLabel(pick.trip), pick.trip.companions.length ? 'With ' + pick.trip.companions.join(', ') : ''];
     content.append(element('span', detail.filter(Boolean).join(' · '), 'card-credit'));
@@ -798,7 +801,10 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
   if (rating) tags.append(element('span', rating, 'badge both'));
   if (pick.rating != null) tags.append(element('span', `${pick.rating}/10`, 'badge both'));
   for (const genre of pick.genres ?? []) tags.append(element('span', genre, 'badge'));
-  if (pick.mediaOrigin) tags.append(element('span', model.mediaOriginLabel(pick.mediaOrigin), 'badge'));
+  for (const source of model.mediaSources(pick)) {
+    tags.append(element('span', model.mediaOriginLabel(source), 'badge'));
+  }
+  if (movie && !pick.mediaOrigin) tags.append(element('span', 'No IMDb or Letterboxd rating imported', 'badge'));
   if (pick.originYear !== null) tags.append(element('span', `${model.lensLabel(board, 'origin')} ${pick.originYear}`, 'badge'));
   if (lens === 'origin' && pick.experiencedYear !== null && pick.experiencedYear !== year.year) {
     tags.append(element('span', `Experienced ${pick.experiencedYear}`, 'badge'));
@@ -1517,7 +1523,7 @@ function mediaImportDialog(year, board) {
     if (selection.view !== 'both') selection.view = lens.value;
     selection.genre = '';
     selection.newOnly = false;
-    changed(`Added ${added.length} to ${model.listHeading(board, lens.value, year.year)} as unranked.`,
+    changed('Imported ' + added.length + ' into ' + model.listHeading(board, lens.value, year.year) + '. New placements start unranked.',
       `.lane[data-lens="${lens.value}"] [data-pick-id="${added[0]}"] .pick-content`, undo);
   });
   let request = 0;
@@ -1536,17 +1542,24 @@ function mediaImportDialog(year, board) {
       if (version !== request || !dialog.contains(results)) return;
       const preview = MediaImport.candidates(text, board.name, year.year, lens.value);
       const plans = model.planImportedMedia(board, year.year, preview.rows, lens.value);
-      const available = plans.filter(plan => plan.status === 'new' || plan.status === 'link');
+      const available = plans.filter(plan => ['new', 'link', 'attach'].includes(plan.status));
       const conflicts = plans.filter(plan => plan.status === 'conflict');
       const skipped = preview.missingDate + preview.outsideYear + preview.wrongType + preview.invalid + preview.repeated;
       status.textContent = available.length + ' candidates · ' + (plans.length - available.length - conflicts.length) +
         ' already on list · ' + conflicts.length + ' conflicts · ' + skipped + ' rows outside the selection (' +
         preview.missingDate + ' without a valid date)';
       const credits = new Map();
-      for (const { row, pick } of available) {
+      for (const { row, pick, status: action, attach } of available) {
         const label = element('label');
         const checkbox = input('checkbox', '');
-        const title = pick ? `Add “${pick.title}” to ${model.lensLabel(board, lens.value)} · Keep saved ratings · CSV: ${row.title}` : [row.title, row.credit].filter(Boolean).join(' · ');
+        const identity = [row.title, row.originYear, row.credit].filter(Boolean).join(' · ');
+        let title = identity;
+        if (action === 'attach' || attach) {
+          title = 'Confirm same movie as “' + pick.title + '” · Link ' + identity +
+            (attach ? ' and add to ' + model.lensLabel(board, lens.value) : ' · Keep placement');
+        } else if (pick) {
+          title = 'Add “' + pick.title + '” to ' + model.lensLabel(board, lens.value) + ' · Keep saved ratings · CSV: ' + identity;
+        }
         label.append(checkbox, element('span', title + ' · ' + model.mediaOriginLabel(row.mediaOrigin)));
         results.append(label);
         const names = (row.credit ?? '').split(',').map(value => value.trim()).filter(Boolean);
@@ -1558,7 +1571,7 @@ function mediaImportDialog(year, board) {
       }
       directorField.hidden = !credits.size;
       for (const { row } of conflicts) {
-        results.append(element('p', `Skipped ${row.title} · Check duplicate IDs or conflicting years.`));
+        results.append(element('p', `Skipped ${row.title} · Check matching titles, source IDs or years.`));
       }
     } catch (error) {
       if (version === request) status.textContent = error.message;

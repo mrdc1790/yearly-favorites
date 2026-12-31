@@ -96,6 +96,11 @@ const MediaImport = (() => {
     const result = { rows: [], missingDate: 0, outsideYear: 0, wrongType: 0, invalid: 0, repeated: 0 };
     const directors = imdb && boardName.trim().toLowerCase() === 'movies' ? names.indexOf('directors') : -1;
     if (directors >= 0 && names.lastIndexOf('directors') !== directors) throw new Error('Duplicate CSV column Directors.');
+    const dateColumns = letterboxd ? { ratedDate: 'date rated', reviewDate: 'review date', loggedDate: 'date' }
+      : imdb ? { reviewDate: 'review date' } : {};
+    for (const name of Object.values(dateColumns)) {
+      if (names.indexOf(name) !== names.lastIndexOf(name)) throw new Error('Duplicate CSV column ' + name + '.');
+    }
     const used = new Set();
     for (const row of records) {
       const [rawId, title, ...fields] = indices.map(index => row[index]?.trim() ?? '');
@@ -132,10 +137,15 @@ const MediaImport = (() => {
       }
       used.add(id);
       const origin = Number(releaseDate?.slice(0, 4) ?? row[originIndex]?.trim());
+      const dates = {};
+      for (const [field, name] of Object.entries(dateColumns)) {
+        const value = sourceDate(row[names.indexOf(name)]?.trim() ?? '');
+        if (value) dates[field] = value;
+      }
       result.rows.push({
         ...(directors >= 0 && row[directors]?.trim() ? { credit: row[directors].trim() } : {}),
         title, originYear: Number.isInteger(origin) && origin >= 1900 && origin <= 9999 ? origin : null,
-        mediaOrigin: { provider, id, date, rating },
+        mediaOrigin: { provider, id, date, rating, ...dates },
       });
     }
     return result;

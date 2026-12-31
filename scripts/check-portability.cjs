@@ -529,6 +529,10 @@ async function check(desktop) {
     const plans = structuredClone(large);
     const movies = plans.years[0].boards[0];
     movies.name = 'Movies';
+    movies.picks[1].context = 'Trakt log only: 2026-01-01T00:00:00.000Z. Exact viewing date unknown.';
+    delete movies.picks[1].mediaOrigin;
+    Object.assign(movies.picks[2], { title: 'Cloud Garden', originYear: 2021,
+      mediaOrigin: { provider: 'letterboxd', id: 'boxd.it/Garden', date: '2026-01-01', rating: null } });
     for (const [i, runtimeMinutes] of [110, 115, 116, 90].entries()) {
       Object.assign(movies.picks[i], { runtimeMinutes, genres: [i === 3 ? 'Drama' : 'Comedy'] });
     }
@@ -573,6 +577,31 @@ async function check(desktop) {
     assert.equal(picksAfter.picks.length, movies.picks.length + 1);
     assert.equal(picksAfter.picks.at(-1).credit, 'Aster Gray, Sunny Pine');
     assert.equal(picksAfter.lists.experienced.at(-1).tier, model.unranked);
+    await tap('Undo import');
+    assert.equal(await draft(), beforePaste);
+    const cards = page.locator('.lane[data-lens="experienced"] .pick-content');
+    assert.doesNotMatch((await cards.allTextContents()).join(' '), /Trakt/);
+    assert.match((await cards.allTextContents()).join(' '), /No IMDb or Letterboxd rating imported/);
+    const garden = cards.filter({ hasText: 'Cloud Garden' });
+    assert.match(await garden.innerText(), /no score imported/);
+    await page.getByRole('button', { name: /Add pick to Watched/ }).first().tap();
+    await tap('Import CSV');
+    await page.locator('dialog input[type=file]').setInputFiles({
+      name: 'ratings.csv', mimeType: 'text/csv',
+      buffer: Buffer.from(filmsCsv.replace('North Sky', 'Cloud Garden')),
+    });
+    const confirm = page.getByRole('checkbox', { name: /Confirm same movie.*Cloud Garden/ });
+    assert.equal(await confirm.isChecked(), false);
+    await confirm.check();
+    await tap('Add selected');
+    assert.match(await garden.innerText(), /IMDb 6\/10 · rated 2026-01-02/);
+    assert.match(await garden.innerText(), /Letterboxd .*watched 2026-01-01/);
+    assert.ok(await garden.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    const linked = model.readArchive(await readFile(await downloaded(page, () => page.tap('#save-archive')), 'utf8'));
+    const expected = model.readArchive(beforePaste);
+    expected.years[0].boards[0].picks[2].secondOrigin =
+      { provider: 'imdb', id: 'tt9000011', date: '2026-01-02', rating: 6 };
+    assert.deepEqual(linked, expected);
     await tap('Undo import');
     assert.equal(await draft(), beforePaste);
     const beforePlans = await draft();

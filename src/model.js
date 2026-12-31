@@ -201,19 +201,29 @@ const BoardModel = (() => {
     return JSON.stringify([pick.title, pick.credit ?? '', pick.context ?? '', pick.trip?.start ?? ''].map(key));
   }
 
+  function mediaSources(pick) {
+    return [pick.mediaOrigin, pick.secondOrigin].filter(Boolean);
+  }
+
+  function sourceConflict(a, b) {
+    return mediaSources(a).some(left => mediaSources(b).some(right =>
+      left.provider === right.provider && left.id !== right.id));
+  }
+
   function mergeTarget(existing, pick, allowTitleMatch) {
     const exact = [];
     const fallback = [];
     const identity = pickKey(pick);
     const album = pick.spotify?.album;
-    const source = pick.mediaOrigin;
+    const sources = mediaSources(pick);
     for (const other of existing) {
       const otherAlbum = other.spotify?.album;
-      const sameProvider = source && source.provider === other.mediaOrigin?.provider;
+      const otherSources = mediaSources(other);
       const sameAlbum = album && album === otherAlbum;
-      const sameSource = sameProvider && source.id === other.mediaOrigin.id;
+      const sameSource = sources.some(left => otherSources.some(right =>
+        left.provider === right.provider && left.id === right.id));
       const differentYear = pick.originYear && other.originYear && pick.originYear !== other.originYear;
-      const differentId = (album && otherAlbum && !sameAlbum) || (sameProvider && !sameSource);
+      const differentId = (album && otherAlbum && !sameAlbum) || sourceConflict(pick, other);
       if (sameAlbum || sameSource) {
         if (differentId || differentYear) return { reason: 'Conflicting source IDs or years' };
         exact.push(other);
@@ -224,7 +234,7 @@ const BoardModel = (() => {
       }
     }
     const matches = exact.length ? exact : fallback;
-    return matches.length > 1 ? { reason: 'Multiple matching cards' } : { duplicate: matches[0] };
+    return matches.length > 1 ? { reason: 'Multiple matching cards' } : { duplicate: matches[0], exact: exact.length === 1 };
   }
 
   function mergeArchive(current, incoming) {
@@ -263,13 +273,22 @@ const BoardModel = (() => {
         });
         let allocated;
         let id = target.picks.reduce((max, pick) => Math.max(max, pick.id), 0);
-        for (const { pick, duplicate, reason } of plans) {
+        for (const { pick, duplicate, reason, exact } of plans) {
           if (reason || claims.get(duplicate) > 1) {
             counts.conflicts.push({ year: sourcePage.year, board: source.name, title: pick.title,
               reason: reason ?? 'Multiple incoming cards match one card' });
             continue;
           }
           if (duplicate) {
+            // A title match alone cannot establish a cross-provider identity.
+            if (exact && key(target.name) === 'movies' && pick.secondOrigin && !duplicate.secondOrigin && duplicate.mediaOrigin) {
+              const missing = mediaSources(pick).find(item => item.provider !== duplicate.mediaOrigin.provider);
+              if (missing) {
+                duplicate.secondOrigin = missing;
+                counts.linked++;
+                continue;
+              }
+            }
             if (pick.spotify) {
               const merged = pickMetadata({ ...duplicate, spotify: {
                 album: duplicate.spotify?.album || pick.spotify.album,
@@ -344,7 +363,25 @@ const BoardModel = (() => {
     requireValue(mediaImport.validOrigin(provider, id, rating)
       && typeof date === 'string' && mediaImport.sourceDate(date) === date,
     'Invalid imported media source.');
-    return { provider, id, date, rating };
+    const result = { provider, id, date, rating };
+    for (const field of ['ratedDate', 'reviewDate', 'loggedDate']) {
+      if (source[field] == null) continue;
+      requireValue((field === 'reviewDate' || provider === 'letterboxd') &&
+        typeof source[field] === 'string' && mediaImport.sourceDate(source[field]) === source[field],
+      'Invalid imported media date.');
+      result[field] = source[field];
+    }
+    return result;
+  }
+
+  function parseSources(pick) {
+    const mediaOrigin = parseMediaOrigin(pick.mediaOrigin);
+    const secondOrigin = parseMediaOrigin(pick.secondOrigin);
+    if (secondOrigin) {
+      requireValue([mediaOrigin?.provider, secondOrigin.provider].sort().join() === 'imdb,letterboxd',
+        'A second source requires one IMDb and one Letterboxd record.');
+    }
+    return { ...(mediaOrigin ? { mediaOrigin } : {}), ...(secondOrigin ? { secondOrigin } : {}) };
   }
 
   function parsePick(pick) {
@@ -354,9 +391,8 @@ const BoardModel = (() => {
     requireValue(pick.experiencedYear === null || validYear(pick.experiencedYear), 'A pick has an invalid experience year.');
     const { id, title, note, originYear, experiencedYear } = pick;
     const tvScores = parseTvScores(pick.tvScores);
-    const mediaOrigin = parseMediaOrigin(pick.mediaOrigin);
     return { id, title, note, originYear, experiencedYear, ...(tvScores ? { tvScores } : {}),
-      ...(mediaOrigin ? { mediaOrigin } : {}), ...pickMetadata(pick) };
+      ...parseSources(pick), ...pickMetadata(pick) };
   }
 
   function parseBoard(data, year, version) {
@@ -465,9 +501,10 @@ const BoardModel = (() => {
     if (tvScores) pick.tvScores = tvScores;
     else delete pick.tvScores;
 
-    const mediaOrigin = parseMediaOrigin(fields.mediaOrigin ?? current?.mediaOrigin);
-    if (mediaOrigin) pick.mediaOrigin = mediaOrigin;
-    else delete pick.mediaOrigin;
+    Object.assign(pick, parseSources({
+      mediaOrigin: fields.mediaOrigin ?? current?.mediaOrigin,
+      secondOrigin: fields.secondOrigin ?? current?.secondOrigin,
+    }));
     const metadata = pickMetadata({ ...current, ...pick, trip });
     for (const field of ['runtimeMinutes', 'releaseType', 'credit', 'genres', 'context', 'rating', 'trip', 'spotify', 'ranking']) delete pick[field];
     Object.assign(pick, metadata);
@@ -496,26 +533,46 @@ const BoardModel = (() => {
     const sourceKey = source => source.provider + ':' + source.id;
     const existing = new Map();
     for (const pick of board.picks) {
-      if (!pick.mediaOrigin) continue;
-      const id = sourceKey(pick.mediaOrigin);
-      existing.set(id, existing.has(id) ? null : pick);
+      for (const source of mediaSources(pick)) {
+        const id = sourceKey(source);
+        existing.set(id, existing.has(id) ? null : pick);
+      }
     }
     const placed = new Set(board.lists[lens].map(item => item.id));
     const seen = new Set();
     const dateField = lens === 'origin' ? 'originYear' : 'experiencedYear';
-    return rows.map(row => {
+    const plans = rows.map(row => {
       const id = sourceKey(row.mediaOrigin);
       if (seen.has(id)) return { row, status: 'existing' };
       seen.add(id);
-      const pick = existing.get(id);
+      const movies = key(board.name) === 'movies';
+      let pick = existing.get(id);
+      const attach = pick === undefined;
+      if (attach && movies && row.originYear) {
+        const matches = board.picks.filter(other => key(other.title) === key(row.title) &&
+          other.originYear === row.originYear);
+        if (matches.length > 1) return { row, status: 'conflict' };
+        pick = matches[0];
+      }
       if (pick === undefined) return { row, status: 'new' };
-      if (pick === null) return { row, status: 'conflict' };
-      if (placed.has(pick.id)) return { row, status: 'existing' };
-      if (row.mediaOrigin.provider !== 'imdb' || key(board.name) !== 'movies' ||
+      if (!pick || sourceConflict(pick, row) ||
+          (movies && row.originYear && pick.originYear && row.originYear !== pick.originYear)) {
+        return { row, status: 'conflict' };
+      }
+      if (placed.has(pick.id)) return attach ? { row, status: 'attach', pick } : { row, status: 'existing' };
+      if ((!attach && row.mediaOrigin.provider !== 'imdb') || !movies ||
           (pick[dateField] !== null && pick[dateField] !== year) ||
           (lens === 'origin' && row.originYear !== year)) return { row, status: 'conflict' };
-      return { row, status: 'link', pick, dateField };
+      return { row, status: 'link', pick, dateField, attach };
     });
+    const claims = new Set();
+    const ambiguous = new Set();
+    for (const plan of plans) {
+      if (plan.status !== 'attach' && !plan.attach) continue;
+      if (claims.has(plan.pick)) ambiguous.add(plan.pick);
+      claims.add(plan.pick);
+    }
+    return plans.map(plan => ambiguous.has(plan.pick) ? { row: plan.row, status: 'conflict' } : plan);
   }
 
   function addImportedMedia(board, year, rows, lens = 'experienced') {
@@ -523,9 +580,14 @@ const BoardModel = (() => {
     for (const plan of planImportedMedia(board, year, rows, lens)) {
       if (plan.status === 'new') {
         added.push(savePick(board, year, null, { ...plan.row, note: '' }, { [lens]: unranked }));
-      } else if (plan.status === 'link') {
-        plan.pick[plan.dateField] = year;
-        board.lists[lens].push({ id: plan.pick.id, tier: unranked });
+      } else if (plan.pick) {
+        if (plan.status === 'attach' || plan.attach) {
+          plan.pick[plan.pick.mediaOrigin ? 'secondOrigin' : 'mediaOrigin'] = parseMediaOrigin(plan.row.mediaOrigin);
+        }
+        if (plan.status === 'link') {
+          plan.pick[plan.dateField] = year;
+          board.lists[lens].push({ id: plan.pick.id, tier: unranked });
+        }
         added.push(plan.pick.id);
       }
     }
@@ -538,7 +600,12 @@ const BoardModel = (() => {
       imdb: ['IMDb', 'rated'], goodreads: ['Goodreads', 'read'], letterboxd: ['Letterboxd', 'watched'],
     }[source.provider];
     const score = source.rating === null ? '' : ' ' + source.rating + '/' + (source.provider === 'imdb' ? '10' : '5') + ' ·';
-    return provider + score + ' ' + dateLabel + ' ' + source.date;
+    const missing = source.rating === null && source.provider !== 'goodreads' ? ' · no score imported ·' : '';
+    const dates = [dateLabel + ' ' + source.date];
+    if (source.ratedDate) dates.push('rated ' + source.ratedDate);
+    if (source.reviewDate) dates.push('reviewed ' + source.reviewDate);
+    if (source.loggedDate) dates.push('logged ' + source.loggedDate);
+    return provider + score + missing + ' ' + dates.join(' · ');
   }
 
   function removePick(board, id) {
@@ -652,7 +719,7 @@ const BoardModel = (() => {
           if (pick.trip?.companions.length) dates.push('With ' + pick.trip.companions.map(singleLine).join(', '));
           const rating = tvScoreLabel(pick.tvScores);
           if (rating) dates.push('TV score ' + rating);
-          if (pick.mediaOrigin) dates.push(mediaOriginLabel(pick.mediaOrigin));
+          dates.push(...mediaSources(pick).map(mediaOriginLabel));
           if (pick.originYear !== null) dates.push(`${lensLabel(board, 'origin')} ${pick.originYear}`);
           if (pick.experiencedYear !== null) dates.push(`Experienced ${pick.experiencedYear}`);
           const prefix = board.format === 'tiers' || placement.tier === unranked ? '-' : `${index + 1}.`;
@@ -679,7 +746,7 @@ const BoardModel = (() => {
   return {
     colors, tiers, unranked, emptyArchive, defaultTemplate, validYear, key, parseLayout, makeBoard, makeYear, lenses, lensLabel,
     readArchive, readTemplate, writeTemplate, templateFromYear, savePick, removePick, orderedList, changeFormat,
-    movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, planImportedMedia, addImportedMedia, mediaOriginLabel,
+    movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, planImportedMedia, addImportedMedia, mediaOriginLabel, mediaSources, sourceConflict,
     listHeading, makeAllTime, genresFrom, pickKey, filteredList, releaseKind, reorderSubset,
     isTripBoard, albumSections, albumMatches, tripDetails, tripsOn, mergeArchive,
   };

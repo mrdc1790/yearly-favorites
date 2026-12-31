@@ -86,8 +86,8 @@ test('Letterboxd uses Watched Date and preserves half-star ratings through archi
     '2026-12-30,Invalid link,2025,https://example.org/film/1,4,,,2026-12-30\n';
   const preview = media.candidates(csv, 'Movies', 2026);
   assert.deepEqual(preview.rows.map(row => row.mediaOrigin), [
-    { provider: 'letterboxd', id: 'boxd.it/Example', date: '2026-12-30', rating: 3.5 },
-    { provider: 'letterboxd', id: 'boxd.it/ExampleAgain', date: '2026-12-31', rating: null },
+    { provider: 'letterboxd', id: 'boxd.it/Example', date: '2026-12-30', rating: 3.5, loggedDate: '2027-01-01' },
+    { provider: 'letterboxd', id: 'boxd.it/ExampleAgain', date: '2026-12-31', rating: null, loggedDate: '2026-12-30' },
   ]);
   assert.equal(preview.missingDate, 1);
   assert.equal(preview.invalid, 1);
@@ -99,6 +99,50 @@ test('Letterboxd uses Watched Date and preserves half-star ratings through archi
   assert.equal(model.addImportedMedia(year.boards[0], 2026, preview.rows).length, 0);
   const restored = model.readArchive(JSON.stringify(archive));
   assert.match(model.yearMarkdown(restored.years[0]), /Letterboxd 3\.5\/5 · watched 2026-12-30/);
+});
+
+const diary = 'Date,Name,Year,Letterboxd URI,Rating,Watched Date,Date Rated,Review Date\n' +
+  '2026-12-15,Winter Ferry,2026,https://boxd.it/Boat,4.5,2026-12-10,2026-12-12,2026-12-14';
+
+for (const [first, second] of [[movieCsv, diary], [diary, movieCsv]]) {
+  test('reviewed movie links preserve both sources starting with ' + first.split(',')[0], () => {
+    const page = model.makeYear(2026);
+    const board = page.boards[0];
+    const archive = { ...model.emptyArchive(), years: [page] };
+    const rows = csv => media.candidates(csv, 'Movies', 2026).rows;
+    model.addImportedMedia(board, 2026, rows(first));
+    board.lists.experienced[0].tier = 'S';
+    Object.assign(board.picks[0], { rating: 0, note: 'Keep', credit: 'Edited' });
+    const before = structuredClone(archive);
+    assert.equal(model.planImportedMedia(board, 2026, rows(second), 'experienced')[0].status, 'attach');
+    assert.deepEqual(model.addImportedMedia(board, 2026, rows(second)), [1]);
+    assert.deepEqual(board.picks, [{ ...before.years[0].boards[0].picks[0], secondOrigin: rows(second)[0].mediaOrigin }]);
+    assert.deepEqual(model.addImportedMedia(board, 2026, rows(second)), []);
+    const merged = model.mergeArchive(before, archive);
+    assert.equal(merged.linked, 1);
+    assert.deepEqual(merged.archive, archive);
+    assert.equal(model.mergeArchive(merged.archive, archive).linked, 0);
+    model.savePick(board, 2026, 1, { title: 'My edit', note: 'Keep', rating: 0, originYear: 2026 }, { experienced: 'S' });
+    assert.deepEqual(model.readArchive(JSON.stringify(archive)), archive);
+    assert.deepEqual(board.lists, before.years[0].boards[0].lists);
+    const text = model.yearMarkdown(page);
+    assert.match(text, /IMDb 7\/10 · rated 2026-12-11/);
+    assert.match(text, /Letterboxd 4.5\/5 · watched 2026-12-10 · rated 2026-12-12 · reviewed 2026-12-14 · logged 2026-12-15/);
+    board.picks[0].secondOrigin = board.picks[0].mediaOrigin;
+    assert.throws(() => model.readArchive(JSON.stringify(archive)), /second source/);
+  });
+}
+
+test('ambiguous movie titles and competing IDs cannot claim a saved pick', () => {
+  const board = model.makeYear(2026).boards[0];
+  const rows = media.candidates(diary, 'Movies', 2026).rows;
+  model.addImportedMedia(board, 2026, media.candidates(movieCsv, 'Movies', 2026).rows);
+  const other = structuredClone(rows[0]);
+  other.mediaOrigin.id = 'boxd.it/Another';
+  assert.deepEqual(model.addImportedMedia(board, 2026, [...rows, other]), []);
+  board.picks.push({ ...board.picks[0], id: 2 });
+  assert.deepEqual(model.addImportedMedia(board, 2026, rows), []);
+  assert.match(model.mediaOriginLabel({ ...other.mediaOrigin, rating: null }), /no score imported/);
 });
 
 test('movie director review preserves joint credits and existing metadata on a second placement', () => {

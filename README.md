@@ -22,7 +22,7 @@ The v1.1.0 build supports schema 7, unranked history and selective ballots. The 
 
 - **Create annual and all-time boards.** Use ordered lists, S–D tiers, or a Face-off to review a proposed order from pairwise choices.
 - **Capture the context.** Keep notes, tags, optional scores, and trip dates. Add an ordered list to a card for a show’s seasons or an album’s tracks.
-- **Review imports.** Paste spreadsheet cells or open a CSV or TSV. Dedicated importers support IMDb ratings, Letterboxd diaries, and Goodreads library exports. Album imports can group Spotify track rows by album.
+- **Review imports.** Paste spreadsheet cells or open a CSV or TSV. Dedicated importers support IMDb ratings, Letterboxd diaries, and Goodreads library exports. On Movies, confirm a match to show both providers on one card. Use the current build for linked backups. Album imports can group Spotify track rows by album.
 - **Reuse and share deliberately.** Save a board layout as a template. [Choose which lists to share](docs/TUTORIAL.md#share-one-list-with-a-friend), compare ballots with friends, or merge new cards from another archive while preserving existing ranks.
 
 ### Finish a year

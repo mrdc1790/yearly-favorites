@@ -60,6 +60,12 @@ Drive stores the files. The app loads the downloaded HTML and JSON locally and u
 | Goodreads | Select the library CSV in the same importer on Books | **Date Read**. Undated books can be added by hand if you remember when you read them. |
 | Ranking sheet | On the corresponding board, choose **Import**, then paste a header and selected rows or upload that tab as CSV | Use watch, finish, play, or listening evidence where recorded. Select the checkbox for undated rows only after confirming that you experienced them that year. |
 
+**Link two movie ratings.** Download a backup first. Import one provider, then open the other CSV. Check **Confirm same movie** only after checking the title and release year. If a second list is offered, confirm that placement too. A link on the current list keeps your order, tier, personal score and notes. Undo import reverses the batch before your next edit. Duplicate matches or competing IDs need review. A changed title or missing year can appear as a new card. Leave it unchecked if you already have it.
+
+IMDb shows **Date Rated**. Letterboxd shows **Watched Date** and labels the diary **Date** as logged. Optional **Review Date** and Letterboxd **Date Rated** columns add separate dates. A blank score means no score was imported. Generated Trakt log messages stay in the editor and backup. A log timestamp cannot establish an exact viewing day.
+
+Use this build or newer to reopen and save linked records. Older builds can drop the second provider and optional dates when saving. Merge can fill a missing second source from a linked backup with a matching provider ID. It keeps existing values.
+
 For an IMDb movie you watched in its release year, you can import the
 two lists in either order. Choose the other list and check the matching
 card in the preview. Only select **Watched** if you can confirm the watch

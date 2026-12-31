@@ -238,8 +238,7 @@ const Ranking = (() => {
       else {
         const a = left[0].pick;
         const b = right[0].pick;
-        const sourceConflict = a.mediaOrigin && a.mediaOrigin.provider === b.mediaOrigin?.provider &&
-          a.mediaOrigin.id !== b.mediaOrigin.id;
+        const sourceConflict = rankingModel.sourceConflict(a, b);
         const albumConflict = a.spotify?.album && b.spotify?.album && a.spotify.album !== b.spotify.album;
         if (sourceConflict || albumConflict || a.originYear !== b.originYear) {
           result.uncertain.push(a);
