@@ -846,15 +846,18 @@ function yearbookDialog(page) {
     options.append(field(label, check));
     return { list, label, check };
   });
+  if (lists.length) panel.body.append(options);
   if (page.favoriteDays?.picks.length) {
     const days = page.favoriteDays;
     const approvals = new Set();
-    options.append(element('legend', 'Favorite Days · approve individual titles for this print only'));
+    const approvalGroup = element('fieldset', undefined, 'ballot-choices');
+    approvalGroup.append(element('legend', 'Favorite Days · approve titles for this print or image only'));
+    panel.body.append(approvalGroup);
     for (const { id } of model.orderedList(days, 'experienced')) {
       const pick = days.picks.find(item => item.id === id);
       const check = input('checkbox', '', { checked: false });
       check.addEventListener('change', () => check.checked ? approvals.add(id) : approvals.delete(id));
-      options.append(field(pick.title, check));
+      approvalGroup.append(field(pick.title, check));
     }
     const list = { get entries() { return dayChapter(model, days, approvals).map(title => ({ title })); } };
     choices.push({ list, label: 'Favorite Days', check: { get checked() { return approvals.size > 0; } } });
@@ -931,7 +934,7 @@ function yearbookDialog(page) {
     feedback.textContent = chosen.length ? chosen.length + ' selected · ' + count + ' entries' : 'Select a list to preview.';
   }
   if (choices.length) {
-    panel.body.append(options, field('Show per list', limit), field('Print credits', includeCredits), feedback, preview, element('p', 'Preview one PNG per selected list. Choose Top 10 or Top 5 if any list exceeds ten picks.', 'form-help'), image, imagePreview);
+    panel.body.append(field('Show per list', limit), field('Print credits', includeCredits), feedback, preview, element('p', 'Preview one PNG per selected list. Choose Top 10 or Top 5 if any list exceeds ten picks.', 'form-help'), image, imagePreview);
     panel.body.addEventListener('change', refresh);
     panel.footer.append(print);
     refresh();

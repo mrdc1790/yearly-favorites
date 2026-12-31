@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-aZsAUwAE0HWN4qQhsUh0myMfjNBya6GyX+tUzWl/Da4=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-NQjCd8LxKoLtJK4HWq61s1rXI/2WZYUjjHFh+9VPtWI=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-NLAt33gL57/pGTGRx1YKnnCaPcP97WfCA3gv4Y+V6QU=' 'sha256-+MiCkSHIWVDnYTXEaUawzfLnJaUyjMkbPwH7LISEvBc=' 'sha256-Wngao6FdmMk7G+Fr23LfkyWbcd69KnrxjzoSYkLqunM='; style-src 'sha256-QURtAY0b5PpQ2RbjsYf9a93Kdn+1PwBDJ2OnUzUAmGQ='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-aZsAUwAE0HWN4qQhsUh0myMfjNBya6GyX+tUzWl/Da4=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-NQjCd8LxKoLtJK4HWq61s1rXI/2WZYUjjHFh+9VPtWI=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-NLAt33gL57/pGTGRx1YKnnCaPcP97WfCA3gv4Y+V6QU=' 'sha256-K6pEOeo99qp4yMKF3qQDEGRG0zunSZG1aIG80FsIiEQ=' 'sha256-f49kVgNW9g6Du5MnpBXwVI8tdEQpQVATRSHpCXmr5FM='; style-src 'sha256-QURtAY0b5PpQ2RbjsYf9a93Kdn+1PwBDJ2OnUzUAmGQ='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -4216,20 +4216,33 @@ function favoriteDaysDialog(page) {
   const calendar = element('div', undefined, 'days-calendar');
   const ranking = element('div');
   const editor = element('div');
+  const memories = element('div');
+  memories.style.overflowWrap = 'anywhere';
   const picks = new Map(board.picks.map(pick => [pick.note, pick]));
   let history = new Map();
   let selected;
+  function showMemories() {
+    memories.replaceChildren();
+    for (const memory of history.get(selected) ?? []) memories.append(element('p', memory));
+  }
   file.addEventListener('change', async () => {
     const source = file.files[0];
+    history.clear();
+    showMemories();
+    draw();
+    panel.error.textContent = '';
     if (!source) return;
+    const current = () => dialog.open && file.isConnected && file.files[0] === source;
     try {
-      const titles = historyTitles(JSON.parse(await source.text()), page.year);
-      if (!dialog.open || !file.isConnected || file.files[0] !== source) return;
+      const text = await source.text();
+      if (!current()) return;
+      const titles = historyTitles(JSON.parse(text), page.year);
       history = titles;
       panel.error.textContent = titles.size ? '' : 'No dated titles found for this year.';
       draw();
-      if (selected) edit(selected);
+      showMemories();
     } catch {
+      if (!current()) return;
       panel.error.textContent = 'Could not read this file. Choose a Journal Companion JSON export.';
     }
   });
@@ -4246,9 +4259,9 @@ function favoriteDaysDialog(page) {
     selected = date;
     const pick = picks.get(date);
     const title = input('text', pick?.title ?? '');
-    editor.replaceChildren(element('h3', date));
-    for (const memory of history.get(date) ?? []) editor.append(element('p', memory));
-    editor.append(field('Your title', title), button(pick ? 'Save title' : 'Nominate day', () => {
+    editor.replaceChildren(element('h3', date), memories);
+    showMemories();
+    const commit = button(pick ? 'Save title' : 'Nominate day', () => {
       if (!title.value.trim()) {
         panel.error.textContent = 'Enter a title for the day.';
         return;
@@ -4257,7 +4270,14 @@ function favoriteDaysDialog(page) {
       panel.error.textContent = '';
       save();
       edit(date);
-    }, 'primary'));
+    }, 'primary');
+    title.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        commit.click();
+      }
+    });
+    editor.append(field('Your title', title), commit);
     if (pick) editor.append(button('Remove nomination', () => {
       model.removePick(board, pick.id);
       save();
@@ -4309,6 +4329,7 @@ function favoriteDaysDialog(page) {
   draw();
   dialog.addEventListener('close', () => {
     history.clear();
+    memories.replaceChildren();
     calendar.replaceChildren();
     editor.replaceChildren();
     file.value = '';
@@ -5165,15 +5186,18 @@ function yearbookDialog(page) {
     options.append(field(label, check));
     return { list, label, check };
   });
+  if (lists.length) panel.body.append(options);
   if (page.favoriteDays?.picks.length) {
     const days = page.favoriteDays;
     const approvals = new Set();
-    options.append(element('legend', 'Favorite Days · approve individual titles for this print only'));
+    const approvalGroup = element('fieldset', undefined, 'ballot-choices');
+    approvalGroup.append(element('legend', 'Favorite Days · approve titles for this print or image only'));
+    panel.body.append(approvalGroup);
     for (const { id } of model.orderedList(days, 'experienced')) {
       const pick = days.picks.find(item => item.id === id);
       const check = input('checkbox', '', { checked: false });
       check.addEventListener('change', () => check.checked ? approvals.add(id) : approvals.delete(id));
-      options.append(field(pick.title, check));
+      approvalGroup.append(field(pick.title, check));
     }
     const list = { get entries() { return dayChapter(model, days, approvals).map(title => ({ title })); } };
     choices.push({ list, label: 'Favorite Days', check: { get checked() { return approvals.size > 0; } } });
@@ -5250,7 +5274,7 @@ function yearbookDialog(page) {
     feedback.textContent = chosen.length ? chosen.length + ' selected · ' + count + ' entries' : 'Select a list to preview.';
   }
   if (choices.length) {
-    panel.body.append(options, field('Show per list', limit), field('Print credits', includeCredits), feedback, preview, element('p', 'Preview one PNG per selected list. Choose Top 10 or Top 5 if any list exceeds ten picks.', 'form-help'), image, imagePreview);
+    panel.body.append(field('Show per list', limit), field('Print credits', includeCredits), feedback, preview, element('p', 'Preview one PNG per selected list. Choose Top 10 or Top 5 if any list exceeds ten picks.', 'form-help'), image, imagePreview);
     panel.body.addEventListener('change', refresh);
     panel.footer.append(print);
     refresh();

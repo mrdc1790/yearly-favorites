@@ -61,20 +61,33 @@ function favoriteDaysDialog(page) {
   const calendar = element('div', undefined, 'days-calendar');
   const ranking = element('div');
   const editor = element('div');
+  const memories = element('div');
+  memories.style.overflowWrap = 'anywhere';
   const picks = new Map(board.picks.map(pick => [pick.note, pick]));
   let history = new Map();
   let selected;
+  function showMemories() {
+    memories.replaceChildren();
+    for (const memory of history.get(selected) ?? []) memories.append(element('p', memory));
+  }
   file.addEventListener('change', async () => {
     const source = file.files[0];
+    history.clear();
+    showMemories();
+    draw();
+    panel.error.textContent = '';
     if (!source) return;
+    const current = () => dialog.open && file.isConnected && file.files[0] === source;
     try {
-      const titles = historyTitles(JSON.parse(await source.text()), page.year);
-      if (!dialog.open || !file.isConnected || file.files[0] !== source) return;
+      const text = await source.text();
+      if (!current()) return;
+      const titles = historyTitles(JSON.parse(text), page.year);
       history = titles;
       panel.error.textContent = titles.size ? '' : 'No dated titles found for this year.';
       draw();
-      if (selected) edit(selected);
+      showMemories();
     } catch {
+      if (!current()) return;
       panel.error.textContent = 'Could not read this file. Choose a Journal Companion JSON export.';
     }
   });
@@ -91,9 +104,9 @@ function favoriteDaysDialog(page) {
     selected = date;
     const pick = picks.get(date);
     const title = input('text', pick?.title ?? '');
-    editor.replaceChildren(element('h3', date));
-    for (const memory of history.get(date) ?? []) editor.append(element('p', memory));
-    editor.append(field('Your title', title), button(pick ? 'Save title' : 'Nominate day', () => {
+    editor.replaceChildren(element('h3', date), memories);
+    showMemories();
+    const commit = button(pick ? 'Save title' : 'Nominate day', () => {
       if (!title.value.trim()) {
         panel.error.textContent = 'Enter a title for the day.';
         return;
@@ -102,7 +115,14 @@ function favoriteDaysDialog(page) {
       panel.error.textContent = '';
       save();
       edit(date);
-    }, 'primary'));
+    }, 'primary');
+    title.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        commit.click();
+      }
+    });
+    editor.append(field('Your title', title), commit);
     if (pick) editor.append(button('Remove nomination', () => {
       model.removePick(board, pick.id);
       save();
@@ -154,6 +174,7 @@ function favoriteDaysDialog(page) {
   draw();
   dialog.addEventListener('close', () => {
     history.clear();
+    memories.replaceChildren();
     calendar.replaceChildren();
     editor.replaceChildren();
     file.value = '';

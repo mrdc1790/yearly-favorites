@@ -267,6 +267,67 @@ async function checkScoreOrder(page, tap, draft) {
   assert.deepEqual(model.readArchive(await draft()), archive);
 }
 
+async function checkFavoriteDays(page, tap, draft) {
+  await tap('Favorite Days');
+  const file = page.getByLabel('Open private history');
+  const history = title => ({
+    name: 'history.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ experiences: [{ title: '2027-01-02 ' + title }] })),
+  });
+  await file.setInputFiles(history('Unpublished'));
+  await tap('2027-01-02 memory');
+  const title = page.getByLabel('Your title', { exact: true });
+  await title.fill('First snow');
+  const dialog = page.locator('dialog');
+  assert.match(await dialog.innerText(), /Unpublished/);
+  await file.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{') });
+  await page.getByText(/Could not read this file/).waitFor();
+  assert.doesNotMatch(await dialog.innerText(), /Unpublished/);
+  assert.equal(await dialog.locator('.days-grid [aria-label*="memory"]').count(), 0);
+  await file.setInputFiles(history('Private' + 'x'.repeat(120)));
+  await page.getByText(/Privatexxx/).waitFor();
+  assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+  await file.setInputFiles([]);
+  assert.doesNotMatch(await dialog.innerText(), /Privatexxx/);
+  assert.equal(await title.inputValue(), 'First snow');
+  await title.press('Enter');
+  await tap('2027-01-03');
+  await title.fill('Hidden day');
+  await tap('Nominate day');
+  await tap('Up · Hidden day');
+  await file.setInputFiles(history('Unpublished'));
+  await tap('2027-01-02 memory nominated');
+  await tap('Done');
+  await tap('Favorite Days');
+  await tap('2027-01-02 nominated');
+  assert.doesNotMatch(await dialog.innerText(), /Unpublished/);
+  await tap('Done');
+  const backup = await readFile(await downloaded(page, () => page.tap('#save-archive')));
+  assert.doesNotMatch(backup.toString(), /Unpublished|Privatexxx|history\.json/);
+  const expected = model.readArchive(backup.toString());
+  assert.deepEqual(expected.years[0].favoriteDays.lists.experienced.map(row => row.id), [2, 1]);
+  await page.setInputFiles('#archive-file', { name: 'days.json', mimeType: 'application/json', buffer: backup });
+  await tap('Replace archive');
+  assert.deepEqual(model.readArchive(await draft()), expected);
+  await tap('Print yearbook');
+  const group = page.getByRole('group', { name: /Favorite Days/ });
+  const approved = group.getByLabel('First snow');
+  assert.equal(await group.locator(':checked').count(), 0);
+  await approved.check();
+  assert.deepEqual(await page.locator('.yearbook-row span').allTextContents(), ['First snow']);
+  await tap('Preview image');
+  assert.equal(await dialog.locator('canvas').count(), 1);
+  await approved.uncheck();
+  assert.equal(await dialog.locator('canvas').count(), 0);
+  await approved.check();
+  await tap('Done');
+  await tap('Print yearbook');
+  assert.equal(await group.locator(':checked').count(), 0);
+  assert.equal(await dialog.locator('.yearbook-row').count(), 0);
+  await tap('Done');
+  assert.deepEqual(model.readArchive(await draft()), expected);
+}
+
 async function checkFilteredAlbums(page, tap, draft, desktop) {
   const archive = model.emptyArchive();
   const year = model.makeYear(2027);
@@ -986,6 +1047,7 @@ async function check(desktop) {
     assert.deepEqual(model.readArchive(await draft()), long);
     await checkFilteredAlbums(page, tap, draft, desktop);
     await checkScoreOrder(page, tap, draft);
+    await checkFavoriteDays(page, tap, draft);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
     console.log((desktop ? '1366 × 768' : '320 × 568') + ' offline workflows passed.');
