@@ -2,6 +2,15 @@
 
 ## Candidate
 
+[v1.2.0-rc.1](https://github.com/mrdc1790/yearly-favorites-studio/releases/tag/v1.2.0-rc.1) is a prerelease. Verify the [HTML](https://github.com/mrdc1790/yearly-favorites-studio/releases/download/v1.2.0-rc.1/yearly-favorites-v1.2.0-rc.1.html) against its [SHA-256 file](https://github.com/mrdc1790/yearly-favorites-studio/releases/download/v1.2.0-rc.1/yearly-favorites-v1.2.0-rc.1.html.sha256). Use a fictional archive for acceptance.
+
+## Remaining acceptance
+
+- [ ] Open the downloaded HTML on a physical Android phone. Record model, OS, browser and result.
+- [ ] Test touch, scrolling, cancel and undo with [the reorder example](../examples/reorder.json). Transfer and restore the resulting backup and compare parent and nested positions.
+- [ ] With a human screen-reader user, check spoken position, keyboard focus recovery and Favorite Days sharing approvals. Record actual results.
+- [ ] Record independent first use and any blockers before deciding on stable publication.
+
 The post-v1.1.0 changes include import undo, recovery safeguards, comparison
 and sharing improvements, nested ranking controls, score previews,
 same-year event views and Favorite Days. A minor release

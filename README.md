@@ -16,13 +16,13 @@ A single film card can rank differently in **Watched in 2026** and **Released in
 2. Choose **Explore a sample**. Compare the Movies lists or open **TV shows → Second Ferry → Seasons**.
 3. Choose **Back to my archive → Start a year**. Add a few picks and use **Download backup** to keep a separate copy. Start on desktop if your phone previews downloaded HTML without running it.
 
-The v1.1.0 build supports schema 7, unranked history and selective ballots. The v1.0.0 release reads backups through schema 6. Keep your original backup for older builds.
+The [v1.2.0-rc.1 prerelease](https://github.com/mrdc1790/yearly-favorites-studio/releases/download/v1.2.0-rc.1/yearly-favorites-v1.2.0-rc.1.html) adds Favorite Days and linked movie records. Download a backup before testing. Both the candidate and stable v1.1.0 use schema 7. Older builds can drop private day nominations and extra movie sources when saving. See the [device checklist](docs/RELEASE-READINESS.md) before adopting the candidate.
 
 ## Curate and compare
 
 - **Create annual and all-time boards.** Use ordered lists, S–D tiers, or a Face-off to review a proposed order from pairwise choices.
 - **Capture the context.** Keep notes, tags, optional scores, and trip dates. Add an ordered list to a card for a show’s seasons or an album’s tracks.
-- **[Favorite Days](docs/TUTORIAL.md#favorite-days)** in the source build lets you search local journal titles, compare dates privately and approve individual titles for the printed yearbook.
+- **[Favorite Days](docs/TUTORIAL.md#favorite-days)** in v1.2.0-rc.1 lets you search local journal titles, compare dates privately and approve individual titles for the printed yearbook.
 - **Review imports.** Paste spreadsheet cells or open a CSV or TSV. Dedicated importers support IMDb ratings, Letterboxd diaries, and Goodreads library exports. On Movies, confirm a match to show both providers on one card. Use the current build for linked backups. Album imports can group Spotify track rows by album.
 - **Reuse and share deliberately.** Save a board layout as a template. [Choose which lists to share](docs/TUTORIAL.md#share-one-list-with-a-friend), compare ballots with friends, or merge new cards from another archive while preserving existing ranks.
 

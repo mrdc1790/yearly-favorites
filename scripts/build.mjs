@@ -15,6 +15,7 @@ const policy = [
   "form-action 'none'",
 ].join('; ');
 const output = read('../src/shell.html')
+  .replace('<!-- VERSION -->', () => `<meta name="generator" content="Yearly Favorites v${JSON.parse(read('../package.json')).version}">`)
   .replace('<!-- LICENSE -->', () => `<!--\n${read('../LICENSE').trimEnd()}\n-->`)
   .replace('<!-- CONTENT SECURITY POLICY -->', () => `<meta http-equiv="Content-Security-Policy" content="${policy}">`)
   .replace('<!-- STYLES -->', () => `<style>${styles}</style>`)
