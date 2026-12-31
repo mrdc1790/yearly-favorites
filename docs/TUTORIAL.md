@@ -154,6 +154,12 @@ On **Movies**, edit cards to add runtime in minutes and optional genres. **Doubl
 
 Both tools need two visible ranked picks. Close the dialog to discard the plan.
 
+### Same-year events
+
+When you select an annual event board with identical lists, Studio shows **Experienced** once. **Both** shows the two lists. Each order stays independent. Moving a card in the automatic single view reveals both lists when the rankings diverge. Selecting a view yourself keeps that view. All-time still has one ranking.
+
+For a new same-year performance, **Include in both** fills both years and checks both placements. On a saved card in both lists, the summary shows the year and both ranks or tiers. Open **Edit years or lists** to change them. For a recording from 2025 first experienced in 2027, use the 2027 board, enter 2025 as the event year and keep only Experienced checked. No new date or placement is inferred from a title.
+
 ### Preview a ranking by score
 
 Choose **By score** on a list with personal scores out of 10. Imported provider badges and calculated TV totals do not count as personal scores. Zero is a score. Blank scores stay in place.

@@ -682,6 +682,17 @@ const BoardModel = (() => {
     return pick.runtimeMinutes < 30 ? 'ep' : 'album';
   }
 
+  // Compare the full annual lists, including pending picks and order within tiers.
+  // A shared event date alone says nothing about a person's two rankings.
+  function sameEventLists(board, year) {
+    if (board.kind !== 'event' || !validYear(year) || !board.picks.length ||
+        board.picks.some(pick => pick.originYear !== year || pick.experiencedYear !== year)) return false;
+    const a = orderedList(board, 'experienced');
+    const b = orderedList(board, 'origin');
+    return a.length === board.picks.length && b.length === a.length &&
+      a.every((row, i) => row.id === b[i].id && row.tier === b[i].tier);
+  }
+
   function filteredList(board, lens, { search = '', unrankedOnly = false, releaseFilter = '', genre = '', albumSection = '', companion = '', newOnly = false, year } = {}) {
     const picks = new Map(board.picks.map(pick => [pick.id, pick]));
     return orderedList(board, lens).filter(({ id, tier }) => {
@@ -805,7 +816,7 @@ const BoardModel = (() => {
     readArchive, readTemplate, writeTemplate, templateFromYear, savePick, removePick, orderedList, changeFormat,
     movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, planImportedMedia, addImportedMedia, mediaOriginLabel, mediaSources, sourceConflict,
     planFilmRatings, applyFilmRatings,
-    listHeading, makeAllTime, genresFrom, pickKey, filteredList, releaseKind, reorderSubset,
+    listHeading, makeAllTime, genresFrom, pickKey, filteredList, releaseKind, reorderSubset, sameEventLists,
     isTripBoard, albumSections, albumMatches, tripDetails, tripsOn, mergeArchive,
   };
 })();

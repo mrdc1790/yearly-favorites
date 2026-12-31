@@ -170,6 +170,7 @@ Use fictional public fixtures, preserve backward-compatible archives, require ex
 ### Score review
 
 - [x] Offer a one-time score preview for visible cards, separate pending from ranked picks, protect unchecked positions and support explicit tier thresholds. Tested zero, absent and tied scores, both lists, undo and backup export. No background reordering.
+- [x] Show one list on entry to matching annual event boards and summarize both placements in the editor. Preserve distinct years, orders and unranked membership. All-time keeps its existing single ranking.
 
 ### Nested ranking validation
 

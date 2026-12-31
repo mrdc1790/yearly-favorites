@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-aZsAUwAE0HWN4qQhsUh0myMfjNBya6GyX+tUzWl/Da4=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-NQjCd8LxKoLtJK4HWq61s1rXI/2WZYUjjHFh+9VPtWI=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-NLAt33gL57/pGTGRx1YKnnCaPcP97WfCA3gv4Y+V6QU=' 'sha256-K6pEOeo99qp4yMKF3qQDEGRG0zunSZG1aIG80FsIiEQ=' 'sha256-f49kVgNW9g6Du5MnpBXwVI8tdEQpQVATRSHpCXmr5FM='; style-src 'sha256-QURtAY0b5PpQ2RbjsYf9a93Kdn+1PwBDJ2OnUzUAmGQ='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-o52kFGYUVPlCkx3y68WgbfGXLMW69IbFNmvKa5lgHPc=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-NQjCd8LxKoLtJK4HWq61s1rXI/2WZYUjjHFh+9VPtWI=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-y9KTK9A+nRk1Q6YkRXNTBOLynoyPeZQ1Lru2lCqlyFA=' 'sha256-K6pEOeo99qp4yMKF3qQDEGRG0zunSZG1aIG80FsIiEQ=' 'sha256-f49kVgNW9g6Du5MnpBXwVI8tdEQpQVATRSHpCXmr5FM='; style-src 'sha256-BocyEmuHRzq0MTBNzMVwfZZSOczexYcZPsMnLDySu+k='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -395,6 +395,8 @@ textarea { resize: vertical; }
 fieldset { min-width: 0; margin: 0; padding: .55rem .65rem .7rem; border: 1px solid var(--border); border-radius: .5rem; }
 legend { padding: 0 .2rem; color: var(--muted); font-size: .81rem; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.placement-details { display: grid; gap: .7rem; }
+details[open] > .placement-details { margin-top: .7rem; }
 .form-help { color: var(--muted); font-size: .82rem; }
 .placement-option { display: flex; align-items: center; justify-content: space-between; gap: .55rem; min-height: 2.5rem; }
 .placement-option label { display: flex; align-items: center; }
@@ -1419,6 +1421,17 @@ const BoardModel = (() => {
     return pick.runtimeMinutes < 30 ? 'ep' : 'album';
   }
 
+  // Compare the full annual lists, including pending picks and order within tiers.
+  // A shared event date alone says nothing about a person's two rankings.
+  function sameEventLists(board, year) {
+    if (board.kind !== 'event' || !validYear(year) || !board.picks.length ||
+        board.picks.some(pick => pick.originYear !== year || pick.experiencedYear !== year)) return false;
+    const a = orderedList(board, 'experienced');
+    const b = orderedList(board, 'origin');
+    return a.length === board.picks.length && b.length === a.length &&
+      a.every((row, i) => row.id === b[i].id && row.tier === b[i].tier);
+  }
+
   function filteredList(board, lens, { search = '', unrankedOnly = false, releaseFilter = '', genre = '', albumSection = '', companion = '', newOnly = false, year } = {}) {
     const picks = new Map(board.picks.map(pick => [pick.id, pick]));
     return orderedList(board, lens).filter(({ id, tier }) => {
@@ -1542,7 +1555,7 @@ const BoardModel = (() => {
     readArchive, readTemplate, writeTemplate, templateFromYear, savePick, removePick, orderedList, changeFormat,
     movePick, yearMarkdown, tvCriteria, tvScore, tvScoreLabel, planImportedMedia, addImportedMedia, mediaOriginLabel, mediaSources, sourceConflict,
     planFilmRatings, applyFilmRatings,
-    listHeading, makeAllTime, genresFrom, pickKey, filteredList, releaseKind, reorderSubset,
+    listHeading, makeAllTime, genresFrom, pickKey, filteredList, releaseKind, reorderSubset, sameEventLists,
     isTripBoard, albumSections, albumMatches, tripDetails, tripsOn, mergeArchive,
   };
 })();
@@ -2704,7 +2717,9 @@ function mergeBackup(file, text) {
 }
 
 function chooseBoard(board, scroll = false) {
-  selection = { year: selection.year, board, view: 'both' };
+  const year = selection.year;
+  const compact = board && !sample && model.sameEventLists(board, year.year);
+  selection = { year, board, view: compact ? 'experienced' : 'both', compact };
   render(board ? '.board-title' : '.overview-heading', scroll);
 }
 
@@ -2868,7 +2883,8 @@ function boardCanvas(year, board) {
   title.prepend(element('span', undefined, 'board-marker'));
   const activeLenses = model.lenses(board, year.year);
   const format = board.format === 'tiers' ? 'Tier board' : 'Ranked board';
-  const caption = activeLenses.length > 1 ? `${format} · A pick can place differently in each list.` : format;
+  const caption = selection.compact ? 'Both lists match. Ranking changes affect Experienced only and show both lists again.' :
+    activeLenses.length > 1 ? `${format} · A pick can place differently in each list.` : format;
   text.append(title, element('p', caption, 'board-caption'));
   bar.append(text);
   const tools = element('div', undefined, 'actions board-tools');
@@ -2912,6 +2928,7 @@ function boardCanvas(year, board) {
     switcher.setAttribute('aria-label', 'Lists to show');
     for (const [value, label] of [['both', 'Both'], ...activeLenses.map(lens => [lens, model.lensLabel(board, lens)])]) {
       const choice = button(label, () => {
+        selection.compact = false;
         selection.view = value;
         render(`.switcher [data-view="${value}"]`);
       }, 'small');
@@ -3359,6 +3376,10 @@ function enableDrop(list, board, lens, tier, placements, filtered) {
 }
 
 function render(focus, scroll = false) {
+  if (selection.compact && !model.sameEventLists(selection.board, selection.year.year)) {
+    selection.compact = false;
+    selection.view = 'both';
+  }
   rememberLocation();
   renderNavigation();
   const { year, board } = selection;
@@ -3896,10 +3917,38 @@ function pickDialog(year, board, fromLens, pick, startDate, showRanking = false)
     }
     panel.body.append(presets);
   }
-  if (dates.childElementCount) panel.body.append(dates);
-  panel.body.append(placementGroup);
+  const annualEvent = !allTime && board.kind === 'event';
+  if (annualEvent && !pick) {
+    const both = button('Include in both for ' + year.year, () => {
+      origin.value = experienced.value = year.year;
+      for (const { include, tier } of placementFields.values()) {
+        include.checked = true;
+        tier.disabled = false;
+      }
+      placementFields.get(fromLens).tier.focus();
+    }, 'small');
+    panel.body.append(both);
+  }
+  const sameYear = annualEvent && pick?.experiencedYear === year.year && pick.originYear === year.year &&
+    [...placementFields.values()].every(item => item.include.checked);
+  const placementDetails = sameYear ? element('div', undefined, 'placement-details') : panel.body;
+  if (dates.childElementCount) placementDetails.append(dates);
+  placementDetails.append(placementGroup);
   if (!allTime && board.kind !== 'experience') {
-    panel.body.append(element('p', 'Choose one or both lists. A pick can have a different rank in each.', 'form-help'));
+    placementDetails.append(element('p', 'Choose one or both lists. A pick can have a different rank in each.', 'form-help'));
+  }
+  if (sameYear) {
+    const details = element('details');
+    const labels = [...placementFields].map(([lens, { tier }]) => {
+      const position = model.orderedList(board, lens).findIndex(item => item.id === pick.id) + 1;
+      const rank = tier.value === model.unranked ? 'unranked' : board.format === 'tiers' ? tier.value + ' tier' : '#' + position;
+      return model.lensLabel(board, lens) + ' ' + rank;
+    });
+    const summary = element('summary', year.year + ' · ' + labels.join(' · ') + ' · Edit years or lists');
+    placementDetails.addEventListener('input', () => { summary.textContent = 'Review years and lists'; });
+    placementDetails.addEventListener('invalid', () => { details.open = true; }, true);
+    details.append(summary, placementDetails);
+    panel.body.append(details);
   }
   panel.body.append(field(trips ? 'Trip highlights' : 'Why it stuck', note));
   if (rating) panel.body.append(rating.details);

@@ -5,6 +5,33 @@ const model = require('../src/model.js');
 const seedPick = (title, originYear = null) => ({ title, note: `Remember ${title}.`, originYear });
 const roundTrip = archive => model.readArchive(JSON.stringify(archive));
 
+test('compact annual events require identical dates, membership, tiers and order', () => {
+  const archive = model.emptyArchive();
+  const year = model.makeYear(2027);
+  archive.years.push(year);
+  const board = year.boards.find(item => item.name === 'Live sets');
+  assert.equal(model.sameEventLists(board, 2027), false);
+  for (const tier of ['A', 'A', model.unranked]) {
+    model.savePick(board, 2027, null, seedPick('Set'), { experienced: tier, origin: tier });
+  }
+  assert.equal(model.sameEventLists(board, 2027), true);
+  assert.equal(model.sameEventLists(board, null), false);
+  assert.equal(model.sameEventLists({ ...board, kind: 'release' }, 2027), false);
+  [board.lists.origin[0], board.lists.origin[1]] = [board.lists.origin[1], board.lists.origin[0]];
+  assert.equal(model.sameEventLists(board, 2027), false);
+  board.lists.origin = structuredClone(board.lists.experienced);
+  board.format = 'tiers';
+  board.lists.origin[0].tier = 'B';
+  assert.equal(model.sameEventLists(board, 2027), false);
+  board.lists.origin[0].tier = 'A';
+  assert.equal(model.sameEventLists(board, 2027), true);
+  board.lists.origin.pop();
+  assert.equal(model.sameEventLists(board, 2027), false);
+  board.picks[2].originYear = 2025;
+  assert.equal(model.sameEventLists(board, 2027), false);
+  assert.deepEqual(roundTrip(archive), archive);
+});
+
 test('old backups migrate in order and preserve unknown source years and draft notes', () => {
   const legacy = { schemaVersion: 1, years: [{
     year: 2026,

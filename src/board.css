@@ -361,6 +361,8 @@ textarea { resize: vertical; }
 fieldset { min-width: 0; margin: 0; padding: .55rem .65rem .7rem; border: 1px solid var(--border); border-radius: .5rem; }
 legend { padding: 0 .2rem; color: var(--muted); font-size: .81rem; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.placement-details { display: grid; gap: .7rem; }
+details[open] > .placement-details { margin-top: .7rem; }
 .form-help { color: var(--muted); font-size: .82rem; }
 .placement-option { display: flex; align-items: center; justify-content: space-between; gap: .55rem; min-height: 2.5rem; }
 .placement-option label { display: flex; align-items: center; }

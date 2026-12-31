@@ -267,6 +267,53 @@ async function checkScoreOrder(page, tap, draft) {
   assert.deepEqual(model.readArchive(await draft()), archive);
 }
 
+async function checkEventLists(page, tap, draft) {
+  const archive = model.emptyArchive();
+  const year = model.makeYear(2027);
+  archive.years.push(year);
+  const board = year.boards.find(item => item.name === 'Live sets');
+  for (const title of ['North', 'South']) {
+    model.savePick(board, 2027, null, { title, note: 'Keep', rating: 8 }, { experienced: 'A', origin: 'A' });
+  }
+  await page.setInputFiles('#archive-file', {
+    name: 'events.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(archive)),
+  });
+  await tap('Replace archive');
+  const open = () => page.locator('#board-nav').getByRole('button', { name: 'Live sets', exact: true }).tap();
+  await open();
+  assert.equal(await page.locator('.lane').count(), 1);
+  assert.deepEqual(model.readArchive(await draft()), archive);
+  await tap('Move earlier: South');
+  assert.equal(await page.locator('.lane').count(), 2);
+  board.lists.experienced.reverse();
+  await open();
+  assert.equal(await page.locator('.lane').count(), 2);
+  await tap('Edit South');
+  const summary = page.locator('dialog summary').filter({ hasText: /Edit years or lists/ });
+  assert.match(await summary.innerText(), /Experienced #1 · Happened #2/);
+  assert.ok(await page.getByLabel('Event year', { exact: true }).isHidden());
+  await tap('Save pick');
+  assert.deepEqual(model.readArchive(await draft()), archive);
+  await tap('Add pick to Experienced in 2027');
+  await page.getByLabel('Pick title').fill('East');
+  await tap('Include in both for 2027');
+  await tap('Save pick');
+  model.savePick(board, 2027, null, { title: 'East', note: '' }, { experienced: model.unranked, origin: model.unranked });
+  assert.deepEqual(model.readArchive(await draft()), archive);
+  await tap('Edit East');
+  await summary.tap();
+  await page.getByRole('checkbox', { name: 'Happened in 2027' }).uncheck();
+  await page.getByLabel('Event year', { exact: true }).fill('2025');
+  await tap('Save pick');
+  model.savePick(board, 2027, 3, { title: 'East', note: '', originYear: 2025 }, { experienced: model.unranked });
+  await tap('Edit East');
+  assert.equal(await summary.count(), 0);
+  assert.equal(await page.getByLabel('Event year', { exact: true }).inputValue(), '2025');
+  await tap('Cancel');
+  const saved = await downloaded(page, () => page.tap('#save-archive'));
+  assert.deepEqual(model.readArchive(await readFile(saved, 'utf8')), archive);
+}
+
 async function checkFavoriteDays(page, tap, draft) {
   await tap('Favorite Days');
   const file = page.getByLabel('Open private history');
@@ -1048,6 +1095,7 @@ async function check(desktop) {
     await checkFilteredAlbums(page, tap, draft, desktop);
     await checkScoreOrder(page, tap, draft);
     await checkFavoriteDays(page, tap, draft);
+    await checkEventLists(page, tap, draft);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
     console.log((desktop ? '1366 × 768' : '320 × 568') + ' offline workflows passed.');

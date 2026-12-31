@@ -37,6 +37,8 @@ The v1.1.0 build supports schema 7, unranked history and selective ballots. The 
 
 Choose **By score** to [preview a sort or tier changes](docs/TUTORIAL.md#preview-a-ranking-by-score). Only checked cards move. Use **Undo ranking** to restore the previous order.
 
+For [same-year events](docs/TUTORIAL.md#same-year-events), matching lists open in one view. You can always display both and rank them independently.
+
 ### Rank items inside a card
 
 Edit a pick, expand **Ranking inside this card**, and give the list a name. Enter one title per line in rank order and open the named list from the saved card.
