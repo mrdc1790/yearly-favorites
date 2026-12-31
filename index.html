@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-o52kFGYUVPlCkx3y68WgbfGXLMW69IbFNmvKa5lgHPc=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-NQjCd8LxKoLtJK4HWq61s1rXI/2WZYUjjHFh+9VPtWI=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-GjDYqEJ1cwbuwL19OIpsGK7OZYhwJdt65aL9UB1aJHQ=' 'sha256-6vHiXkO+7Czse0ibNkxUkv3WPdknhFY4f2nY5kEq9J4=' 'sha256-f49kVgNW9g6Du5MnpBXwVI8tdEQpQVATRSHpCXmr5FM='; style-src 'sha256-xJX3NDFGGyUKYik0xkvs9bMeOMuB8AAfTkJYvn0vka0='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-o52kFGYUVPlCkx3y68WgbfGXLMW69IbFNmvKa5lgHPc=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-NQjCd8LxKoLtJK4HWq61s1rXI/2WZYUjjHFh+9VPtWI=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-GjDYqEJ1cwbuwL19OIpsGK7OZYhwJdt65aL9UB1aJHQ=' 'sha256-2JCabjhW6DAW2LbW7WOyAYFbKmqgddhIx+6QOlk9/D4=' 'sha256-f49kVgNW9g6Du5MnpBXwVI8tdEQpQVATRSHpCXmr5FM='; style-src 'sha256-xJX3NDFGGyUKYik0xkvs9bMeOMuB8AAfTkJYvn0vka0='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -4273,7 +4273,18 @@ function datedPicks(model, page) {
         if (source.provider === 'letterboxd') add(source.date, 'Watched · ' + pick.title);
         if (source.provider === 'goodreads') add(source.date, 'Read · ' + pick.title);
       }
-      if (board.kind === 'event') add(pick.context, board.name + ' · ' + pick.title);
+      if (board.kind === 'event') {
+        const context = pick.context?.trim() ?? '';
+        const label = board.name + ' · ' + pick.title;
+        if (allowed.has(context)) add(context, label);
+        else if (model.key(board.name) === 'live sets') {
+          // Rankings exports one US date, alone or after a festival label.
+          const dates = context.match(/\b(?:\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}\/\d{4})\b/g) ?? [];
+          if (dates.length !== 1 || !(context === dates[0] || context.endsWith(' · ' + dates[0]))) continue;
+          const [month, day, year] = dates[0].split('/');
+          add(year ? year + '-' + month.padStart(2, '0') + '-' + day.padStart(2, '0') : dates[0], label);
+        }
+      }
       if (pick.trip?.start) {
         for (const date of days) {
           if (date >= pick.trip.start && date <= (pick.trip.end || pick.trip.start)) add(date, 'Trip · ' + pick.title);

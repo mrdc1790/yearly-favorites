@@ -9,6 +9,11 @@ test('local calendar links only experienced picks with explicit dates', () => {
   const add = (name, fields, placement = { experienced: 'A' }) =>
     model.savePick(page.boards.find(b => b.name === name), 2027, null, { title: name, note: '', ...fields }, placement);
   add('Live sets', { context: date });
+  add('Live sets', { context: 'Festival · Day 1 · 2/14/2027', title: 'Night set' });
+  add('Live sets', { context: '02/14/2027', title: 'Opening set' });
+  for (const context of ['2/14/2026', '2/29/2027', '2/12/2027 · 2/13/2027', 'Maybe 2/13/2027']) {
+    add('Live sets', { context });
+  }
   add('Festivals', { context: date }, { origin: 'A' });
   add('Vacations and trips', { trip: { start: date, end: '2027-02-14' } });
   const films = page.boards.find(b => b.name === 'Movies');
@@ -19,7 +24,7 @@ test('local calendar links only experienced picks with explicit dates', () => {
   const linked = require('../src/favorite-days.js').datedPicks(model, page);
   assert.equal(linked.size, 2);
   assert.deepEqual(linked.get(date).sort(), ['Live sets · Live sets', 'Trip · Vacations and trips', 'Watched · Movies']);
-  assert.deepEqual(linked.get('2027-02-14'), ['Trip · Vacations and trips']);
+  assert.deepEqual(linked.get('2027-02-14').sort(), ['Live sets · Night set', 'Live sets · Opening set', 'Trip · Vacations and trips']);
   assert.equal(JSON.stringify(page), before);
 });
 

@@ -248,7 +248,7 @@ For long lists inside a card, choose **Reorder entries**, select **Entry to move
 
 Open a year and choose **Favorite Days**. Select a date, enter your own title and nominate it. Use **Up** and **Down** to order the private chapter. Select a ranked title to rename or remove it.
 
-Even without a journal, search for a trip, movie, book or event on this year’s Experienced list. The calendar uses trip date ranges, Letterboxd watch dates, Goodreads read dates and event context containing only a YYYY-MM-DD date. It ignores ratings, review dates and release-only picks. These reminders stay in the calendar. They never nominate a day or appear in its yearbook chapter.
+Even without a journal, search for a trip, movie, book or event on this year’s Experienced list. The calendar uses trip date ranges, Letterboxd watch dates, Goodreads read dates and event context containing only a YYYY-MM-DD date. Live sets also accepts a single U.S. date like `2/14/2027` or `Festival · Day 1 · 2/14/2027`. It ignores ratings, review dates and release-only picks. These reminders stay in the calendar. They never nominate a day or appear in its yearbook chapter.
 
 Optionally open a local Journal Companion JSON export. Studio groups experience titles by the UTC day of `sortDate` in milliseconds. Check late nights against your local calendar. Without a sort date, titles starting with an ISO date such as 2024-02-29 still work. A dot marks a memory and a star marks a nomination. Search by word or date, then choose a matching day. Changing or clearing the file removes the old journal titles and keeps your title in progress. Press Enter to save the title. Closing the calendar clears the history.
 

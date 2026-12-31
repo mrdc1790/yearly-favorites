@@ -55,7 +55,18 @@ function datedPicks(model, page) {
         if (source.provider === 'letterboxd') add(source.date, 'Watched · ' + pick.title);
         if (source.provider === 'goodreads') add(source.date, 'Read · ' + pick.title);
       }
-      if (board.kind === 'event') add(pick.context, board.name + ' · ' + pick.title);
+      if (board.kind === 'event') {
+        const context = pick.context?.trim() ?? '';
+        const label = board.name + ' · ' + pick.title;
+        if (allowed.has(context)) add(context, label);
+        else if (model.key(board.name) === 'live sets') {
+          // Rankings exports one US date, alone or after a festival label.
+          const dates = context.match(/\b(?:\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}\/\d{4})\b/g) ?? [];
+          if (dates.length !== 1 || !(context === dates[0] || context.endsWith(' · ' + dates[0]))) continue;
+          const [month, day, year] = dates[0].split('/');
+          add(year ? year + '-' + month.padStart(2, '0') + '-' + day.padStart(2, '0') : dates[0], label);
+        }
+      }
       if (pick.trip?.start) {
         for (const date of days) {
           if (date >= pick.trip.start && date <= (pick.trip.end || pick.trip.start)) add(date, 'Trip · ' + pick.title);

@@ -414,7 +414,7 @@ async function checkRollover(page, tap, draft) {
   original.allTime = model.makeAllTime();
   model.savePick(original.allTime.boards[0], null, null, { title: 'Lifetime', note: 'Keep' }, { experienced: 'S' });
   model.savePick(year.boards.find(b => b.name === 'Live sets'), year.year, null,
-    { title: 'Glass parade', context: '2027-06-15', note: '' }, { experienced: 'A' });
+    { title: 'Glass parade', context: 'Festival · Day 2 · 6/15/2027', note: '' }, { experienced: 'A' });
   await page.setInputFiles('#archive-file', {
     name: 'year.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(original)),
   });
