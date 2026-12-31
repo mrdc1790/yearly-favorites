@@ -197,6 +197,22 @@ async function checkFirstUse(browser, viewport, bundle) {
   await page.context().close();
 }
 
+async function dragTile(page, source, target, cancel = false) {
+  await source.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const from = await source.boundingBox();
+  const to = await target.boundingBox();
+  const session = await page.context().newCDPSession(page);
+  const send = (type, point) => session.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+  const point = { x: to.x + to.width / 2, y: to.y + to.height * .8 };
+  assert.ok(point.y > 0 && point.y < page.viewportSize().height);
+  await send('touchStart', { x: from.x + from.width / 2, y: from.y + from.height / 2 });
+  await send('touchMove', point);
+  await page.locator('[data-drop]').waitFor();
+  await send(cancel ? 'touchCancel' : 'touchEnd');
+  await session.detach();
+  assert.equal(await page.locator('[data-drop], [data-dragging], dialog[open]').count(), 0);
+}
+
 async function check(desktop) {
   const browser = await chromium.launch({ executablePath: process.env.PW_CHROME });
   try {
@@ -463,6 +479,19 @@ async function check(desktop) {
     await tap('Cancel');
     assert.equal(await draft(), inboxBaseline);
     await search.fill('Novel 1');
+    const tiles = page.locator('.rank-list .rank-tile');
+    const secondCard = page.locator('.rank-list .pick-card').nth(1);
+    await dragTile(page, tiles.first(), secondCard, true);
+    assert.equal(await draft(), inboxBaseline);
+    await dragTile(page, tiles.first(), secondCard);
+    const shifted = model.readArchive(await draft()).years[0].boards[0];
+    assert.deepEqual(shifted.lists.experienced.map(p => p.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 10, 12, 13, 14]);
+    assert.deepEqual(shifted.lists.origin, list.lists.origin);
+    await tap('Undo ranking');
+    assert.equal(await draft(), inboxBaseline);
+    await tiles.first().tap();
+    assert.ok(await page.getByRole('dialog', { name: 'Move to position' }).isVisible());
+    await tap('Cancel');
     await openNeighbors();
     await tap('Novel 11');
     await tap('Apply changes');
@@ -791,6 +820,22 @@ async function check(desktop) {
     await page.getByRole('checkbox', { name: /2035.*Movies/ }).check();
     assert.ok(await mergeAction.isDisabled());
     await tap('Cancel');
+    const tiered = structuredClone(fixture);
+    const tierBoard = tiered.years[0].boards[0];
+    tierBoard.format = 'tiers';
+    tierBoard.lists.experienced.forEach(p => { p.tier = 'S'; });
+    await page.setInputFiles('#archive-file', {
+      name: 'tiers.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(tiered)),
+    });
+    await tap('Replace archive');
+    await page.locator('#board-nav').getByRole('button', { name: 'Books', exact: true }).tap();
+    const lane = page.locator('.lane[data-lens="experienced"]');
+    await dragTile(page, lane.locator('.rank-tile').last(), lane.getByRole('list', { name: 'A tier picks' }));
+    const tierResult = model.readArchive(await draft()).years[0].boards[0];
+    assert.deepEqual(tierResult.lists.experienced.map(p => p.tier), ['S', 'A']);
+    assert.deepEqual(tierResult.lists.origin, tierBoard.lists.origin);
+    await tap('Undo ranking');
+    assert.deepEqual(model.readArchive(await draft()), tiered);
     // Exercise long rankings with the keyboard, including the sticky footer.
     const long = structuredClone(fixture);
     const chapters = long.years[0].boards[0].picks[1].ranking;

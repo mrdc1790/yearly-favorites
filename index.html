@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-lE4WV3khGbjsyqpZj8xPp2Z/o3e6kD3rdisiCdJ90tM=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-mebr6FK2mtgfIiZxzqueNEgjuH/pCPbJP9fGGvy9p08=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-Ler9WugoMp6FXtdo701g1606j+qva6hAVvwGcBnyVb4=' 'sha256-ivYSmxOav/gcug0QHmvFJMdzNY+05p2yiTT3ktGJnaU='; style-src 'sha256-hxme+2FQo96Dw7PSrMj/e8Di+SlBvn47df3fpwL++A0='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-lE4WV3khGbjsyqpZj8xPp2Z/o3e6kD3rdisiCdJ90tM=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-mebr6FK2mtgfIiZxzqueNEgjuH/pCPbJP9fGGvy9p08=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-b/wOgf38hro9JJFKUlWhY9qWAi6q1dop0pALIBCh2zo=' 'sha256-ivYSmxOav/gcug0QHmvFJMdzNY+05p2yiTT3ktGJnaU='; style-src 'sha256-YVeBo6XM/6DQXWt2GnFLfU6Xt8c2HpBG65HdUfUWF0k='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -324,7 +324,7 @@ main { min-width: 0; padding: 0 clamp(.9rem, 3vw, 2rem) 3rem; }
   font-size: .85rem;
   font-weight: 780;
 }
-.rank-tile[draggable="true"] { cursor: grab; user-select: none; }
+.rank-tile[draggable="true"] { cursor: grab; user-select: none; touch-action: none; }
 button.rank-tile { border: 1px solid transparent; }
 button.rank-tile:hover { border-color: var(--lane-color); }
 .rank-tile[draggable="true"]::after { content: '⠿'; font-size: .7rem; line-height: .75; color: var(--dim); }
@@ -343,6 +343,7 @@ button.pick-content:hover { background: #ffffff0d; }
 .card-meta { display: flex; gap: .2rem .35rem; flex-wrap: wrap; margin-top: .22rem; }
 .badge { border-radius: .25rem; background: #383147; color: #e5daef; padding: .03rem .3rem; font-size: .68rem; }
 .badge.both { background: #29463f; color: #c8f0df; }
+.badge time { white-space: nowrap; }
 .pick-order { display: flex; align-items: center; gap: .12rem; margin: .22rem .28rem .22rem 0; }
 .pick-order button { padding: .08rem .28rem; font-size: .8rem; min-width: 1.65rem; min-height: 1.65rem; background: transparent; }
 
@@ -453,6 +454,11 @@ dialog.presenting::backdrop { background: #13111c; }
   .card-ranking-row, .card-ranking-row .actions { gap: .3rem; }
   .card-ranking-row button { min-height: 44px; min-width: 44px; }
   .card-meta .badge { font-size: .78rem; padding: .15rem .35rem; }
+  .pick-content { grid-column: 2 / -1; }
+  .pick-order { grid-column: 2 / -1; gap: .4rem; }
+  .pick-card:has(> .pick-order) > .pick-content + .pick-sources { grid-column: 2; }
+  .pick-sources + .pick-order { grid-column: 3; }
+  .pick-order button, .rank-tile, .pick-sources button.small { min-width: 44px; min-height: 44px; }
   .dialog-body .actions button.small { min-height: 44px; }
 }
 
@@ -3070,7 +3076,11 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
   if (pick.rating != null) tags.append(element('span', `${pick.rating}/10`, 'badge both'));
   for (const genre of pick.genres ?? []) tags.append(element('span', genre, 'badge'));
   for (const source of model.mediaSources(pick)) {
-    tags.append(element('span', model.mediaOriginLabel(source), 'badge'));
+    const badge = element('span', undefined, 'badge');
+    for (const part of model.mediaOriginLabel(source).split(/(\d{4}-\d{2}-\d{2})/)) {
+      badge.append(/^\d{4}-/.test(part) ? element('time', part) : part);
+    }
+    tags.append(badge);
   }
   if (movie && !pick.mediaOrigin) tags.append(element('span', 'No IMDb or Letterboxd rating imported', 'badge'));
   if (pick.originYear !== null) tags.append(element('span', `${model.lensLabel(board, 'origin')} ${pick.originYear}`, 'badge'));
@@ -3182,20 +3192,55 @@ function clearDrop() {
   workspace.querySelector('[data-drop]')?.removeAttribute('data-drop');
 }
 
+const touchTargets = new WeakMap();
+
 function enableDrag(handle, card, board, lens, id) {
   handle.draggable = true;
   handle.title = 'Drag to move this pick';
+  let start;
+  function reset() {
+    start = null;
+    card.removeAttribute('data-dragging');
+    clearDrop();
+    drag = null;
+  }
+  function touchTarget(point) {
+    const target = document.elementFromPoint(point.clientX, point.clientY);
+    const list = target?.closest('[data-editable]');
+    const handlers = touchTargets.get(list);
+    if (!handlers?.sameList()) return null;
+    return { handlers, hit: handlers.hit({ target, clientY: point.clientY }) };
+  }
+  handle.addEventListener('touchstart', event => {
+    if (event.touches.length !== 1) return reset();
+    start = event.touches[0];
+  }, { passive: true });
+  handle.addEventListener('touchmove', event => {
+    if (!start) return;
+    if (event.touches.length !== 1) return reset();
+    const point = event.touches[0];
+    if (!drag && Math.hypot(point.clientX - start.clientX, point.clientY - start.clientY) < 8) return;
+    event.preventDefault();
+    drag = { board, lens, id };
+    card.setAttribute('data-dragging', '');
+    clearDrop();
+    const target = touchTarget(point);
+    if (target) target.hit.node.dataset.drop = target.hit.marker;
+  }, { passive: false });
+  handle.addEventListener('touchcancel', reset);
+  handle.addEventListener('touchend', event => {
+    const target = start && drag && !event.touches.length && touchTarget(event.changedTouches[0]);
+    if (drag) event.preventDefault();
+    reset();
+    if (target) target.handlers.place(id, target.hit.before);
+  });
   handle.addEventListener('dragstart', event => {
     drag = { board, lens, id };
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', String(id));
     card.setAttribute('data-dragging', '');
   });
-  handle.addEventListener('dragend', () => {
-    card.removeAttribute('data-dragging');
-    clearDrop();
-    drag = null;
-  });
+  handle.addEventListener('dragend', reset);
 }
 
 function enableDrop(list, board, lens, tier, placements, filtered) {
@@ -3228,6 +3273,10 @@ function enableDrop(list, board, lens, tier, placements, filtered) {
     clearDrop();
     drag = null;
     list.querySelector('[data-dragging]')?.removeAttribute('data-dragging');
+    place(id, before);
+  });
+  touchTargets.set(list, { sameList, hit, place });
+  function place(id, before) {
     if (filtered) {
       const ids = placements.map(item => item.id);
       if (id === before || !ids.includes(id)) return;
@@ -3239,7 +3288,7 @@ function enableDrop(list, board, lens, tier, placements, filtered) {
       return;
     }
     moveCard(board, lens, id, before, tier);
-  });
+  }
 }
 
 function render(focus, scroll = false) {

@@ -802,7 +802,11 @@ function pickCard(year, board, lens, placements, tier, pick, index, filtered) {
   if (pick.rating != null) tags.append(element('span', `${pick.rating}/10`, 'badge both'));
   for (const genre of pick.genres ?? []) tags.append(element('span', genre, 'badge'));
   for (const source of model.mediaSources(pick)) {
-    tags.append(element('span', model.mediaOriginLabel(source), 'badge'));
+    const badge = element('span', undefined, 'badge');
+    for (const part of model.mediaOriginLabel(source).split(/(\d{4}-\d{2}-\d{2})/)) {
+      badge.append(/^\d{4}-/.test(part) ? element('time', part) : part);
+    }
+    tags.append(badge);
   }
   if (movie && !pick.mediaOrigin) tags.append(element('span', 'No IMDb or Letterboxd rating imported', 'badge'));
   if (pick.originYear !== null) tags.append(element('span', `${model.lensLabel(board, 'origin')} ${pick.originYear}`, 'badge'));
@@ -914,20 +918,55 @@ function clearDrop() {
   workspace.querySelector('[data-drop]')?.removeAttribute('data-drop');
 }
 
+const touchTargets = new WeakMap();
+
 function enableDrag(handle, card, board, lens, id) {
   handle.draggable = true;
   handle.title = 'Drag to move this pick';
+  let start;
+  function reset() {
+    start = null;
+    card.removeAttribute('data-dragging');
+    clearDrop();
+    drag = null;
+  }
+  function touchTarget(point) {
+    const target = document.elementFromPoint(point.clientX, point.clientY);
+    const list = target?.closest('[data-editable]');
+    const handlers = touchTargets.get(list);
+    if (!handlers?.sameList()) return null;
+    return { handlers, hit: handlers.hit({ target, clientY: point.clientY }) };
+  }
+  handle.addEventListener('touchstart', event => {
+    if (event.touches.length !== 1) return reset();
+    start = event.touches[0];
+  }, { passive: true });
+  handle.addEventListener('touchmove', event => {
+    if (!start) return;
+    if (event.touches.length !== 1) return reset();
+    const point = event.touches[0];
+    if (!drag && Math.hypot(point.clientX - start.clientX, point.clientY - start.clientY) < 8) return;
+    event.preventDefault();
+    drag = { board, lens, id };
+    card.setAttribute('data-dragging', '');
+    clearDrop();
+    const target = touchTarget(point);
+    if (target) target.hit.node.dataset.drop = target.hit.marker;
+  }, { passive: false });
+  handle.addEventListener('touchcancel', reset);
+  handle.addEventListener('touchend', event => {
+    const target = start && drag && !event.touches.length && touchTarget(event.changedTouches[0]);
+    if (drag) event.preventDefault();
+    reset();
+    if (target) target.handlers.place(id, target.hit.before);
+  });
   handle.addEventListener('dragstart', event => {
     drag = { board, lens, id };
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', String(id));
     card.setAttribute('data-dragging', '');
   });
-  handle.addEventListener('dragend', () => {
-    card.removeAttribute('data-dragging');
-    clearDrop();
-    drag = null;
-  });
+  handle.addEventListener('dragend', reset);
 }
 
 function enableDrop(list, board, lens, tier, placements, filtered) {
@@ -960,6 +999,10 @@ function enableDrop(list, board, lens, tier, placements, filtered) {
     clearDrop();
     drag = null;
     list.querySelector('[data-dragging]')?.removeAttribute('data-dragging');
+    place(id, before);
+  });
+  touchTargets.set(list, { sameList, hit, place });
+  function place(id, before) {
     if (filtered) {
       const ids = placements.map(item => item.id);
       if (id === before || !ids.includes(id)) return;
@@ -971,7 +1014,7 @@ function enableDrop(list, board, lens, tier, placements, filtered) {
       return;
     }
     moveCard(board, lens, id, before, tier);
-  });
+  }
 }
 
 function render(focus, scroll = false) {
