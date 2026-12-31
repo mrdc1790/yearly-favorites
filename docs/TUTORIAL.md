@@ -154,6 +154,16 @@ On **Movies**, edit cards to add runtime in minutes and optional genres. **Doubl
 
 Both tools need two visible ranked picks. Close the dialog to discard the plan.
 
+### Preview a ranking by score
+
+Choose **By score** on a list with personal scores out of 10. Imported provider badges and calculated TV totals do not count as personal scores. Zero is a score. Blank scores stay in place.
+
+- **Append unranked picks** puts checked cards after the existing ranking, highest score first. Ties keep their previous order.
+- **Reorder ranked picks** swaps only the checked positions. Uncheck a card to protect its position. The numbers show the proposed change in the full list even when filters are on.
+- On a tier board enter descending minimums for S, A, B and C. Each boundary includes the exact score. Lower scores go to D. Only checked cards can change tier. Cards that stay in a tier keep their relative order.
+
+Check the list name and the proposed moves, then choose **Apply preview** or **Cancel**. **Undo ranking** restores the last order before another change. The other list is independent. Thresholds last only for the current preview. Later edits to scores never rearrange a list automatically.
+
 ### Rank a batch and undo a move
 
 When at least two unranked picks are visible on a ranked list, use **Rank several**. Select the picks to append in the displayed order. Select all applies only to the visible candidates.

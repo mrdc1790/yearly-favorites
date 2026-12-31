@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-aZsAUwAE0HWN4qQhsUh0myMfjNBya6GyX+tUzWl/Da4=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-mebr6FK2mtgfIiZxzqueNEgjuH/pCPbJP9fGGvy9p08=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-4VaenJIUJPr7KRoE4E8NgUWkIYeQBptRTo7dCuEQQoU=' 'sha256-+MiCkSHIWVDnYTXEaUawzfLnJaUyjMkbPwH7LISEvBc=' 'sha256-EnvhToKHut3+mswrfchcUYIh8w+olwamZQO+wildy7s='; style-src 'sha256-YAQKNCMoalKHCDskbJcRqrRp4lkgz36dOTVoEW1NCBE='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-aZsAUwAE0HWN4qQhsUh0myMfjNBya6GyX+tUzWl/Da4=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-NQjCd8LxKoLtJK4HWq61s1rXI/2WZYUjjHFh+9VPtWI=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-NLAt33gL57/pGTGRx1YKnnCaPcP97WfCA3gv4Y+V6QU=' 'sha256-+MiCkSHIWVDnYTXEaUawzfLnJaUyjMkbPwH7LISEvBc=' 'sha256-Wngao6FdmMk7G+Fr23LfkyWbcd69KnrxjzoSYkLqunM='; style-src 'sha256-QURtAY0b5PpQ2RbjsYf9a93Kdn+1PwBDJ2OnUzUAmGQ='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -445,6 +445,9 @@ legend { padding: 0 .2rem; color: var(--muted); font-size: .81rem; }
   padding: 6px;
 }
 
+.score-preview label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; min-height: 44px; }
+.score-preview span { overflow-wrap: anywhere; }
+.score-preview small { color: #c8f0df; }
 dialog.presenting::backdrop { background: #13111c; }
 .reveal-result { text-align: center; padding: 1rem; overflow-wrap: anywhere; }
 .reveal-result h2 { font-size: clamp(1.5rem, 6vw, 3rem); }
@@ -1765,6 +1768,36 @@ const Ranking = (() => {
   const ballotKind = 'yearly-favorites-ballot';
   const maxBallotBytes = 4_000_000;
 
+  // Preview a single list. Never infer a personal score from a provider or rubric.
+  function scoreOrder(board, lens, selected, thresholds = null) {
+    const scores = new Map(board.picks.map(pick => [pick.id, pick.rating]));
+    const list = board.lists[lens];
+    const rows = rankingModel.orderedList(board, lens).filter(row => selected.has(row.id));
+    if (rows.length !== selected.size || rows.some(row => !Number.isFinite(scores.get(row.id)))) {
+      throw new Error('Select only scored picks from this list.');
+    }
+    if (board.format === 'tiers') {
+      if (!Array.isArray(thresholds) || thresholds.length !== rankingModel.tiers.length - 1 ||
+          thresholds.some((n, i) => !Number.isFinite(n) || n <= 0 || n > 10 || (i && n >= thresholds[i - 1]))) {
+        throw new Error('Enter descending minimums for S through C, above 0 and at most 10.');
+      }
+      const tiers = new Map(rows.map(({ id }) => {
+        const index = thresholds.findIndex(min => scores.get(id) >= min);
+        return [id, rankingModel.tiers.at(index)];
+      }));
+      // Keep all manual ordering within tiers. Only change chosen tier labels.
+      return list.map(row => tiers.has(row.id) ? { ...row, tier: tiers.get(row.id) } : row);
+    }
+    const waiting = rows.filter(row => row.tier === rankingModel.unranked);
+    if (waiting.length && waiting.length !== rows.length) throw new Error('Review ranked and unranked cards separately.');
+    rows.sort((a, b) => scores.get(b.id) - scores.get(a.id));
+    if (waiting.length) {
+      return list.filter(row => !selected.has(row.id)).concat(rows.map(row => ({ ...row, tier: 'A' })));
+    }
+    let next = 0;
+    return list.map(row => selected.has(row.id) ? rows[next++] : row);
+  }
+
   function neighborReview(ids, start = 0) {
     if (!Number.isInteger(start) || start < 0 || start >= ids.length - 1) throw new Error('Choose a pair inside the list.');
     const order = [...ids];
@@ -2013,7 +2046,7 @@ const Ranking = (() => {
     return result;
   }
 
-  return { comparisonCopy, neighborReview, groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
+  return { comparisonCopy, neighborReview, scoreOrder, groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
 })();
 
 if (typeof module === 'object') module.exports = Ranking;
@@ -2996,6 +3029,11 @@ function laneCanvas(year, board, lens, picks) {
       tools.append(button('From my years', () => allTimeCandidatesDialog(board), 'small'));
     }
     undoControl(board, lens, tools);
+    const scored = placements.filter(row => picks.get(row.id).rating != null);
+    if (scored.length && (board.format === 'tiers' || scored.length > 1 || scored[0].tier === model.unranked)) {
+      tools.append(button('By score', () => scoreOrderDialog(board, lens, scored, picks, heading),
+        'small', 'Review scores in ' + heading));
+    }
     if (board.format === 'ranked' && pending.length > 1) {
       tools.append(button('Rank several', () => rankSeveralDialog(board, lens, pending, picks, heading), 'small'));
     }
@@ -4907,6 +4945,111 @@ function splitDialog(board, ranked) {
   panel.body.addEventListener('input', () => { result.textContent = preview(); });
   result.textContent = preview();
   panel.open(sets[0].pick);
+}
+
+function scoreOrderDialog(board, lens, scored, picks, heading) {
+  const tiers = board.format === 'tiers';
+  const waiting = scored.filter(row => row.tier === model.unranked);
+  const ranked = scored.filter(row => row.tier !== model.unranked);
+  const modes = [];
+  if (waiting.length) modes.push(['waiting', tiers ? 'Tier unranked picks' : 'Append unranked picks']);
+  if (ranked.length >= (tiers ? 1 : 2)) modes.push(['ranked', tiers ? 'Review current tiers' : 'Reorder ranked picks']);
+  const mode = select(modes, modes[0][0]);
+  const initial = JSON.stringify(board.lists[lens]);
+  const limits = model.tiers.slice(0, -1).map(() => input('number', '', { min: 0, max: 10, step: 'any' }));
+  const summary = element('p', '', 'form-help');
+  summary.setAttribute('role', 'status');
+  const results = element('div', undefined, 'media-review score-preview');
+  const selected = new Set();
+  let proposed;
+  const panel = makeDialog('By score · ' + heading,
+    'Only visible picks with a personal score out of 10. Ties keep their order. ' +
+    (tiers ? 'Enter minimums for each tier. Lower scores go to D. Existing order within a tier is retained.'
+      : 'Uncheck a pick to leave it in place. Positions refer to the full list.'),
+    'Apply preview', () => {
+      if (!proposed || JSON.stringify(board.lists[lens]) !== initial) throw new Error('Review the current list again.');
+      editRanking(board, lens, () => { board.lists[lens] = proposed; });
+      selection.unrankedOnly = false;
+      dialog.close();
+      changed('Applied score preview to ' + heading + '. Use Undo ranking to restore the previous order.', '.board-title');
+    });
+  const apply = panel.footer.querySelector('[type=submit]');
+  const old = model.orderedList(board, lens);
+  const position = (row, index) => row.tier === model.unranked ? 'Unranked' : tiers ? row.tier : '#' + (index + 1);
+  const before = new Map(old.map((row, i) => [row.id, position(row, i)]));
+  const controls = new Map();
+  function refresh() {
+    proposed = null;
+    apply.disabled = true;
+    panel.error.textContent = '';
+    try {
+      proposed = Ranking.scoreOrder(board, lens, selected, limits.map(control => control.valueAsNumber));
+    } catch (error) {
+      summary.textContent = error.message;
+      for (const { change } of controls.values()) change.textContent = '';
+      return;
+    }
+    const ordered = model.orderedList({ ...board, lists: { [lens]: proposed } }, lens);
+    let changes = 0;
+    ordered.forEach((row, i) => {
+      const item = controls.get(row.id);
+      if (!item) return;
+      const current = before.get(row.id);
+      const next = position(row, i);
+      item.change.textContent = current === next ? current + ' · keep' : current + ' → ' + next;
+      if (current !== next) changes++;
+    });
+    summary.textContent = selected.size + ' selected · ' + changes + ' changes. Other scores and lists stay unchanged.';
+    apply.disabled = !changes;
+  }
+  function load() {
+    selected.clear();
+    controls.clear();
+    results.replaceChildren();
+    const rows = mode.value === 'waiting' ? waiting : ranked;
+    const visible = new Set(rows.map(row => row.id));
+    const byScore = old.filter(row => visible.has(row.id)).sort((a, b) => picks.get(b.id).rating - picks.get(a.id).rating);
+    for (const { id } of byScore) {
+      const pick = picks.get(id);
+      const box = input('checkbox', '', { checked: true });
+      selected.add(id);
+      const label = element('label');
+      const change = element('small');
+      box.addEventListener('change', () => {
+        if (box.checked) selected.add(id);
+        else selected.delete(id);
+        refresh();
+      });
+      label.append(box, element('span', pick.rating + ' · ' + pickDescription(pick)), change);
+      results.append(label);
+      controls.set(id, { box, change });
+    }
+    refresh();
+  }
+  mode.addEventListener('change', load);
+  panel.body.append(field('Review group', mode));
+  if (tiers) {
+    const grid = element('div', undefined, 'form-grid');
+    limits.forEach((control, i) => {
+      control.addEventListener('input', refresh);
+      grid.append(field(model.tiers[i] + ' minimum', control));
+    });
+    panel.body.append(grid);
+  }
+  const actions = element('div', undefined, 'actions');
+  for (const [label, checked] of [['Select all', true], ['Clear selection', false]]) {
+    actions.append(button(label, () => {
+      selected.clear();
+      for (const [id, { box }] of controls) {
+        box.checked = checked;
+        if (checked) selected.add(id);
+      }
+      refresh();
+    }, 'small'));
+  }
+  panel.body.append(actions, summary, results);
+  load();
+  panel.open(mode);
 }
 
 function rankSeveralDialog(board, lens, pending, picks, heading) {

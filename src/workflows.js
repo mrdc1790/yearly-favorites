@@ -628,6 +628,111 @@ function splitDialog(board, ranked) {
   panel.open(sets[0].pick);
 }
 
+function scoreOrderDialog(board, lens, scored, picks, heading) {
+  const tiers = board.format === 'tiers';
+  const waiting = scored.filter(row => row.tier === model.unranked);
+  const ranked = scored.filter(row => row.tier !== model.unranked);
+  const modes = [];
+  if (waiting.length) modes.push(['waiting', tiers ? 'Tier unranked picks' : 'Append unranked picks']);
+  if (ranked.length >= (tiers ? 1 : 2)) modes.push(['ranked', tiers ? 'Review current tiers' : 'Reorder ranked picks']);
+  const mode = select(modes, modes[0][0]);
+  const initial = JSON.stringify(board.lists[lens]);
+  const limits = model.tiers.slice(0, -1).map(() => input('number', '', { min: 0, max: 10, step: 'any' }));
+  const summary = element('p', '', 'form-help');
+  summary.setAttribute('role', 'status');
+  const results = element('div', undefined, 'media-review score-preview');
+  const selected = new Set();
+  let proposed;
+  const panel = makeDialog('By score · ' + heading,
+    'Only visible picks with a personal score out of 10. Ties keep their order. ' +
+    (tiers ? 'Enter minimums for each tier. Lower scores go to D. Existing order within a tier is retained.'
+      : 'Uncheck a pick to leave it in place. Positions refer to the full list.'),
+    'Apply preview', () => {
+      if (!proposed || JSON.stringify(board.lists[lens]) !== initial) throw new Error('Review the current list again.');
+      editRanking(board, lens, () => { board.lists[lens] = proposed; });
+      selection.unrankedOnly = false;
+      dialog.close();
+      changed('Applied score preview to ' + heading + '. Use Undo ranking to restore the previous order.', '.board-title');
+    });
+  const apply = panel.footer.querySelector('[type=submit]');
+  const old = model.orderedList(board, lens);
+  const position = (row, index) => row.tier === model.unranked ? 'Unranked' : tiers ? row.tier : '#' + (index + 1);
+  const before = new Map(old.map((row, i) => [row.id, position(row, i)]));
+  const controls = new Map();
+  function refresh() {
+    proposed = null;
+    apply.disabled = true;
+    panel.error.textContent = '';
+    try {
+      proposed = Ranking.scoreOrder(board, lens, selected, limits.map(control => control.valueAsNumber));
+    } catch (error) {
+      summary.textContent = error.message;
+      for (const { change } of controls.values()) change.textContent = '';
+      return;
+    }
+    const ordered = model.orderedList({ ...board, lists: { [lens]: proposed } }, lens);
+    let changes = 0;
+    ordered.forEach((row, i) => {
+      const item = controls.get(row.id);
+      if (!item) return;
+      const current = before.get(row.id);
+      const next = position(row, i);
+      item.change.textContent = current === next ? current + ' · keep' : current + ' → ' + next;
+      if (current !== next) changes++;
+    });
+    summary.textContent = selected.size + ' selected · ' + changes + ' changes. Other scores and lists stay unchanged.';
+    apply.disabled = !changes;
+  }
+  function load() {
+    selected.clear();
+    controls.clear();
+    results.replaceChildren();
+    const rows = mode.value === 'waiting' ? waiting : ranked;
+    const visible = new Set(rows.map(row => row.id));
+    const byScore = old.filter(row => visible.has(row.id)).sort((a, b) => picks.get(b.id).rating - picks.get(a.id).rating);
+    for (const { id } of byScore) {
+      const pick = picks.get(id);
+      const box = input('checkbox', '', { checked: true });
+      selected.add(id);
+      const label = element('label');
+      const change = element('small');
+      box.addEventListener('change', () => {
+        if (box.checked) selected.add(id);
+        else selected.delete(id);
+        refresh();
+      });
+      label.append(box, element('span', pick.rating + ' · ' + pickDescription(pick)), change);
+      results.append(label);
+      controls.set(id, { box, change });
+    }
+    refresh();
+  }
+  mode.addEventListener('change', load);
+  panel.body.append(field('Review group', mode));
+  if (tiers) {
+    const grid = element('div', undefined, 'form-grid');
+    limits.forEach((control, i) => {
+      control.addEventListener('input', refresh);
+      grid.append(field(model.tiers[i] + ' minimum', control));
+    });
+    panel.body.append(grid);
+  }
+  const actions = element('div', undefined, 'actions');
+  for (const [label, checked] of [['Select all', true], ['Clear selection', false]]) {
+    actions.append(button(label, () => {
+      selected.clear();
+      for (const [id, { box }] of controls) {
+        box.checked = checked;
+        if (checked) selected.add(id);
+      }
+      refresh();
+    }, 'small'));
+  }
+  panel.body.append(actions, summary, results);
+  load();
+  panel.open(mode);
+}
+
 function rankSeveralDialog(board, lens, pending, picks, heading) {
   const checklist = element('div');
   const selected = reviewChecklist(checklist, pending, item => pickDescription(picks.get(item.id)));

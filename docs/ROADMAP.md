@@ -167,6 +167,10 @@ Use fictional public fixtures, preserve backward-compatible archives, require ex
 
 - [x] Review IMDb and Letterboxd links, keep provider dates separate and fill missing sources from a Films CSV. Verify offline import, undo and backup replay. Older builds can lose the additional fields on save.
 
+### Score review
+
+- [x] Offer a one-time score preview for visible cards, separate pending from ranked picks, protect unchecked positions and support explicit tier thresholds. Tested zero, absent and tied scores, both lists, undo and backup export. No background reordering.
+
 ### Nested ranking validation
 
 Touch checks also cover main list tiles. Emulated gestures moved a filtered pick without shifting hidden entries, placed a card into an empty tier and preserved the other annual list after undo.

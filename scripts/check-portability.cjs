@@ -213,6 +213,60 @@ async function dragTile(page, source, target, cancel = false) {
   assert.equal(await page.locator('[data-drop], [data-dragging], dialog[open]').count(), 0);
 }
 
+async function checkScoreOrder(page, tap, draft) {
+  const archive = model.emptyArchive();
+  const year = model.makeYear(2027);
+  archive.years.push(year);
+  const board = year.boards.find(item => item.name === 'Live sets');
+  for (const [i, rating] of [0, null, 7, 9, 9, 8, 0].entries()) {
+    model.savePick(board, 2027, null, { title: 'Trial ' + i, note: 'Keep', rating, context: 'Day ' + i },
+      { experienced: i < 5 ? 'A' : model.unranked, origin: 'S' });
+  }
+  async function restore() {
+    await page.setInputFiles('#archive-file', {
+      name: 'score-demo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(archive)),
+    });
+    await tap('Replace archive');
+    await page.locator('#board-nav').getByRole('button', { name: 'Live sets', exact: true }).tap();
+    await page.locator('[data-view="experienced"]').tap();
+  }
+  const open = () => tap('Review scores in Experienced in 2027');
+  await restore();
+  await open();
+  assert.equal(await page.locator('.score-preview input').count(), 2);
+  await tap('Apply preview');
+  assert.deepEqual(model.readArchive(await draft()).years[0].boards.find(b => b.name === board.name)
+    .lists.experienced.slice(-2), [{ id: 6, tier: 'A' }, { id: 7, tier: 'A' }]);
+  await tap('Undo ranking');
+  await open();
+  await page.getByLabel('Review group').selectOption('ranked');
+  await page.getByRole('checkbox', { name: /Trial 2/ }).uncheck();
+  assert.equal(await page.locator('.score-preview input').count(), 4);
+  assert.ok(await page.locator('dialog').evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+  assert.deepEqual(model.readArchive(await draft()), archive);
+  await tap('Apply preview');
+  const saved = await downloaded(page, () => page.tap('#save-archive'));
+  const expected = structuredClone(archive);
+  const list = expected.years[0].boards.find(b => b.name === board.name).lists.experienced;
+  [list[0], list[3], list[4]] = [list[3], list[4], list[0]];
+  assert.deepEqual(model.readArchive(await readFile(saved, 'utf8')), expected);
+  await tap('Undo ranking');
+  assert.deepEqual(model.readArchive(await draft()), archive);
+  board.format = 'tiers';
+  await restore();
+  await open();
+  assert.ok(await page.getByRole('button', { name: 'Apply preview' }).isDisabled());
+  for (const [tier, minimum] of [['S', '9'], ['A', '8'], ['B', '7'], ['C', '5']]) {
+    await page.getByLabel(tier + ' minimum', { exact: true }).fill(minimum);
+  }
+  await tap('Apply preview');
+  const tiers = model.readArchive(await draft()).years[0].boards.find(b => b.name === board.name);
+  assert.deepEqual(tiers.lists.experienced.slice(-2), [{ id: 6, tier: 'A' }, { id: 7, tier: 'D' }]);
+  assert.deepEqual(tiers.lists.origin, board.lists.origin);
+  await tap('Undo ranking');
+  assert.deepEqual(model.readArchive(await draft()), archive);
+}
+
 async function checkFilteredAlbums(page, tap, draft, desktop) {
   const archive = model.emptyArchive();
   const year = model.makeYear(2027);
@@ -931,6 +985,7 @@ async function check(desktop) {
     assert.ok(await page.locator('.card-ranking').first().evaluate(node => node === document.activeElement));
     assert.deepEqual(model.readArchive(await draft()), long);
     await checkFilteredAlbums(page, tap, draft, desktop);
+    await checkScoreOrder(page, tap, draft);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
     console.log((desktop ? '1366 × 768' : '320 × 568') + ' offline workflows passed.');

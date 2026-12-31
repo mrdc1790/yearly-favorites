@@ -6,6 +6,36 @@ const Ranking = (() => {
   const ballotKind = 'yearly-favorites-ballot';
   const maxBallotBytes = 4_000_000;
 
+  // Preview a single list. Never infer a personal score from a provider or rubric.
+  function scoreOrder(board, lens, selected, thresholds = null) {
+    const scores = new Map(board.picks.map(pick => [pick.id, pick.rating]));
+    const list = board.lists[lens];
+    const rows = rankingModel.orderedList(board, lens).filter(row => selected.has(row.id));
+    if (rows.length !== selected.size || rows.some(row => !Number.isFinite(scores.get(row.id)))) {
+      throw new Error('Select only scored picks from this list.');
+    }
+    if (board.format === 'tiers') {
+      if (!Array.isArray(thresholds) || thresholds.length !== rankingModel.tiers.length - 1 ||
+          thresholds.some((n, i) => !Number.isFinite(n) || n <= 0 || n > 10 || (i && n >= thresholds[i - 1]))) {
+        throw new Error('Enter descending minimums for S through C, above 0 and at most 10.');
+      }
+      const tiers = new Map(rows.map(({ id }) => {
+        const index = thresholds.findIndex(min => scores.get(id) >= min);
+        return [id, rankingModel.tiers.at(index)];
+      }));
+      // Keep all manual ordering within tiers. Only change chosen tier labels.
+      return list.map(row => tiers.has(row.id) ? { ...row, tier: tiers.get(row.id) } : row);
+    }
+    const waiting = rows.filter(row => row.tier === rankingModel.unranked);
+    if (waiting.length && waiting.length !== rows.length) throw new Error('Review ranked and unranked cards separately.');
+    rows.sort((a, b) => scores.get(b.id) - scores.get(a.id));
+    if (waiting.length) {
+      return list.filter(row => !selected.has(row.id)).concat(rows.map(row => ({ ...row, tier: 'A' })));
+    }
+    let next = 0;
+    return list.map(row => selected.has(row.id) ? rows[next++] : row);
+  }
+
   function neighborReview(ids, start = 0) {
     if (!Number.isInteger(start) || start < 0 || start >= ids.length - 1) throw new Error('Choose a pair inside the list.');
     const order = [...ids];
@@ -254,7 +284,7 @@ const Ranking = (() => {
     return result;
   }
 
-  return { comparisonCopy, neighborReview, groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
+  return { comparisonCopy, neighborReview, scoreOrder, groupResults, agreement, compareYears, faceOff, ballot, writeBallot, readBallot, maxBallotBytes, compare };
 })();
 
 if (typeof module === 'object') module.exports = Ranking;

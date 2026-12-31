@@ -33,6 +33,10 @@ The v1.1.0 build supports schema 7, unranked history and selective ballots. The 
 - Check what changed against an [earlier backup](docs/TUTORIAL.md#compare-an-earlier-backup-without-restoring-it). If the browser cannot open your draft, [keep the original before replacing it](docs/TUTORIAL.md#recover-an-unreadable-browser-draft).
 - [Compare group votes](docs/TUTORIAL.md#rank-with-a-group) or [preview a yearbook](docs/TUTORIAL.md#print-a-yearbook) to save one picture per selected list.
 
+### Rank by personal score
+
+Choose **By score** to [preview a sort or tier changes](docs/TUTORIAL.md#preview-a-ranking-by-score). Only checked cards move. Use **Undo ranking** to restore the previous order.
+
 ### Rank items inside a card
 
 Edit a pick, expand **Ranking inside this card**, and give the list a name. Enter one title per line in rank order and open the named list from the saved card.

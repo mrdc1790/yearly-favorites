@@ -411,6 +411,9 @@ legend { padding: 0 .2rem; color: var(--muted); font-size: .81rem; }
   padding: 6px;
 }
 
+.score-preview label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; min-height: 44px; }
+.score-preview span { overflow-wrap: anywhere; }
+.score-preview small { color: #c8f0df; }
 dialog.presenting::backdrop { background: #13111c; }
 .reveal-result { text-align: center; padding: 1rem; overflow-wrap: anywhere; }
 .reveal-result h2 { font-size: clamp(1.5rem, 6vw, 3rem); }

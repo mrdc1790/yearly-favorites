@@ -694,6 +694,11 @@ function laneCanvas(year, board, lens, picks) {
       tools.append(button('From my years', () => allTimeCandidatesDialog(board), 'small'));
     }
     undoControl(board, lens, tools);
+    const scored = placements.filter(row => picks.get(row.id).rating != null);
+    if (scored.length && (board.format === 'tiers' || scored.length > 1 || scored[0].tier === model.unranked)) {
+      tools.append(button('By score', () => scoreOrderDialog(board, lens, scored, picks, heading),
+        'small', 'Review scores in ' + heading));
+    }
     if (board.format === 'ranked' && pending.length > 1) {
       tools.append(button('Rank several', () => rankSeveralDialog(board, lens, pending, picks, heading), 'small'));
     }
