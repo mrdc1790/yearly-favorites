@@ -1084,6 +1084,11 @@ function reorderPickRankingDialog(lens, pick) {
 
   const entryChoice = select([], '');
   const destination = input('number', '1', { min: 1, max: entries.length });
+  const movesMade = [];
+  const undo = button('Undo move', () => {
+    const { from, to } = movesMade.pop();
+    moveEntry(to, from, true);
+  }, 'small');
   const jump = button('Move entry', () => {
     if (!destination.value || !destination.checkValidity()) {
       panel.error.textContent = 'Enter a whole position between 1 and ' + entries.length + '.';
@@ -1092,17 +1097,58 @@ function reorderPickRankingDialog(lens, pick) {
     }
     moveEntry(entryChoice.selectedIndex, destination.valueAsNumber - 1);
   }, 'small');
-  function moveEntry(index, target) {
+  function moveEntry(index, target, reverting = false) {
     panel.error.textContent = '';
     if (index === target) return;
+    if (!reverting) movesMade.push({ from: index, to: target });
     const [entry] = entries.splice(index, 1);
     entries.splice(target, 0, entry);
     draw(target, target - index);
-    announcement.textContent = entry + ' moved to position ' + (target + 1) + ' of ' + entries.length + '.';
+    announcement.textContent = (reverting ? 'Undone. ' : '') + entry + ' moved to position ' + (target + 1) + ' of ' + entries.length + '.';
   }
   let dragging = null;
   function clearEntryTarget() {
     list.querySelector('[data-entry-target]')?.removeAttribute('data-entry-target');
+  }
+  // Leave the label and surrounding row available for scrolling on touchscreens.
+  function touchGrip(index) {
+    const grip = element('span', '⠿', 'entry-grip');
+    grip.setAttribute('aria-hidden', 'true');
+    grip.title = 'Drag to reorder';
+    // A drag replaces the grip on release. Suppress the follow-up compatibility tap.
+    grip.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
+    let pointer = null;
+    const targetAt = event => {
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('li');
+      return target?.parentElement === list ? target : null;
+    };
+    grip.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      grip.setPointerCapture(event.pointerId);
+      pointer = event.pointerId;
+      grip.classList.add('active');
+    });
+    grip.addEventListener('pointermove', event => {
+      if (pointer !== event.pointerId) return;
+      clearEntryTarget();
+      const target = targetAt(event);
+      if (target && target !== list.children[index]) target.dataset.entryTarget = '';
+    });
+    function reset(event) {
+      if (pointer !== event.pointerId) return;
+      pointer = null;
+      grip.classList.remove('active');
+      clearEntryTarget();
+    }
+    grip.addEventListener('pointercancel', reset);
+    grip.addEventListener('lostpointercapture', reset);
+    grip.addEventListener('pointerup', event => {
+      if (pointer !== event.pointerId) return;
+      const target = targetAt(event);
+      reset(event);
+      if (target) moveEntry(index, [...list.children].indexOf(target));
+    });
+    return grip;
   }
   destination.addEventListener('keydown', event => {
     if (event.key === 'Enter') {
@@ -1115,6 +1161,7 @@ function reorderPickRankingDialog(lens, pick) {
   entryChoice.addEventListener('change', () => { destination.value = entryChoice.value; });
   function draw(focusIndex, direction) {
     panel.error.textContent = '';
+    undo.disabled = movesMade.length === 0;
     entryChoice.replaceChildren();
     for (const [i, entry] of entries.entries()) entryChoice.add(new Option((i + 1) + ' · ' + entry, String(i + 1)));
     entryChoice.selectedIndex = focusIndex ?? 0;
@@ -1155,7 +1202,7 @@ function reorderPickRankingDialog(lens, pick) {
         clearEntryTarget();
         moveEntry(source, index);
       });
-      content.append(title, controls);
+      content.append(touchGrip(index), title, controls);
       row.append(content);
       const moves = [-1, 1].map(offset => {
         const destination = index + offset;
@@ -1178,7 +1225,9 @@ function reorderPickRankingDialog(lens, pick) {
   }
 
   draw();
-  panel.body.append(jumpFields, jump, list, announcement);
+  const tools = element('div', undefined, 'actions');
+  tools.append(jump, undo);
+  panel.body.append(jumpFields, tools, list, announcement);
   panel.open(list.querySelector('button:enabled'));
 }
 

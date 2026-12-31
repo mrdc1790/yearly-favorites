@@ -341,6 +341,27 @@ async function check(desktop) {
     assert.deepEqual(await page.locator('dialog li').allTextContents(), fixture.years[0].boards[0].picks[1].ranking.entries);
     assert.deepEqual(model.readArchive(await draft()), fixture);
     await tap('Reorder entries');
+    const grips = page.locator('dialog .entry-grip');
+    const cdp = await context.newCDPSession(page);
+    const touch = async (type, point) => cdp.send('Input.dispatchTouchEvent', {
+      type, touchPoints: point ? [{ x: point.x + 20, y: point.y + 20 }] : [],
+    });
+    const from = await grips.first().boundingBox();
+    const to = await grips.nth(1).boundingBox();
+    assert.ok(from.width >= 44 && from.height >= 44);
+    for (const end of ['touchCancel', 'touchEnd']) {
+      await touch('touchStart', from);
+      await touch('touchMove', to);
+      await page.locator('dialog li[data-entry-target]').waitFor();
+      await touch(end);
+      assert.equal(await page.locator('dialog li[data-entry-target]').count(), 0);
+      assert.equal(await page.locator('dialog .entry-handle').first().textContent(), end === 'touchEnd' ? 'Two' : 'One');
+    }
+    await cdp.detach();
+    await tap('Undo move');
+    assert.equal(await page.locator('dialog .entry-handle').first().textContent(), 'One');
+    assert.ok(await page.getByRole('button', { name: 'Undo move' }).isDisabled());
+    assert.deepEqual(model.readArchive(await draft()), fixture);
     if (desktop) {
       const titles = page.locator('dialog .entry-handle');
       await titles.first().dragTo(titles.last());

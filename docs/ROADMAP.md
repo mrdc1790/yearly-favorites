@@ -169,7 +169,7 @@ Use fictional public fixtures, preserve backward-compatible archives, require ex
 
 ### Nested ranking validation
 
-Offline Chrome with a fictional archive verified touch reorder followed by Escape, unchanged draft, keyboard reorder, live position text and exact backup restoration including ratings. Narrow layouts wrap long entries and stack controls. Physical phone and screen reader checks remain open.
+Offline Chrome with a fictional archive verified emulated grip dragging, gesture cancellation, undo, Escape, keyboard reorder, live position text and exact backup restoration including ratings. Narrow layouts wrap long entries beside the arrow buttons. Physical phone and screen reader checks remain open.
 - [x] Search visible picks by title, credit or context and select credit and context independently in ballot previews and downloads. Independent exchange observation remains open.
 - [x] Print selected lists with a local preview, optional credits and a per-list limit. Offline Chrome print styles checked with fictional data. Physical printing remains unverified.
 - [x] Reuse a saved nested list as an editable copy in a new card across matching boards. Verified cancel, independent edits and archive readback. Shared profiles and deeper nesting remain exploratory.

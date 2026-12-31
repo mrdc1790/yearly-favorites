@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-lE4WV3khGbjsyqpZj8xPp2Z/o3e6kD3rdisiCdJ90tM=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-mebr6FK2mtgfIiZxzqueNEgjuH/pCPbJP9fGGvy9p08=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-8dKqDozrDlu0aMSeV0iozQ3IxBQbmo31XQOQy7VrUU4=' 'sha256-ivYSmxOav/gcug0QHmvFJMdzNY+05p2yiTT3ktGJnaU='; style-src 'sha256-Q/82PhLbgqQAQwRE2fm2/Oa2iWetmhOVF7lXuuWq64s='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-lE4WV3khGbjsyqpZj8xPp2Z/o3e6kD3rdisiCdJ90tM=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-mebr6FK2mtgfIiZxzqueNEgjuH/pCPbJP9fGGvy9p08=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-Ler9WugoMp6FXtdo701g1606j+qva6hAVvwGcBnyVb4=' 'sha256-ivYSmxOav/gcug0QHmvFJMdzNY+05p2yiTT3ktGJnaU='; style-src 'sha256-hxme+2FQo96Dw7PSrMj/e8Di+SlBvn47df3fpwL++A0='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -199,7 +199,16 @@ main { min-width: 0; padding: 0 clamp(.9rem, 3vw, 2rem) 3rem; }
 .card-ranking-list li { padding: .35rem .2rem; }
 .card-ranking-list li + li { border-top: 1px solid var(--border); }
 .card-ranking-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
-.entry-handle { cursor: grab; }
+.entry-handle { cursor: grab; flex: 1; }
+.entry-grip { display: none; }
+@media (any-pointer: coarse) {
+  .entry-grip {
+    display: grid; place-items: center; flex: 0 0 44px; min-height: 44px;
+    color: #c8b0ef; background: #383147; border-radius: .5rem;
+    font-size: 1.3rem; touch-action: none; user-select: none; cursor: grab;
+  }
+  .entry-grip.active { color: #211f2c; background: #e5daef; }
+}
 .entry-handle:active { cursor: grabbing; }
 .card-ranking-list li[data-entry-target] { outline: 2px solid currentColor; border-radius: .35rem; }
 .card-ranking-row .actions { flex: none; flex-wrap: nowrap; }
@@ -441,9 +450,10 @@ dialog.presenting::backdrop { background: #13111c; }
 
 .card-ranking-row > span { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) {
-  .card-ranking-row { flex-direction: column; align-items: flex-start; }
-  .card-ranking-row .actions { flex-wrap: wrap; }
-  .card-ranking-row button { min-height: 44px; }
+  .card-ranking-row, .card-ranking-row .actions { gap: .3rem; }
+  .card-ranking-row button { min-height: 44px; min-width: 44px; }
+  .card-meta .badge { font-size: .78rem; padding: .15rem .35rem; }
+  .dialog-body .actions button.small { min-height: 44px; }
 }
 
 .yearbook { background: #fffdf6; color: #24202d; padding: 1.2rem; overflow-wrap: anywhere; }
@@ -3342,6 +3352,11 @@ function reorderPickRankingDialog(lens, pick) {
 
   const entryChoice = select([], '');
   const destination = input('number', '1', { min: 1, max: entries.length });
+  const movesMade = [];
+  const undo = button('Undo move', () => {
+    const { from, to } = movesMade.pop();
+    moveEntry(to, from, true);
+  }, 'small');
   const jump = button('Move entry', () => {
     if (!destination.value || !destination.checkValidity()) {
       panel.error.textContent = 'Enter a whole position between 1 and ' + entries.length + '.';
@@ -3350,17 +3365,58 @@ function reorderPickRankingDialog(lens, pick) {
     }
     moveEntry(entryChoice.selectedIndex, destination.valueAsNumber - 1);
   }, 'small');
-  function moveEntry(index, target) {
+  function moveEntry(index, target, reverting = false) {
     panel.error.textContent = '';
     if (index === target) return;
+    if (!reverting) movesMade.push({ from: index, to: target });
     const [entry] = entries.splice(index, 1);
     entries.splice(target, 0, entry);
     draw(target, target - index);
-    announcement.textContent = entry + ' moved to position ' + (target + 1) + ' of ' + entries.length + '.';
+    announcement.textContent = (reverting ? 'Undone. ' : '') + entry + ' moved to position ' + (target + 1) + ' of ' + entries.length + '.';
   }
   let dragging = null;
   function clearEntryTarget() {
     list.querySelector('[data-entry-target]')?.removeAttribute('data-entry-target');
+  }
+  // Leave the label and surrounding row available for scrolling on touchscreens.
+  function touchGrip(index) {
+    const grip = element('span', '⠿', 'entry-grip');
+    grip.setAttribute('aria-hidden', 'true');
+    grip.title = 'Drag to reorder';
+    // A drag replaces the grip on release. Suppress the follow-up compatibility tap.
+    grip.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
+    let pointer = null;
+    const targetAt = event => {
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('li');
+      return target?.parentElement === list ? target : null;
+    };
+    grip.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      grip.setPointerCapture(event.pointerId);
+      pointer = event.pointerId;
+      grip.classList.add('active');
+    });
+    grip.addEventListener('pointermove', event => {
+      if (pointer !== event.pointerId) return;
+      clearEntryTarget();
+      const target = targetAt(event);
+      if (target && target !== list.children[index]) target.dataset.entryTarget = '';
+    });
+    function reset(event) {
+      if (pointer !== event.pointerId) return;
+      pointer = null;
+      grip.classList.remove('active');
+      clearEntryTarget();
+    }
+    grip.addEventListener('pointercancel', reset);
+    grip.addEventListener('lostpointercapture', reset);
+    grip.addEventListener('pointerup', event => {
+      if (pointer !== event.pointerId) return;
+      const target = targetAt(event);
+      reset(event);
+      if (target) moveEntry(index, [...list.children].indexOf(target));
+    });
+    return grip;
   }
   destination.addEventListener('keydown', event => {
     if (event.key === 'Enter') {
@@ -3373,6 +3429,7 @@ function reorderPickRankingDialog(lens, pick) {
   entryChoice.addEventListener('change', () => { destination.value = entryChoice.value; });
   function draw(focusIndex, direction) {
     panel.error.textContent = '';
+    undo.disabled = movesMade.length === 0;
     entryChoice.replaceChildren();
     for (const [i, entry] of entries.entries()) entryChoice.add(new Option((i + 1) + ' · ' + entry, String(i + 1)));
     entryChoice.selectedIndex = focusIndex ?? 0;
@@ -3413,7 +3470,7 @@ function reorderPickRankingDialog(lens, pick) {
         clearEntryTarget();
         moveEntry(source, index);
       });
-      content.append(title, controls);
+      content.append(touchGrip(index), title, controls);
       row.append(content);
       const moves = [-1, 1].map(offset => {
         const destination = index + offset;
@@ -3436,7 +3493,9 @@ function reorderPickRankingDialog(lens, pick) {
   }
 
   draw();
-  panel.body.append(jumpFields, jump, list, announcement);
+  const tools = element('div', undefined, 'actions');
+  tools.append(jump, undo);
+  panel.body.append(jumpFields, tools, list, announcement);
   panel.open(list.querySelector('button:enabled'));
 }
 

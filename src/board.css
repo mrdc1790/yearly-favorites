@@ -165,7 +165,16 @@ main { min-width: 0; padding: 0 clamp(.9rem, 3vw, 2rem) 3rem; }
 .card-ranking-list li { padding: .35rem .2rem; }
 .card-ranking-list li + li { border-top: 1px solid var(--border); }
 .card-ranking-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
-.entry-handle { cursor: grab; }
+.entry-handle { cursor: grab; flex: 1; }
+.entry-grip { display: none; }
+@media (any-pointer: coarse) {
+  .entry-grip {
+    display: grid; place-items: center; flex: 0 0 44px; min-height: 44px;
+    color: #c8b0ef; background: #383147; border-radius: .5rem;
+    font-size: 1.3rem; touch-action: none; user-select: none; cursor: grab;
+  }
+  .entry-grip.active { color: #211f2c; background: #e5daef; }
+}
 .entry-handle:active { cursor: grabbing; }
 .card-ranking-list li[data-entry-target] { outline: 2px solid currentColor; border-radius: .35rem; }
 .card-ranking-row .actions { flex: none; flex-wrap: nowrap; }
@@ -407,9 +416,10 @@ dialog.presenting::backdrop { background: #13111c; }
 
 .card-ranking-row > span { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) {
-  .card-ranking-row { flex-direction: column; align-items: flex-start; }
-  .card-ranking-row .actions { flex-wrap: wrap; }
-  .card-ranking-row button { min-height: 44px; }
+  .card-ranking-row, .card-ranking-row .actions { gap: .3rem; }
+  .card-ranking-row button { min-height: 44px; min-width: 44px; }
+  .card-meta .badge { font-size: .78rem; padding: .15rem .35rem; }
+  .dialog-body .actions button.small { min-height: 44px; }
 }
 
 .yearbook { background: #fffdf6; color: #24202d; padding: 1.2rem; overflow-wrap: anywhere; }
