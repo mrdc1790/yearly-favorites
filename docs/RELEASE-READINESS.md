@@ -14,6 +14,10 @@ and sharing improvements, and nested ranking controls. A minor release
   undo and selective sharing. Emulated gestures cover filtered rank tiles,
   empty tiers, nested entry grips, cancellation and undo. The narrow
   viewport uses desktop emulation.
+- A fictional 2027 board exercises three genres, both annual lists and
+  all three release filters. Each of 18 touch and 18 desktop drags checks
+  the entire archive, including hidden positions and release overrides.
+  The resulting backup must reopen with the same order.
 - On the phone, use the fictional reorder archive. Drag a chapter, undo
   and save a second move. Check the parent rank and scores after transfer
   and reopen. Try scrolling from a card title, dragging its tile and

@@ -213,6 +213,65 @@ async function dragTile(page, source, target, cancel = false) {
   assert.equal(await page.locator('[data-drop], [data-dragging], dialog[open]').count(), 0);
 }
 
+async function checkFilteredAlbums(page, tap, draft, desktop) {
+  const archive = model.emptyArchive();
+  const year = model.makeYear(2027);
+  archive.years.push(year);
+  const albums = year.boards.find(board => board.name === 'Albums');
+  const genres = ['Electronic', 'Hip-Hop/Rap', 'Other'];
+  const editions = [
+    { runtimeMinutes: 30 }, { runtimeMinutes: 29.9 },
+    { runtimeMinutes: 26, releaseType: 'album' }, { runtimeMinutes: 45, releaseType: 'ep' }, {},
+  ];
+  for (const [index, edition] of editions.entries()) {
+    for (const genre of genres) {
+      model.savePick(albums, year.year, null, {
+        title: 'Trial ' + albums.picks.length, note: 'Keep', genres: [genre], ...edition,
+      }, { experienced: 'A', origin: 'B' });
+    }
+  }
+  albums.lists.origin.reverse();
+  await page.setInputFiles('#archive-file', {
+    name: 'albums.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(archive)),
+  });
+  await tap('Replace archive');
+  await page.locator('#board-nav').getByRole('button', { name: 'Albums', exact: true }).tap();
+  const cards = page.locator('.rank-list .pick-card');
+  for (const lens of ['experienced', 'origin']) {
+    await page.locator('[data-view="' + lens + '"]').tap();
+    for (const genre of genres) {
+      await page.selectOption('#genre-filter', { label: genre });
+      for (const type of ['', 'album', 'ep']) {
+        await page.selectOption('#release-filter', type);
+        const visible = await cards.evaluateAll(nodes => nodes.map(node => Number(node.dataset.pickId)));
+        const slots = albums.lists[lens];
+        const matching = slots.filter(({ id }) => {
+          const i = id - 1;
+          return genres[i % 3] === genre && (!type || (type === 'album' ? [0, 2] : [1, 3]).includes(Math.floor(i / 3)));
+        });
+        assert.deepEqual(visible, matching.map(p => p.id));
+        const tile = cards.first().locator('.rank-tile');
+        if (desktop) {
+          await tile.evaluate(el => el.scrollIntoView({ block: 'center' }));
+          const box = await cards.nth(1).boundingBox();
+          await tile.dragTo(cards.nth(1), { targetPosition: { x: 12, y: box.height * .8 } });
+        } else {
+          await dragTile(page, tile, cards.nth(1));
+        }
+        const a = slots.indexOf(matching[0]);
+        const b = slots.indexOf(matching[1]);
+        [slots[a], slots[b]] = [slots[b], slots[a]];
+        assert.deepEqual(model.readArchive(await draft()), archive, [lens, genre, type].join(' '));
+      }
+    }
+  }
+  const path = await downloaded(page, () => page.tap('#save-archive'));
+  assert.deepEqual(model.readArchive(await readFile(path, 'utf8')), archive);
+  await page.setInputFiles('#archive-file', path);
+  await tap('Replace archive');
+  assert.deepEqual(model.readArchive(await draft()), archive);
+}
+
 async function check(desktop) {
   const browser = await chromium.launch({ executablePath: process.env.PW_CHROME });
   try {
@@ -871,6 +930,7 @@ async function check(desktop) {
     await page.keyboard.press('Escape');
     assert.ok(await page.locator('.card-ranking').first().evaluate(node => node === document.activeElement));
     assert.deepEqual(model.readArchive(await draft()), long);
+    await checkFilteredAlbums(page, tap, draft, desktop);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
     console.log((desktop ? '1366 × 768' : '320 × 568') + ' offline workflows passed.');
