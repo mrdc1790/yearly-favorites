@@ -6,6 +6,8 @@
 2. Use the same file and browser profile to try to recover your local draft. When storage is available, the app returns to your last year or all-time board and selected ranking list. Download regular backups before moving the file, switching devices, or clearing browser data. **Open backup** previews the years, pick counts, and saved templates in the selected file. If an archive is already open, you can download a copy of it from the preview before choosing **Replace archive**. If the same year and board exist in the backup, select **Return to** in the preview to reopen the current ranking list. Leave it unchecked to start at the newest overview. This choice uses the board name and year, so check the title and picks after replacement. To try someone else's archive alongside your own, use a separate browser profile.
 3. Choose **Start a year**, then open Movies, TV shows, Books, Video games, Albums, or another board. Use **All-time favorites** for rankings that span years.
 
+   **New year** suggests the first unused year starting with the current year. Enter an earlier year for a retrospective. New boards start empty. Annual and All-time rankings stay separate. When restoring a backup, check the private day count alongside the pick count before replacing your draft.
+
 ## Try rankings three levels deep
 
 Choose **Explore a sample** then **Try deeper rankings**. Open **Season 1**, give **Pier Nine** an optional score of 8.5, move it up and return to **Second Ferry**. Move Season 1 up and reopen it. Pier Nine should still be first with 8.5. A zero is a score. Choose **No score** to clear it. Scores never sort the list. Switch to **Music albums** to try the same exercise with tracks. **Done** discards the exercise. Your own cards still support one list each.
@@ -245,6 +247,8 @@ For long lists inside a card, choose **Reorder entries**, select **Entry to move
 ## Favorite Days
 
 Open a year and choose **Favorite Days**. Select a date, enter your own title and nominate it. Use **Up** and **Down** to order the private chapter. Select a ranked title to rename or remove it.
+
+Even without a journal, search for a trip, movie, book or event on this year’s Experienced list. The calendar uses trip date ranges, Letterboxd watch dates, Goodreads read dates and event context containing only a YYYY-MM-DD date. It ignores ratings, review dates and release-only picks. These reminders stay in the calendar. They never nominate a day or appear in its yearbook chapter.
 
 Optionally open a local Journal Companion JSON export. Studio groups experience titles by the UTC day of `sortDate` in milliseconds. Check late nights against your local calendar. Without a sort date, titles starting with an ISO date such as 2024-02-29 still work. A dot marks a memory and a star marks a nomination. Search by word or date, then choose a matching day. Changing or clearing the file removes the old journal titles and keeps your title in progress. Press Enter to save the title. Closing the calendar clears the history.
 

@@ -377,6 +377,9 @@ async function checkFavoriteDays(page, tap, draft) {
   const expected = model.readArchive(backup.toString());
   assert.deepEqual(expected.years[0].favoriteDays.lists.experienced.map(row => row.id), [2, 1]);
   await page.setInputFiles('#archive-file', { name: 'days.json', mimeType: 'application/json', buffer: backup });
+  await page.locator('.backup-summary').waitFor();
+  assert.match(await dialog.innerText(), /2 private days/);
+  assert.doesNotMatch(await dialog.innerText(), /First snow|Hidden day/);
   await tap('Replace archive');
   assert.deepEqual(model.readArchive(await draft()), expected);
   await tap('Print yearbook');
@@ -396,6 +399,40 @@ async function checkFavoriteDays(page, tap, draft) {
   assert.equal(await dialog.locator('.yearbook-row').count(), 0);
   await tap('Done');
   assert.deepEqual(model.readArchive(await draft()), expected);
+}
+
+async function checkRollover(page, tap, draft) {
+  const original = model.readArchive(await draft());
+  const year = original.years[0];
+  const current = await page.evaluate(() => new Date().getFullYear());
+  if (current !== year.year) original.years.push(model.makeYear(current));
+  original.allTime = model.makeAllTime();
+  model.savePick(original.allTime.boards[0], null, null, { title: 'Lifetime', note: 'Keep' }, { experienced: 'S' });
+  model.savePick(year.boards.find(b => b.name === 'Live sets'), year.year, null,
+    { title: 'Glass parade', context: '2027-06-15', note: '' }, { experienced: 'A' });
+  await page.setInputFiles('#archive-file', {
+    name: 'year.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(original)),
+  });
+  await tap('Replace archive');
+  await page.locator('#year-nav').getByRole('button', { name: String(year.year), exact: true }).tap();
+  await tap('Favorite Days');
+  await page.getByLabel('Find a memory').fill('Glass');
+  await page.getByLabel('Matching days').selectOption('2027-06-15');
+  assert.match(await page.locator('dialog').innerText(), /Live sets · Glass parade/);
+  await tap('Done');
+  await tap('New year');
+  const field = page.getByLabel('Year', { exact: true });
+  const suggested = Number(await field.inputValue());
+  assert.ok(suggested > current && !original.years.some(item => item.year === suggested));
+  await field.fill(String(year.year));
+  await tap('Create year');
+  assert.match(await page.locator('dialog [role=alert]').innerText(), /already has/);
+  await field.fill(String(suggested));
+  await tap('Create year');
+  const backup = await downloaded(page, () => page.tap('#save-archive'));
+  const reopened = model.readArchive(await readFile(backup, 'utf8'));
+  assert.deepEqual(reopened.years.pop(), model.makeYear(suggested));
+  assert.deepEqual(reopened, original);
 }
 
 async function checkFilteredAlbums(page, tap, draft, desktop) {
@@ -1118,6 +1155,7 @@ async function check(desktop) {
     await checkFilteredAlbums(page, tap, draft, desktop);
     await checkScoreOrder(page, tap, draft);
     await checkFavoriteDays(page, tap, draft);
+    await checkRollover(page, tap, draft);
     await checkEventLists(page, tap, draft);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);

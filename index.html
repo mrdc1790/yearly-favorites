@@ -29,7 +29,7 @@ SOFTWARE.
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-o52kFGYUVPlCkx3y68WgbfGXLMW69IbFNmvKa5lgHPc=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-NQjCd8LxKoLtJK4HWq61s1rXI/2WZYUjjHFh+9VPtWI=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-y9KTK9A+nRk1Q6YkRXNTBOLynoyPeZQ1Lru2lCqlyFA=' 'sha256-ZLORbH52FMTSSn84/Q0/zZ3nMYEAPPSWGVWY7hZe6NE=' 'sha256-f49kVgNW9g6Du5MnpBXwVI8tdEQpQVATRSHpCXmr5FM='; style-src 'sha256-BocyEmuHRzq0MTBNzMVwfZZSOczexYcZPsMnLDySu+k='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CZoTiZcRXs5cFCkhLf773hqyfYbk0gttVKBzDK6rArM=' 'sha256-o52kFGYUVPlCkx3y68WgbfGXLMW69IbFNmvKa5lgHPc=' 'sha256-0Ngb4aDNFiP6U6BMUUhpGWz0IUA21/KsBCUXCOaokV4=' 'sha256-NQjCd8LxKoLtJK4HWq61s1rXI/2WZYUjjHFh+9VPtWI=' 'sha256-8qTMA8pvhvm6jEvLEk1uaf8vm6vyVZ9XL1qbu69OD1U=' 'sha256-K4afxtPZejoGS8LmMhi/V1SIGCcF0SWFMDRXiuyotaY=' 'sha256-GjDYqEJ1cwbuwL19OIpsGK7OZYhwJdt65aL9UB1aJHQ=' 'sha256-lqPPlVMHA18mp72McfEOY63wnlFmUsi6DPPTkpS2jpA=' 'sha256-f49kVgNW9g6Du5MnpBXwVI8tdEQpQVATRSHpCXmr5FM='; style-src 'sha256-BocyEmuHRzq0MTBNzMVwfZZSOczexYcZPsMnLDySu+k='; base-uri 'none'; form-action 'none'">
   <title>Yearly Favorites</title>
   <style>
 :root {
@@ -2595,7 +2595,9 @@ function openBackup(file, text) {
     for (const page of pages) {
       const picks = page.boards.reduce((total, board) => total + board.picks.length, 0);
       const scope = page.year === null ? 'All-time favorites' : String(page.year);
-      list.append(element('li', `${scope} · ${picks} ${picks === 1 ? 'pick' : 'picks'}`));
+      const days = page.favoriteDays?.picks.length ?? 0;
+      const privateCount = days ? ` · ${days} private ${days === 1 ? 'day' : 'days'}` : '';
+      list.append(element('li', `${scope} · ${picks} ${picks === 1 ? 'pick' : 'picks'}` + privateCount));
     }
     panel.body.append(list);
   } else {
@@ -3660,7 +3662,10 @@ function newYearDialog(template) {
   const templates = [model.defaultTemplate(), ...archive.templates];
   const chooser = boardChooser();
   const layoutIndex = template ? Math.max(0, templates.indexOf(template)) : 0;
-  const year = input('number', new Date().getFullYear(), { min: 1900, max: 9999, required: true });
+  const used = new Set(archive.years.map(page => page.year));
+  let suggested = new Date().getFullYear();
+  while (suggested <= 9999 && used.has(suggested)) suggested++;
+  const year = input('number', suggested <= 9999 ? suggested : '', { min: 1900, max: 9999, required: true });
   const layout = select(templates.map((item, index) => [String(index), item.name]), String(layoutIndex));
   const panel = makeDialog('Start a year', 'Pick a layout to start with. All its boards begin empty.', 'Create year', () => {
     const value = year.valueAsNumber;
@@ -4239,7 +4244,36 @@ function dayChapter(model, board, approved = new Set()) {
     .map(entry => picks.get(entry.id).title);
 }
 
-if (typeof module === 'object') module.exports = { historyTitles, calendarMonths, createDaysBoard, nominateDay, dayChapter };
+if (typeof module === 'object') module.exports = { datedPicks, historyTitles, calendarMonths, createDaysBoard, nominateDay, dayChapter };
+
+// Derived for this calendar only. Never promote a rating or review to a viewing.
+function datedPicks(model, page) {
+  const days = calendarMonths(page.year, []).flatMap(month => month.days.map(day => day.date));
+  const allowed = new Set(days);
+  const index = new Map();
+  function add(date, label) {
+    if (!allowed.has(date)) return;
+    if (!index.has(date)) index.set(date, []);
+    index.get(date).push(label);
+  }
+  for (const board of page.boards) {
+    const experienced = new Set(board.lists.experienced.map(row => row.id));
+    for (const pick of board.picks) {
+      if (!experienced.has(pick.id)) continue;
+      for (const source of model.mediaSources(pick)) {
+        if (source.provider === 'letterboxd') add(source.date, 'Watched · ' + pick.title);
+        if (source.provider === 'goodreads') add(source.date, 'Read · ' + pick.title);
+      }
+      if (board.kind === 'event') add(pick.context, board.name + ' · ' + pick.title);
+      if (pick.trip?.start) {
+        for (const date of days) {
+          if (date >= pick.trip.start && date <= (pick.trip.end || pick.trip.start)) add(date, 'Trip · ' + pick.title);
+        }
+      }
+    }
+  }
+  return index;
+}
 
 function historyTitles(data, year) {
   if (!Array.isArray(data?.experiences)) throw new Error('Choose a Journal Companion JSON export.');
@@ -4274,6 +4308,7 @@ function favoriteDaysDialog(page) {
   const memories = element('div');
   memories.style.overflowWrap = 'anywhere';
   const picks = new Map(board.picks.map(pick => [pick.note, pick]));
+  const related = datedPicks(model, page);
   let history = new Map();
   let selected;
   let previous;
@@ -4281,11 +4316,13 @@ function favoriteDaysDialog(page) {
   const results = select([], '');
   const browse = element('div', undefined, 'form-grid');
   browse.append(field('Find a memory', search), field('Matching days', results));
-  browse.hidden = true;
   function filterDates() {
     const term = search.value.trim().toLowerCase();
-    const matches = [...history.keys()].sort().filter(date =>
-      date.includes(term) || history.get(date).some(title => title.toLowerCase().includes(term)));
+    const dates = new Set([...history.keys(), ...related.keys()]);
+    browse.hidden = dates.size === 0;
+    const matches = [...dates].sort().filter(date =>
+      date.includes(term) || [history, related].some(source =>
+        source.get(date)?.some(title => title.toLowerCase().includes(term))));
     results.replaceChildren(new Option(matches.length + ' days', ''),
       ...matches.map(date => new Option(date, date)));
     results.disabled = !matches.length;
@@ -4304,14 +4341,14 @@ function favoriteDaysDialog(page) {
   });
   function showMemories() {
     memories.replaceChildren();
+    for (const item of related.get(selected) ?? []) memories.append(element('p', item, 'form-help'));
     for (const memory of history.get(selected) ?? []) memories.append(element('p', memory));
   }
   file.addEventListener('change', async () => {
     const source = file.files[0];
     history.clear();
-    browse.hidden = true;
     search.value = '';
-    results.replaceChildren();
+    filterDates();
     showMemories();
     draw();
     panel.error.textContent = '';
@@ -4322,7 +4359,6 @@ function favoriteDaysDialog(page) {
       if (!current()) return;
       const titles = historyTitles(JSON.parse(text), page.year);
       history = titles;
-      browse.hidden = !history.size;
       filterDates();
       panel.error.textContent = titles.size ? '' : 'No dated titles found for this year.';
       draw();
@@ -4408,7 +4444,7 @@ function favoriteDaysDialog(page) {
       ranking.append(row);
     });
     calendar.replaceChildren();
-    for (const month of calendarMonths(page.year, history.keys())) {
+    for (const month of calendarMonths(page.year, [...related.keys(), ...history.keys()])) {
       const section = element('section');
       const name = new Date(month.days[0].date).toLocaleString('en', { month: 'long', timeZone: 'UTC' });
       section.append(element('h3', name));
@@ -4458,6 +4494,7 @@ function favoriteDaysDialog(page) {
   }
   panel.body.append(field('Open private history', file), browse, ranking, editor, status, calendar);
   panel.footer.append(button('Done', () => dialog.close()));
+  filterDates();
   draw();
   dialog.addEventListener('close', () => {
     history.clear();

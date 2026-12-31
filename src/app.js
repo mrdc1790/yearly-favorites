@@ -247,7 +247,9 @@ function openBackup(file, text) {
     for (const page of pages) {
       const picks = page.boards.reduce((total, board) => total + board.picks.length, 0);
       const scope = page.year === null ? 'All-time favorites' : String(page.year);
-      list.append(element('li', `${scope} · ${picks} ${picks === 1 ? 'pick' : 'picks'}`));
+      const days = page.favoriteDays?.picks.length ?? 0;
+      const privateCount = days ? ` · ${days} private ${days === 1 ? 'day' : 'days'}` : '';
+      list.append(element('li', `${scope} · ${picks} ${picks === 1 ? 'pick' : 'picks'}` + privateCount));
     }
     panel.body.append(list);
   } else {
@@ -1312,7 +1314,10 @@ function newYearDialog(template) {
   const templates = [model.defaultTemplate(), ...archive.templates];
   const chooser = boardChooser();
   const layoutIndex = template ? Math.max(0, templates.indexOf(template)) : 0;
-  const year = input('number', new Date().getFullYear(), { min: 1900, max: 9999, required: true });
+  const used = new Set(archive.years.map(page => page.year));
+  let suggested = new Date().getFullYear();
+  while (suggested <= 9999 && used.has(suggested)) suggested++;
+  const year = input('number', suggested <= 9999 ? suggested : '', { min: 1900, max: 9999, required: true });
   const layout = select(templates.map((item, index) => [String(index), item.name]), String(layoutIndex));
   const panel = makeDialog('Start a year', 'Pick a layout to start with. All its boards begin empty.', 'Create year', () => {
     const value = year.valueAsNumber;

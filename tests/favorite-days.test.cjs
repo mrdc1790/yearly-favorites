@@ -3,6 +3,26 @@ const assert = require('node:assert/strict');
 const model = require('../src/model.js');
 const { calendarMonths, createDaysBoard, nominateDay, dayChapter } = require('../src/favorite-days.js');
 
+test('local calendar links only experienced picks with explicit dates', () => {
+  const page = model.makeYear(2027);
+  const date = '2027-02-13';
+  const add = (name, fields, placement = { experienced: 'A' }) =>
+    model.savePick(page.boards.find(b => b.name === name), 2027, null, { title: name, note: '', ...fields }, placement);
+  add('Live sets', { context: date });
+  add('Festivals', { context: date }, { origin: 'A' });
+  add('Vacations and trips', { trip: { start: date, end: '2027-02-14' } });
+  const films = page.boards.find(b => b.name === 'Movies');
+  add('Movies', {});
+  films.picks[0].mediaOrigin = { provider: 'imdb', date: '2027-02-10' };
+  films.picks[0].secondOrigin = { provider: 'letterboxd', date, loggedDate: '2027-02-15' };
+  const before = JSON.stringify(page);
+  const linked = require('../src/favorite-days.js').datedPicks(model, page);
+  assert.equal(linked.size, 2);
+  assert.deepEqual(linked.get(date).sort(), ['Live sets · Live sets', 'Trip · Vacations and trips', 'Watched · Movies']);
+  assert.deepEqual(linked.get('2027-02-14'), ['Trip · Vacations and trips']);
+  assert.equal(JSON.stringify(page), before);
+});
+
 test('journal lookup uses UTC sort milliseconds and keeps multiple titles per day', () => {
   const { historyTitles } = require('../src/favorite-days.js');
   const sortDate = Date.UTC(2027, 0, 1, 0, 5);

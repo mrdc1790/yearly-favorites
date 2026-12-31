@@ -35,7 +35,36 @@ function dayChapter(model, board, approved = new Set()) {
     .map(entry => picks.get(entry.id).title);
 }
 
-if (typeof module === 'object') module.exports = { historyTitles, calendarMonths, createDaysBoard, nominateDay, dayChapter };
+if (typeof module === 'object') module.exports = { datedPicks, historyTitles, calendarMonths, createDaysBoard, nominateDay, dayChapter };
+
+// Derived for this calendar only. Never promote a rating or review to a viewing.
+function datedPicks(model, page) {
+  const days = calendarMonths(page.year, []).flatMap(month => month.days.map(day => day.date));
+  const allowed = new Set(days);
+  const index = new Map();
+  function add(date, label) {
+    if (!allowed.has(date)) return;
+    if (!index.has(date)) index.set(date, []);
+    index.get(date).push(label);
+  }
+  for (const board of page.boards) {
+    const experienced = new Set(board.lists.experienced.map(row => row.id));
+    for (const pick of board.picks) {
+      if (!experienced.has(pick.id)) continue;
+      for (const source of model.mediaSources(pick)) {
+        if (source.provider === 'letterboxd') add(source.date, 'Watched · ' + pick.title);
+        if (source.provider === 'goodreads') add(source.date, 'Read · ' + pick.title);
+      }
+      if (board.kind === 'event') add(pick.context, board.name + ' · ' + pick.title);
+      if (pick.trip?.start) {
+        for (const date of days) {
+          if (date >= pick.trip.start && date <= (pick.trip.end || pick.trip.start)) add(date, 'Trip · ' + pick.title);
+        }
+      }
+    }
+  }
+  return index;
+}
 
 function historyTitles(data, year) {
   if (!Array.isArray(data?.experiences)) throw new Error('Choose a Journal Companion JSON export.');
@@ -70,6 +99,7 @@ function favoriteDaysDialog(page) {
   const memories = element('div');
   memories.style.overflowWrap = 'anywhere';
   const picks = new Map(board.picks.map(pick => [pick.note, pick]));
+  const related = datedPicks(model, page);
   let history = new Map();
   let selected;
   let previous;
@@ -77,11 +107,13 @@ function favoriteDaysDialog(page) {
   const results = select([], '');
   const browse = element('div', undefined, 'form-grid');
   browse.append(field('Find a memory', search), field('Matching days', results));
-  browse.hidden = true;
   function filterDates() {
     const term = search.value.trim().toLowerCase();
-    const matches = [...history.keys()].sort().filter(date =>
-      date.includes(term) || history.get(date).some(title => title.toLowerCase().includes(term)));
+    const dates = new Set([...history.keys(), ...related.keys()]);
+    browse.hidden = dates.size === 0;
+    const matches = [...dates].sort().filter(date =>
+      date.includes(term) || [history, related].some(source =>
+        source.get(date)?.some(title => title.toLowerCase().includes(term))));
     results.replaceChildren(new Option(matches.length + ' days', ''),
       ...matches.map(date => new Option(date, date)));
     results.disabled = !matches.length;
@@ -100,14 +132,14 @@ function favoriteDaysDialog(page) {
   });
   function showMemories() {
     memories.replaceChildren();
+    for (const item of related.get(selected) ?? []) memories.append(element('p', item, 'form-help'));
     for (const memory of history.get(selected) ?? []) memories.append(element('p', memory));
   }
   file.addEventListener('change', async () => {
     const source = file.files[0];
     history.clear();
-    browse.hidden = true;
     search.value = '';
-    results.replaceChildren();
+    filterDates();
     showMemories();
     draw();
     panel.error.textContent = '';
@@ -118,7 +150,6 @@ function favoriteDaysDialog(page) {
       if (!current()) return;
       const titles = historyTitles(JSON.parse(text), page.year);
       history = titles;
-      browse.hidden = !history.size;
       filterDates();
       panel.error.textContent = titles.size ? '' : 'No dated titles found for this year.';
       draw();
@@ -204,7 +235,7 @@ function favoriteDaysDialog(page) {
       ranking.append(row);
     });
     calendar.replaceChildren();
-    for (const month of calendarMonths(page.year, history.keys())) {
+    for (const month of calendarMonths(page.year, [...related.keys(), ...history.keys()])) {
       const section = element('section');
       const name = new Date(month.days[0].date).toLocaleString('en', { month: 'long', timeZone: 'UTC' });
       section.append(element('h3', name));
@@ -254,6 +285,7 @@ function favoriteDaysDialog(page) {
   }
   panel.body.append(field('Open private history', file), browse, ranking, editor, status, calendar);
   panel.footer.append(button('Done', () => dialog.close()));
+  filterDates();
   draw();
   dialog.addEventListener('close', () => {
     history.clear();
