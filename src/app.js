@@ -915,6 +915,60 @@ function moveToPositionDialog(board, lens, placements, pick, index, filtered) {
   });
   panel.body.append(field(`Position (1 to ${placements.length})`, position));
   if (filtered) panel.body.append(element('p', 'Choose a position among the matching picks. Other picks keep their slots.', 'form-help'));
+  const all = model.orderedList(board, lens).filter(row => row.tier !== model.unranked);
+  const visible = new Set(placements.map(row => row.id));
+  const anchors = placements.filter(row => row.id !== pick.id);
+  const labels = new Map(board.picks.map(item => [item.id, pickDescription(item)]));
+  const preview = element('p', '', 'form-help');
+  preview.setAttribute('role', 'status');
+  const choices = element('div', undefined, 'faceoff');
+  const steps = [];
+  const submit = panel.footer.querySelector('[type=submit]');
+  const start = button('Find my spot', () => {
+    steps.length = 0;
+    compare(0, anchors.length);
+  }, 'small');
+  const back = button('Back one comparison', () => compare(...steps.pop()), 'small');
+  function showDestination() {
+    choices.replaceChildren();
+    submit.disabled = !position.validity.valid;
+    back.hidden = !steps.length;
+    if (submit.disabled) {
+      preview.textContent = 'Enter a position in range.';
+      return;
+    }
+    const next = [...anchors];
+    next.splice(position.valueAsNumber - 1, 0, { id: pick.id });
+    let slot = 0;
+    const order = all.map(row => visible.has(row.id) ? next[slot++].id : row.id);
+    const at = order.indexOf(pick.id);
+    const old = all.findIndex(row => row.id === pick.id);
+    preview.textContent = 'Overall #' + (old + 1) + ' → #' + (at + 1) +
+      ' · Above: ' + (labels.get(order[at - 1]) ?? 'Start') +
+      ' · Below: ' + (labels.get(order[at + 1]) ?? 'End');
+  }
+  function compare(low, high) {
+    if (low === high) {
+      position.value = low + 1;
+      showDestination();
+      submit.focus();
+      return;
+    }
+    const middle = Math.floor((low + high) / 2);
+    const other = anchors[middle].id;
+    submit.disabled = true;
+    back.hidden = !steps.length;
+    preview.textContent = 'Which comes first? Choose one or enter a position manually.';
+    choices.replaceChildren(...[pick.id, other].map(id => button(labels.get(id), () => {
+      steps.push([low, high]);
+      if (id === pick.id) compare(low, middle);
+      else compare(middle + 1, high);
+    }, 'faceoff-choice')));
+    choices.firstElementChild.focus();
+  }
+  position.addEventListener('input', showDestination);
+  panel.body.append(start, preview, choices, back);
+  showDestination();
   panel.open(position);
   position.select();
 }

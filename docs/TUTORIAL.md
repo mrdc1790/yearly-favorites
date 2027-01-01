@@ -164,6 +164,10 @@ For a new same-year performance, **Include in both** fills both years and checks
 
 ### Preview a ranking by score
 
+For a single card on **main after v1.2.0-rc.1**, try **Find my spot** instead of sorting by score. Start with a ranked list whose other picks are already in the order you want. For an unranked card, choose **Rank** first. That separate action appends it.
+
+Select its rank number, then **Find my spot**. Pick your favorite in each pair. **Back one comparison** revisits a choice. You can type a position at any time. Check the overall rank and both neighbors before choosing **Move pick**. With filters on, the number field refers to matching picks and the preview includes hidden neighbors. **Cancel** discards the comparisons. **Undo ranking** reverses the move. Use **Unrank** separately to return an appended card to the waiting section.
+
 Choose **By score** on a list with personal scores out of 10. Imported provider badges and calculated TV totals do not count as personal scores. Zero is a score. Blank scores stay in place.
 
 - **Append unranked picks** puts checked cards after the existing ranking, highest score first. Ties keep their previous order.

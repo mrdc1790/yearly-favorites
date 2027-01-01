@@ -213,6 +213,38 @@ async function dragTile(page, source, target, cancel = false) {
   assert.equal(await page.locator('[data-drop], [data-dragging], dialog[open]').count(), 0);
 }
 
+async function checkSpot(page, tap, draft, desktop) {
+  const archive = model.emptyArchive();
+  const year = model.makeYear(2027);
+  archive.years.push(year);
+  const board = year.boards.find(b => b.name === 'Books');
+  const count = desktop ? 100 : 30;
+  for (let i = 0; i <= count; i++) {
+    model.savePick(board, 2027, null, { title: 'Book ' + i, note: 'Keep', rating: 7 }, { experienced: 'A', origin: 'B' });
+  }
+  await page.setInputFiles('#archive-file', {
+    name: 'books.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(archive)),
+  });
+  await tap('Replace archive');
+  await page.locator('#board-nav').getByRole('button', { name: 'Books', exact: true }).tap();
+  await page.locator('[data-view="experienced"]').tap();
+  await page.locator('.rank-tile').last().tap();
+  await tap('Find my spot');
+  const options = page.locator('dialog .faceoff-choice');
+  await options.last().tap();
+  await tap('Back one comparison');
+  for (let i = 0; i < 7 && await options.count(); i++) await options.first().tap();
+  assert.match(await page.locator('dialog').innerText(), /→ #1 · Above: Start · Below: Book 0/);
+  assert.deepEqual(model.readArchive(await draft()), archive);
+  await tap('Move pick');
+  const expected = structuredClone(archive);
+  const list = expected.years[0].boards.find(b => b.name === 'Books').lists.experienced;
+  list.unshift(list.pop());
+  assert.deepEqual(model.readArchive(await draft()), expected);
+  await tap('Undo ranking');
+  assert.deepEqual(model.readArchive(await draft()), archive);
+}
+
 async function checkScoreOrder(page, tap, draft) {
   const archive = model.emptyArchive();
   const year = model.makeYear(2027);
@@ -1162,6 +1194,7 @@ async function check(desktop) {
     await checkFavoriteDays(page, tap, draft);
     await checkRollover(page, tap, draft);
     await checkEventLists(page, tap, draft);
+    await checkSpot(page, tap, draft, desktop);
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
     console.log((desktop ? '1366 × 768' : '320 × 568') + ' offline workflows passed.');

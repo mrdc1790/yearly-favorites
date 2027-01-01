@@ -37,6 +37,8 @@ The [v1.2.0-rc.1 prerelease](https://github.com/mrdc1790/yearly-favorites-studio
 
 Choose **By score** to [preview a sort or tier changes](docs/TUTORIAL.md#preview-a-ranking-by-score). Only checked cards move. Use **Undo ranking** to restore the previous order.
 
+On main after v1.2.0-rc.1, select a rank number and choose **Find my spot** to position one pick by comparing it with a few others. Review the overall rank and neighbors before confirming.
+
 For [same-year events](docs/TUTORIAL.md#same-year-events), matching lists open in one view. You can always display both and rank them independently.
 
 ### Rank items inside a card
